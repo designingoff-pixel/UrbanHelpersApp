@@ -30,3 +30,5 @@ yarn-error.*
 .env*.local
 *.tsbuildinfo
 scratch/
+
+openGym.apk
