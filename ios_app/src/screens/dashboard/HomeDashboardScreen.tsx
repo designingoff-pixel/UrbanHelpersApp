@@ -136,10 +136,7 @@ function PressCard({ onPress, onLongPress, style, children, index = 0 }: PressCa
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
-    <Animated.View
-      entering={FadeInDown.delay(index * 60).duration(380).springify().damping(18)}
-      style={[style, animStyle]}
-    >
+    <Animated.View style={[style, animStyle]}>
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress ?? onLongPressCard}
@@ -1222,6 +1219,33 @@ export default function HomeDashboardScreen({ navigation }: Props) {
               </Animated.View>
             )}
 
+            {/* Quick OpenGym Workout Launcher Banner */}
+            <Pressable
+              onPress={() => navigation.navigate("FitnessDashboard")}
+              style={s.gymLaunchCard}
+            >
+              <LinearGradient
+                colors={["#0c1a2e", "#162744", "#1b355e"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={s.gymLaunchGradient}
+              >
+                <View style={s.gymLaunchIcon}>
+                  <Ionicons name="barbell" size={22} color="#00e5ff" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={s.gymLaunchTitle}>OpenGym Workouts</Text>
+                    <View style={s.gymLaunchBadge}>
+                      <Text style={s.gymLaunchBadgeText}>ACTIVE</Text>
+                    </View>
+                  </View>
+                  <Text style={s.gymLaunchSub}>Quick start workout plan, exercises & logs</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#00e5ff" />
+              </LinearGradient>
+            </Pressable>
+
             {/* 3. Energy Score — full-width blue card */}
             {isVisible("energy") && (
               <View style={s.cardWrapper}>
@@ -1376,8 +1400,8 @@ export default function HomeDashboardScreen({ navigation }: Props) {
             )}
 
             {/* 5. Food + Quick-Action 2×2 grid */}
-            {isVisible("food") && (
-              <View style={[s.row2, { marginTop: 10 }]}>
+            <View style={[s.row2, { marginTop: 10 }]}>
+              {isVisible("food") ? (
                 <View style={[s.halfOuter, { position: "relative" }]}>
                   <PressCard index={4} onPress={() => navigation.navigate("NutritionDashboard")} style={{ flex: 1 }}>
                     <LinearGradient
@@ -1402,19 +1426,21 @@ export default function HomeDashboardScreen({ navigation }: Props) {
                     </Pressable>
                   )}
                 </View>
-                {/* 2×2 circle quick actions */}
-                <View style={[s.halfOuter, s.quickGrid]}>
-                  <View style={s.quickRow}>
-                    <QuickCircle icon="water-outline"  label="Water"   onPress={() => navigation.navigate("HydrationDashboard")} />
-                    <QuickCircle icon="barbell-outline" label="Weight"  onPress={() => navigation.navigate("WeightLogDashboard")} />
-                  </View>
-                  <View style={s.quickRow}>
-                    <QuickCircle icon="leaf-outline"   label="Meditate" onPress={() => navigation.navigate("Mindfulness")} />
-                    <QuickCircle icon="list-outline"   label="More"     onPress={() => navigation.navigate("Discover")} />
-                  </View>
+              ) : (
+                <View style={s.halfOuter} />
+              )}
+              {/* 2×2 circle quick actions */}
+              <View style={[s.halfOuter, s.quickGrid, { height: CARD_HALF }]}>
+                <View style={s.quickRow}>
+                  <QuickCircle icon="water-outline"  label="Water"   onPress={() => navigation.navigate("HydrationDashboard")} />
+                  <QuickCircle icon="barbell-outline" label="Weight"  onPress={() => navigation.navigate("WeightLogDashboard")} />
+                </View>
+                <View style={s.quickRow}>
+                  <QuickCircle icon="leaf-outline"   label="Meditate" onPress={() => navigation.navigate("Mindfulness")} />
+                  <QuickCircle icon="list-outline"   label="More"     onPress={() => navigation.navigate("Discover")} />
                 </View>
               </View>
-            )}
+            </View>
 
             {/* 6. Heart Health — full-width purple card */}
             {isVisible("heart_health") && (
@@ -2611,9 +2637,54 @@ const s = StyleSheet.create({
   orangeDecor: { position: "absolute", bottom: -10, right: -10, opacity: 0.9 },
   quickGrid: {
     backgroundColor: "#1c1c28", borderRadius: 22, borderWidth: 1, borderColor: "rgba(255,255,255,0.07)",
-    justifyContent: "center", alignItems: "center", gap: 10, padding: 12,
+    justifyContent: "center", alignItems: "center", gap: 10, padding: 12, height: CARD_HALF,
   },
   quickRow: { flexDirection: "row", gap: 10 },
+
+  // Quick OpenGym banner
+  gymLaunchCard: {
+    marginTop: 10,
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(0, 229, 255, 0.25)",
+  },
+  gymLaunchGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  gymLaunchIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "rgba(0, 229, 255, 0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gymLaunchTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#ffffff",
+  },
+  gymLaunchBadge: {
+    backgroundColor: "rgba(0, 229, 255, 0.2)",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  gymLaunchBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#00e5ff",
+    letterSpacing: 0.5,
+  },
+  gymLaunchSub: {
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.65)",
+    marginTop: 2,
+  },
 
   wideCard: {
     borderRadius: 22, padding: 20, flexDirection: "row", alignItems: "center",
