@@ -20,6 +20,7 @@ const STORAGE_KEYS = {
   BODYWEIGHT_LOG: "@opengym_bodyweight_log_v1",
 };
 
+/** Get currently active workout session */
 export async function getActiveSession(): Promise<OpenGymSession | null> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.ACTIVE_SESSION);
@@ -31,6 +32,7 @@ export async function getActiveSession(): Promise<OpenGymSession | null> {
   }
 }
 
+/** Start a new workout session from a routine or freestyle */
 export async function startOpenGymSession(routineId?: string): Promise<OpenGymSession> {
   let routineName = "Freestyle Workout";
   let activeExercises: OpenGymActiveExercise[] = [];
@@ -67,6 +69,7 @@ export async function startOpenGymSession(routineId?: string): Promise<OpenGymSe
     }
   }
 
+  // If freestyle with no exercises yet, add a starter bench press
   if (activeExercises.length === 0) {
     const defaultEx = OPENGYM_EXERCISES[0];
     activeExercises.push({
@@ -98,6 +101,7 @@ export async function startOpenGymSession(routineId?: string): Promise<OpenGymSe
   return newSession;
 }
 
+/** Add exercise to active session */
 export async function addExerciseToActiveSession(exerciseId: string): Promise<OpenGymSession | null> {
   const session = await getActiveSession();
   if (!session) return null;
@@ -122,6 +126,7 @@ export async function addExerciseToActiveSession(exerciseId: string): Promise<Op
   return session;
 }
 
+/** Update a set within active session */
 export async function updateActiveSet(
   exerciseIndex: number,
   setIndex: number,
@@ -136,6 +141,7 @@ export async function updateActiveSet(
       ...updates,
     };
 
+    // Recompute totals
     let vol = 0;
     let completedSets = 0;
     session.exercises.forEach((ex) => {
@@ -155,6 +161,7 @@ export async function updateActiveSet(
   return session;
 }
 
+/** Add a new set to an exercise in active session */
 export async function addSetToExercise(exerciseIndex: number): Promise<OpenGymSession | null> {
   const session = await getActiveSession();
   if (!session) return null;
@@ -175,6 +182,7 @@ export async function addSetToExercise(exerciseIndex: number): Promise<OpenGymSe
   return session;
 }
 
+/** Remove a set from an exercise */
 export async function removeSetFromExercise(exerciseIndex: number, setIndex: number): Promise<OpenGymSession | null> {
   const session = await getActiveSession();
   if (!session) return null;
@@ -182,6 +190,7 @@ export async function removeSetFromExercise(exerciseIndex: number, setIndex: num
   const ex = session.exercises[exerciseIndex];
   if (ex && ex.sets.length > 1) {
     ex.sets.splice(setIndex, 1);
+    // Renumber sets
     ex.sets.forEach((s, idx) => {
       s.setNumber = idx + 1;
     });
@@ -191,6 +200,7 @@ export async function removeSetFromExercise(exerciseIndex: number, setIndex: num
   return session;
 }
 
+/** Remove an entire exercise from active session */
 export async function removeExerciseFromSession(exerciseIndex: number): Promise<OpenGymSession | null> {
   const session = await getActiveSession();
   if (!session) return null;
@@ -200,10 +210,12 @@ export async function removeExerciseFromSession(exerciseIndex: number): Promise<
   return session;
 }
 
+/** Cancel / discard active session */
 export async function cancelActiveSession(): Promise<void> {
   await AsyncStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
 }
 
+/** Finish active session and log to health records */
 export async function finishActiveSession(notes?: string): Promise<{ session: OpenGymSession; activityId?: string } | null> {
   const session = await getActiveSession();
   if (!session) return null;
@@ -214,6 +226,7 @@ export async function finishActiveSession(notes?: string): Promise<{ session: Op
   const durationMins = Math.max(1, Math.round(elapsedMs / (1000 * 60)));
   session.durationMins = durationMins;
 
+  // Compute total volume & sets
   let vol = 0;
   let setsDone = 0;
   session.exercises.forEach((ex) => {
@@ -229,14 +242,19 @@ export async function finishActiveSession(notes?: string): Promise<{ session: Op
   session.totalSetsCompleted = setsDone;
   session.notes = notes;
 
+  // Estimate calories burned: ~7 kcal per minute of lifting, bonus for heavy volume
   const estCalories = Math.round(durationMins * 7 + (vol > 0 ? Math.min(250, vol * 0.04) : 0));
   session.caloriesBurned = estCalories;
 
+  // 1. Save to completed sessions list
   const existingCompleted = await getCompletedSessions();
   existingCompleted.unshift(session);
   await AsyncStorage.setItem(STORAGE_KEYS.COMPLETED_SESSIONS, JSON.stringify(existingCompleted));
+
+  // 2. Clear active session
   await AsyncStorage.removeItem(STORAGE_KEYS.ACTIVE_SESSION);
 
+  // 3. Log to customer health log so Fitness Dashboard radar and daily totals update!
   let activityId: string | undefined;
   try {
     const act = await addActivity({
@@ -253,6 +271,7 @@ export async function finishActiveSession(notes?: string): Promise<{ session: Op
   return { session, activityId };
 }
 
+/** Get list of completed workout sessions */
 export async function getCompletedSessions(): Promise<OpenGymSession[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.COMPLETED_SESSIONS);
@@ -264,6 +283,7 @@ export async function getCompletedSessions(): Promise<OpenGymSession[]> {
   }
 }
 
+/** Get all routines (standard presets + custom ones) */
 export async function getAllRoutines(): Promise<OpenGymRoutine[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_ROUTINES);
@@ -274,6 +294,7 @@ export async function getAllRoutines(): Promise<OpenGymRoutine[]> {
   }
 }
 
+/** Save custom routine */
 export async function saveCustomRoutine(routine: OpenGymRoutine): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_ROUTINES);
@@ -290,10 +311,11 @@ export async function saveCustomRoutine(routine: OpenGymRoutine): Promise<void> 
   }
 }
 
+/** Muscle Recovery Map: Computes recovery percentage for each muscle group based on recent volume */
 export interface MuscleRecoveryItem {
   name: string;
   bodyPart: string;
-  recoveryPct: number;
+  recoveryPct: number; // 0 - 100% (100% = fully recovered, < 50% = fatigued)
   status: "Fresh" | "Optimal" | "Recovering" | "Fatigued";
   color: string;
 }
@@ -303,6 +325,7 @@ export async function calculateMuscleRecovery(): Promise<MuscleRecoveryItem[]> {
   const now = Date.now();
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+  // Track volume and sets completed in the last 72 hours per muscle group
   const fatigueMap: Record<string, number> = {
     chest: 0,
     back: 0,
@@ -315,6 +338,7 @@ export async function calculateMuscleRecovery(): Promise<MuscleRecoveryItem[]> {
   sessions.forEach((s) => {
     const ageMs = now - s.startTime;
     if (ageMs < 3 * ONE_DAY_MS) {
+      // Weight decay over 3 days
       const decay = Math.max(0, 1 - ageMs / (3 * ONE_DAY_MS));
       s.exercises.forEach((ex) => {
         const bp = (ex.bodyPart || "").toLowerCase();
@@ -344,6 +368,7 @@ export async function calculateMuscleRecovery(): Promise<MuscleRecoveryItem[]> {
 
   return muscleConfigs.map((m) => {
     const fatigue = fatigueMap[m.bodyPart] || 0;
+    // Calculate recovery percentage: higher fatigue = lower recovery %
     const recoveryPct = Math.max(25, Math.min(100, Math.round(100 - fatigue)));
 
     let status: "Fresh" | "Optimal" | "Recovering" | "Fatigued" = "Fresh";
@@ -361,10 +386,12 @@ export async function calculateMuscleRecovery(): Promise<MuscleRecoveryItem[]> {
   });
 }
 
+/** Bodyweight Tracking */
 export async function getBodyweightHistory(): Promise<OpenGymBodyweightEntry[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.BODYWEIGHT_LOG);
     if (!raw) {
+      // Seed default baseline
       return [
         { id: "bw_1", weightKg: 74.5, date: "2026-10-15", timestamp: Date.now() - 6 * 86400000 },
         { id: "bw_2", weightKg: 74.2, date: "2026-10-18", timestamp: Date.now() - 3 * 86400000 },

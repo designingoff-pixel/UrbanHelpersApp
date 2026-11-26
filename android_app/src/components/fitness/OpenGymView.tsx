@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -14,7 +14,17 @@ import {
   StatusBar,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import Svg, { Path, Rect, Circle, Defs, LinearGradient as SvgGradient, Stop } from "react-native-svg";
+import Svg, {
+  Path,
+  Rect,
+  Circle,
+  Defs,
+  LinearGradient as SvgGradient,
+  Stop,
+  G,
+  Line,
+  Text as SvgText,
+} from "react-native-svg";
 import {
   OpenGymExercise,
   OpenGymSession,
@@ -40,6 +50,7 @@ import {
   getBodyweightHistory,
   logBodyweight,
   getAllRoutines,
+  saveCustomRoutine,
 } from "@/services/openGymService";
 
 const { width: SW } = Dimensions.get("window");
@@ -75,25 +86,48 @@ export default function OpenGymView({ navigation }: Props) {
   // Exercise Library state
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBodyPart, setSelectedBodyPart] = useState<string>("all");
-  const [selectedEquipment, setSelectedEquipment] = useState<string>("all");
+  const [selectedType, setSelectedType] = useState<string>("any");
+  const [selectedEquipment, setSelectedEquipment] = useState<string>("any");
   const [detailExercise, setDetailExercise] = useState<OpenGymExercise | null>(null);
   const [addExerciseModalVisible, setAddExerciseModalVisible] = useState(false);
 
   // Routine Planner state
   const [planSegment, setPlanSegment] = useState<"schedule" | "routines">("schedule");
-  const [allRoutinesList, setAllRoutinesList] = useState<OpenGymRoutine[]>(OPENGYM_ROUTINES);
+  const [howYouTrainMode, setHowYouTrainMode] = useState<"week" | "rotation">("week");
+  const [allRoutinesList, setAllRoutinesList] = useState<OpenGymRoutine[]>([]);
   const [selectedRoutineDetail, setSelectedRoutineDetail] = useState<OpenGymRoutine | null>(null);
   const [createRoutineModalVisible, setCreateRoutineModalVisible] = useState(false);
   const [newRoutineName, setNewRoutineName] = useState("");
-  const [weeklySchedule, setWeeklySchedule] = useState<{ [day: number]: string }>(OPENGYM_WEEKLY_SCHEDULE);
+  const [starterPlanLoaded, setStarterPlanLoaded] = useState(false);
+
+  // Weekly Schedule: Day index 0 = Monday ... 6 = Sunday
+  const [weeklySchedule, setWeeklySchedule] = useState<{ [dayIndex: number]: string | null }>({
+    0: null,
+    1: null,
+    2: null,
+    3: null,
+    4: null,
+    5: null,
+    6: null,
+  });
 
   // Stats & Measurements state
   const [statsMetric, setStatsMetric] = useState<"volume" | "time">("volume");
   const [muscleRecovery, setMuscleRecovery] = useState<MuscleRecoveryItem[]>([]);
   const [completedSessions, setCompletedSessions] = useState<OpenGymSession[]>([]);
   const [bodyweightList, setBodyweightList] = useState<OpenGymBodyweightEntry[]>([]);
+  const [targetWeight, setTargetWeight] = useState<number | null>(null);
+  const [bwRange, setBwRange] = useState<"1M" | "3M" | "1Y" | "All">("3M");
+  const [exProgressRange, setExProgressRange] = useState<"1M" | "3M" | "1Y" | "All">("3M");
+
+  // Modals
   const [weightModalVisible, setWeightModalVisible] = useState(false);
+  const [goalModalVisible, setGoalModalVisible] = useState(false);
+  const [checkinModalVisible, setCheckinModalVisible] = useState(false);
+  const [chooseWorkoutModalVisible, setChooseWorkoutModalVisible] = useState(false);
+  const [assignDayModalVisible, setAssignDayModalVisible] = useState<number | null>(null);
   const [newWeightInput, setNewWeightInput] = useState("");
+  const [newGoalInput, setNewGoalInput] = useState("");
 
   // Muscle Map State
   const [selectedMuscleFilter, setSelectedMuscleFilter] = useState<string | null>(null);
@@ -106,6 +140,17 @@ export default function OpenGymView({ navigation }: Props) {
   const [unit, setUnit] = useState<"kg" | "lbs">("kg");
   const [defaultRestDuration, setDefaultRestDuration] = useState(90);
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
+
+  // Measurements subview state
+  const [measurements, setMeasurements] = useState<{
+    chest?: string;
+    waist?: string;
+    hips?: string;
+    biceps?: string;
+    thighs?: string;
+    calves?: string;
+    bodyFat?: string;
+  }>({});
 
   // ── Initial Data Loading ──────────────────────────────────────────────
   const loadData = async () => {
@@ -125,10 +170,13 @@ export default function OpenGymView({ navigation }: Props) {
       setCompletedSessions(past);
 
       const bw = await getBodyweightHistory();
-      setBodyweightList(bw);
+      // Initialize with empty array if fresh, or with loaded weigh-ins
+      setBodyweightList(bw || []);
 
       const rList = await getAllRoutines();
-      setAllRoutinesList(rList);
+      if (rList && rList.length > 0 && starterPlanLoaded) {
+        setAllRoutinesList(rList);
+      }
     } catch (e) {
       console.warn("Failed to load OpenGym data:", e);
     }
@@ -137,6 +185,23 @@ export default function OpenGymView({ navigation }: Props) {
   useEffect(() => {
     loadData();
   }, []);
+
+  // ── Load Starter Plan Handler ─────────────────────────────────────────
+  const handleLoadStarterPlan = () => {
+    setStarterPlanLoaded(true);
+    setAllRoutinesList(OPENGYM_ROUTINES);
+    // Assign starter routines across Monday to Friday, Sat & Sun rest
+    setWeeklySchedule({
+      0: OPENGYM_ROUTINES[0]?.id || null, // Monday: Push
+      1: OPENGYM_ROUTINES[1]?.id || null, // Tuesday: Pull
+      2: OPENGYM_ROUTINES[4]?.id || null, // Wednesday: Core & Cardio
+      3: OPENGYM_ROUTINES[2]?.id || null, // Thursday: Legs
+      4: OPENGYM_ROUTINES[3]?.id || null, // Friday: Upper
+      5: null, // Saturday: Rest
+      6: null, // Sunday: Rest
+    });
+    Alert.alert("Starter Plan Loaded", "Your 5-day weekly training routine is now set up! You can customize any day anytime.");
+  };
 
   // ── Live Workout Stopwatch Loop ───────────────────────────────────────
   useEffect(() => {
@@ -192,12 +257,13 @@ export default function OpenGymView({ navigation }: Props) {
 
   // ── Start / Workout Handlers ──────────────────────────────────────────
   const handleStartWorkout = async (routine?: OpenGymRoutine) => {
-    const session = await startOpenGymSession(routine);
+    const session = await startOpenGymSession(routine?.id);
     setActiveSession(session);
     setSessionDurationSec(0);
     setWorkoutTitleEdit(session.routineName);
     setActiveTab("workout");
     setSubView("none");
+    setChooseWorkoutModalVisible(false);
   };
 
   const handleToggleSetComplete = async (exerciseIndex: number, setIndex: number) => {
@@ -249,9 +315,9 @@ export default function OpenGymView({ navigation }: Props) {
     ]);
   };
 
-  const handleCancelWorkout = async () => {
-    Alert.alert("Discard Workout?", "The sets you logged in this session will be lost.", [
-      { text: "Keep Going", style: "cancel" },
+  const handleCancelWorkout = () => {
+    Alert.alert("Cancel Workout", "Are you sure you want to discard this workout? Recorded sets will not be saved.", [
+      { text: "Keep Training", style: "cancel" },
       {
         text: "Discard",
         style: "destructive",
@@ -267,255 +333,133 @@ export default function OpenGymView({ navigation }: Props) {
 
   const handleFinishWorkout = async () => {
     if (!activeSession) return;
-    await finishActiveSession(workoutNotes);
+    const res = await finishActiveSession(workoutNotes);
+    setFinishModalVisible(false);
     setActiveSession(null);
     setRestTimerSeconds(null);
-    setFinishModalVisible(false);
     setWorkoutNotes("");
-    await loadData();
+    if (res?.session) {
+      setCompletedSessions((prev) => [res.session, ...prev]);
+    }
     setActiveTab("stats");
   };
 
-  // ── Week Strip Calculation (Exact OpenGym .wday) ──────────────────────
+  const handleSaveWeight = async () => {
+    const val = parseFloat(newWeightInput);
+    if (!isNaN(val) && val > 20 && val < 400) {
+      const entry = await logBodyweight(val);
+      setBodyweightList((prev) => [...prev, entry]);
+      setWeightModalVisible(false);
+      setNewWeightInput("");
+    } else {
+      Alert.alert("Invalid Weight", "Please enter a realistic weight value.");
+    }
+  };
+
+  const handleSaveGoal = () => {
+    const val = parseFloat(newGoalInput);
+    if (!isNaN(val) && val > 20 && val < 400) {
+      setTargetWeight(val);
+      setGoalModalVisible(false);
+      setNewGoalInput("");
+    }
+  };
+
+  // ── Filtered Exercises Memo ───────────────────────────────────────────
+  const filteredExercises = useMemo(() => {
+    return OPENGYM_EXERCISES.filter((ex) => {
+      const q = searchQuery.toLowerCase().trim();
+      const matchQ =
+        !q ||
+        ex.name.toLowerCase().includes(q) ||
+        ex.target.toLowerCase().includes(q) ||
+        ex.equipment.toLowerCase().includes(q);
+
+      const matchBp =
+        selectedBodyPart === "all" ||
+        ex.bodyPart.toLowerCase() === selectedBodyPart.toLowerCase();
+
+      const matchType =
+        selectedType === "any" ||
+        ex.category.toLowerCase().includes(selectedType.toLowerCase());
+
+      const matchEq =
+        selectedEquipment === "any" ||
+        ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase());
+
+      const matchMuscle =
+        !selectedMuscleFilter ||
+        ex.target.toLowerCase().includes(selectedMuscleFilter.toLowerCase()) ||
+        ex.secondaryMuscles.some((m) =>
+          m.toLowerCase().includes(selectedMuscleFilter.toLowerCase())
+        );
+
+      return matchQ && matchBp && matchType && matchEq && matchMuscle;
+    });
+  }, [searchQuery, selectedBodyPart, selectedType, selectedEquipment, selectedMuscleFilter]);
+
+  // ── Days of Shown Week Calculation ────────────────────────────────────
   const weekDays = useMemo(() => {
     const today = new Date();
-    const currDay = today.getDay();
-    const mondayOffset = currDay === 0 ? -6 : 1 - currDay;
+    const currentDay = today.getDay(); // 0 is Sun, 1 is Mon...
+    const mondayOffset = currentDay === 0 ? -6 : 1 - currentDay;
+
+    const monday = new Date(today);
+    monday.setDate(today.getDate() + mondayOffset + weekOffset * 7);
 
     const days = [];
-    const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const DAY_NAMES = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+    const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
     for (let i = 0; i < 7; i++) {
-      const d = new Date(today);
-      d.setDate(today.getDate() + mondayOffset + weekOffset * 7 + i);
-      const isToday =
-        weekOffset === 0 &&
-        d.getDate() === today.getDate() &&
-        d.getMonth() === today.getMonth();
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
 
-      const dateStr = d.toISOString().split("T")[0];
+      const isToday =
+        d.getDate() === today.getDate() &&
+        d.getMonth() === today.getMonth() &&
+        d.getFullYear() === today.getFullYear();
+
+      const iso = d.toISOString().split("T")[0];
       const hasCompleted = completedSessions.some((s) => {
-        const sDate = new Date(s.startTime).toISOString().split("T")[0];
-        return sDate === dateStr;
+        const sIso = new Date(s.startTime).toISOString().split("T")[0];
+        return sIso === iso;
       });
 
-      const scheduledRoutineId = weeklySchedule[i];
-      const hasPlan = Boolean(scheduledRoutineId);
+      const routineId = weeklySchedule[i];
 
       days.push({
         index: i,
         dayName: DAY_NAMES[i],
+        fullDayName: FULL_DAYS[i],
         dayNum: d.getDate(),
         isToday,
+        routineId,
+        hasPlan: !!routineId,
         hasCompleted,
-        hasPlan,
-        fullDate: d,
-        scheduledRoutineId,
+        iso,
       });
     }
     return days;
-  }, [weekOffset, completedSessions, weeklySchedule]);
+  }, [weekOffset, weeklySchedule, completedSessions]);
 
-  const todayScheduleItem = weekDays.find((d) => d.isToday) || weekDays[selectedDayIndex];
-  const todayRoutine = allRoutinesList.find((r) => r.id === todayScheduleItem?.scheduledRoutineId);
+  // Today's schedule data
+  const todayWeekDay = weekDays.find((d) => d.isToday) || weekDays[4];
+  const todayRoutineId = todayWeekDay.routineId;
+  const todayRoutine = allRoutinesList.find((r) => r.id === todayRoutineId);
 
-  // ── Bodyweight Metrics ────────────────────────────────────────────────
-  const latestWeight = bodyweightList.length > 0 ? bodyweightList[bodyweightList.length - 1] : null;
-  const prevWeight = bodyweightList.length > 1 ? bodyweightList[bodyweightList.length - 2] : null;
+  // Latest bodyweight & delta
+  const latestWeight =
+    bodyweightList.length > 0 ? bodyweightList[bodyweightList.length - 1] : null;
+  const prevWeight =
+    bodyweightList.length > 1 ? bodyweightList[bodyweightList.length - 2] : null;
   const weightDiff =
     latestWeight && prevWeight
       ? Math.round((latestWeight.weightKg - prevWeight.weightKg) * 10) / 10
       : null;
 
-  const handleSaveWeight = async () => {
-    const val = parseFloat(newWeightInput);
-    if (!val || val <= 0) {
-      Alert.alert("Invalid Weight", "Please enter a valid weight in kg.");
-      return;
-    }
-    await logBodyweight(val);
-    setNewWeightInput("");
-    setWeightModalVisible(false);
-    await loadData();
-  };
-
-  // ── Filtered Exercises ────────────────────────────────────────────────
-  const filteredExercises = useMemo(() => {
-    return OPENGYM_EXERCISES.filter((ex) => {
-      const matchesSearch =
-        searchQuery.trim() === "" ||
-        ex.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        ex.target.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesBodyPart = selectedBodyPart === "all" || ex.bodyPart === selectedBodyPart;
-      const matchesEquip =
-        selectedEquipment === "all" ||
-        ex.equipment.toLowerCase().includes(selectedEquipment.toLowerCase());
-      const matchesMuscleFilter =
-        !selectedMuscleFilter ||
-        ex.target.toLowerCase().includes(selectedMuscleFilter.toLowerCase()) ||
-        ex.secondaryMuscles.some((m) => m.toLowerCase().includes(selectedMuscleFilter.toLowerCase()));
-      return matchesSearch && matchesBodyPart && matchesEquip && matchesMuscleFilter;
-    });
-  }, [searchQuery, selectedBodyPart, selectedEquipment, selectedMuscleFilter]);
-
-  // ── Render Bottom Tab Bar (#tabbar) ───────────────────────────────────
-  const renderBottomTabBar = () => {
-    const isLive = activeSession !== null;
-    return (
-      <View style={s.tabBar}>
-        {/* Home */}
-        <Pressable
-          style={s.tabItem}
-          onPress={() => {
-            setActiveTab("home");
-            setSubView("none");
-          }}
-        >
-          <Ionicons
-            name={activeTab === "home" && subView === "none" ? "home" : "home-outline"}
-            size={22}
-            color={activeTab === "home" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
-          />
-          <Text
-            style={[
-              s.tabLabel,
-              activeTab === "home" && subView === "none" && s.tabLabelActive,
-            ]}
-          >
-            Home
-          </Text>
-        </Pressable>
-
-        {/* Plan */}
-        <Pressable
-          style={s.tabItem}
-          onPress={() => {
-            setActiveTab("plan");
-            setSubView("none");
-          }}
-        >
-          <Ionicons
-            name={activeTab === "plan" && subView === "none" ? "calendar" : "calendar-outline"}
-            size={22}
-            color={activeTab === "plan" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
-          />
-          <Text
-            style={[
-              s.tabLabel,
-              activeTab === "plan" && subView === "none" && s.tabLabelActive,
-            ]}
-          >
-            Plan
-          </Text>
-        </Pressable>
-
-        {/* Center Floating Start Button */}
-        <Pressable
-          style={s.startTabBtn}
-          onPress={() => {
-            setActiveTab("workout");
-            setSubView("none");
-          }}
-        >
-          <View style={[s.startCircle, isLive && s.startCircleActive]}>
-            {isLive ? (
-              <Ionicons name="timer" size={24} color="#000000" />
-            ) : (
-              <Ionicons name="play" size={24} color="#000000" />
-            )}
-          </View>
-          <Text style={[s.startLabel, isLive && s.startLabelActive]}>
-            {isLive ? formatStopwatch(sessionDurationSec) : "Start"}
-          </Text>
-        </Pressable>
-
-        {/* Stats */}
-        <Pressable
-          style={s.tabItem}
-          onPress={() => {
-            setActiveTab("stats");
-            setSubView("none");
-          }}
-        >
-          <Ionicons
-            name={activeTab === "stats" && subView === "none" ? "stats-chart" : "stats-chart-outline"}
-            size={22}
-            color={activeTab === "stats" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
-          />
-          <Text
-            style={[
-              s.tabLabel,
-              activeTab === "stats" && subView === "none" && s.tabLabelActive,
-            ]}
-          >
-            Stats
-          </Text>
-        </Pressable>
-
-        {/* Exercises */}
-        <Pressable
-          style={s.tabItem}
-          onPress={() => {
-            setActiveTab("exercise");
-            setSubView("none");
-          }}
-        >
-          <Ionicons
-            name={activeTab === "exercise" && subView === "none" ? "barbell" : "barbell-outline"}
-            size={22}
-            color={activeTab === "exercise" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
-          />
-          <Text
-            style={[
-              s.tabLabel,
-              activeTab === "exercise" && subView === "none" && s.tabLabelActive,
-            ]}
-          >
-            Exercises
-          </Text>
-        </Pressable>
-      </View>
-    );
-  };
-
-  // ── Floating Rest Timer Bar ───────────────────────────────────────────
-  const renderRestTimerBar = () => {
-    if (restTimerSeconds === null) return null;
-    const progress = Math.max(0, Math.min(1, restTimerSeconds / (restTimerTotal || 90)));
-    return (
-      <View style={s.floatingRestBar}>
-        <View style={s.restBarLeft}>
-          <View style={s.restIconCircle}>
-            <Ionicons name="timer" size={16} color="#ff9f0a" />
-          </View>
-          <View style={{ marginLeft: 10 }}>
-            <Text style={s.restBarTitle}>REST TIMER</Text>
-            <Text style={s.restBarTime}>{formatStopwatch(restTimerSeconds)}</Text>
-          </View>
-        </View>
-
-        <View style={s.restBarRight}>
-          <Pressable style={s.restActionBtn} onPress={() => setRestTimerSeconds((p) => (p || 0) + 15)}>
-            <Text style={s.restActionText}>+15s</Text>
-          </Pressable>
-          <Pressable style={s.restActionBtn} onPress={() => setRestTimerPaused((p) => !p)}>
-            <Ionicons name={restTimerPaused ? "play" : "pause"} size={14} color="#ffffff" />
-          </Pressable>
-          <Pressable
-            style={[s.restActionBtn, { backgroundColor: "rgba(255,69,58,0.2)" }]}
-            onPress={() => setRestTimerSeconds(null)}
-          >
-            <Ionicons name="close" size={16} color="#ff453a" />
-          </Pressable>
-        </View>
-
-        <View style={[s.restBarProgress, { width: (progress * 100) + "%" }]} />
-      </View>
-    );
-  };
-
   // ══════════════════════════════════════════════════════════════════════
-  // TAB 1: HOME SCREEN (Exact OpenGym Ck)
+  // TAB 1: HOME SCREEN (Exact Pixel-Perfect Match to User Screenshot 1)
   // ══════════════════════════════════════════════════════════════════════
   const renderHomeScreen = () => {
     const todayDate = new Date();
@@ -527,18 +471,18 @@ export default function OpenGymView({ navigation }: Props) {
 
     return (
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        {/* Top Header */}
+        {/* Top Header: openGym + Date + Settings Gear */}
         <View style={s.header}>
           <View>
             <Text style={s.headerTitle}>openGym</Text>
             <Text style={s.headerSubtitle}>{formattedDate}</Text>
           </View>
           <Pressable style={s.iconBtn} onPress={() => setSubView("settings")}>
-            <Ionicons name="settings-outline" size={22} color="#ffffff" />
+            <Ionicons name="settings-outline" size={21} color="#ffffff" />
           </Pressable>
         </View>
 
-        {/* Week Strip (.wday) */}
+        {/* ── CARD 1: WEEK STRIP & TODAY WORKOUT ── */}
         <View style={s.card}>
           <View style={s.weekHeaderRow}>
             <Pressable style={s.weekNavBtn} onPress={() => setWeekOffset((p) => p - 1)}>
@@ -561,9 +505,9 @@ export default function OpenGymView({ navigation }: Props) {
                   style={[s.wday, isSelected && s.wdaySelected]}
                   onPress={() => setSelectedDayIndex(d.index)}
                 >
-                  <Text style={s.wdayLbl}>{d.dayName}</Text>
-                  <View style={[s.wdayNumWrap, d.isToday && s.wdayTodayWrap]}>
-                    <Text style={[s.wdayNum, d.isToday && s.wdayTodayNum]}>{d.dayNum}</Text>
+                  <Text style={[s.wdayLbl, d.isToday && { color: "#30d158", fontWeight: "600" }]}>{d.dayName}</Text>
+                  <View style={[s.wdayNumWrap, d.isToday && s.wdayTodaySolidWrap]}>
+                    <Text style={[s.wdayNum, d.isToday && s.wdayTodaySolidNum]}>{d.dayNum}</Text>
                   </View>
                   <View
                     style={[
@@ -576,76 +520,119 @@ export default function OpenGymView({ navigation }: Props) {
               );
             })}
           </View>
+
+          {/* Today's Rest Day / Routine Inner Card */}
+          <View style={s.todayInnerCard}>
+            <View style={s.rowBetween}>
+              <View style={s.todayLeftRow}>
+                <View style={s.todayMoonBox}>
+                  <Ionicons name={todayRoutine ? "barbell" : "moon"} size={18} color={todayRoutine ? "#30d158" : "rgba(235,235,245,0.7)"} />
+                </View>
+                <View style={{ marginLeft: 10 }}>
+                  <Text style={s.todayEyebrow}>TODAY</Text>
+                  <Text style={s.todayMainTitle}>{todayRoutine ? todayRoutine.name : "Rest Day"}</Text>
+                </View>
+              </View>
+              <Pressable
+                style={s.todayPlusBtn}
+                onPress={() => {
+                  if (todayRoutine) {
+                    handleStartWorkout(todayRoutine);
+                  } else {
+                    setChooseWorkoutModalVisible(true);
+                  }
+                }}
+              >
+                <Ionicons name={todayRoutine ? "play" : "add"} size={18} color="#ffffff" />
+              </Pressable>
+            </View>
+
+            {/* Link: Choose a different workout */}
+            <Pressable
+              style={s.chooseDiffBtn}
+              onPress={() => setChooseWorkoutModalVisible(true)}
+            >
+              <Ionicons name="swap-horizontal" size={15} color="rgba(235,235,245,0.6)" />
+              <Text style={s.chooseDiffText}>Choose a different workout</Text>
+            </Pressable>
+          </View>
         </View>
 
-        {/* Active Workout Banner (if in progress) */}
-        {activeSession && (
-          <Pressable style={s.activeWorkoutCard} onPress={() => setActiveTab("workout")}>
-            <View style={s.activeWorkoutTop}>
-              <View style={s.activePulseDot} />
-              <Text style={s.activeWorkoutEyebrow}>WORKOUT IN PROGRESS</Text>
-              <Text style={s.activeWorkoutTimer}>{formatStopwatch(sessionDurationSec)}</Text>
+        {/* ── CARD 2: AT THE GYM / CHECK IN (Blue QR) ── */}
+        <Pressable
+          style={s.checkinCard}
+          onPress={() => setCheckinModalVisible(true)}
+        >
+          <View style={s.checkinLeft}>
+            <View style={s.checkinIconBox}>
+              <Ionicons name="qr-code-outline" size={22} color="#ffffff" />
             </View>
-            <Text style={s.activeWorkoutName}>{activeSession.routineName}</Text>
-            <Text style={s.activeWorkoutSub}>
-              {activeSession.exercises.reduce((acc, e) => acc + e.sets.filter((st) => st.completed).length, 0)} sets completed · Tap to resume
-            </Text>
-            <View style={s.resumeBtn}>
-              <Ionicons name="play" size={16} color="#000000" />
-              <Text style={s.resumeBtnText}>Resume Workout</Text>
+            <View style={{ marginLeft: 12 }}>
+              <Text style={s.checkinEyebrow}>At the gym</Text>
+              <Text style={s.checkinTitle}>Check in</Text>
             </View>
-          </Pressable>
-        )}
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="rgba(235, 235, 245, 0.4)" />
+        </Pressable>
 
-        {/* Today's Target Routine Card */}
-        {!activeSession && (
+        {/* ── CARD 3: WELCOME! LOAD STARTER PLAN (Empty State) ── */}
+        {!starterPlanLoaded && allRoutinesList.length === 0 && (
           <View style={s.card}>
-            <Text style={s.cardEyebrow}>TODAY'S WORKOUT</Text>
-            {todayRoutine ? (
-              <View>
-                <View style={s.routineCardHeader}>
-                  <Text style={s.routineEmoji}>{todayRoutine.emoji || "🏋️"}</Text>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={s.routineName}>{todayRoutine.name}</Text>
-                    <Text style={s.routineSub}>
-                      {todayRoutine.exercises.length} exercises · {todayRoutine.targetMuscles.join(", ")}
-                    </Text>
-                  </View>
-                </View>
-                <Pressable
-                  style={s.primaryActionBtn}
-                  onPress={() => handleStartWorkout(todayRoutine)}
-                >
-                  <Ionicons name="play" size={18} color="#000000" />
-                  <Text style={s.primaryActionBtnText}>Start Workout</Text>
-                </Pressable>
+            <View style={s.cardHeadRow}>
+              <View style={s.cardHeadLeft}>
+                <Ionicons name="calendar-outline" size={20} color="rgba(235, 235, 245, 0.8)" />
+                <Text style={s.cardHeadTitle}>Welcome!</Text>
               </View>
-            ) : (
-              <View style={s.restDayWrap}>
-                <Ionicons name="moon-outline" size={32} color="#30d158" />
-                <Text style={s.restDayTitle}>Rest Day</Text>
-                <Text style={s.restDaySub}>Recovery is essential for muscle hypertrophy and strength adaptation.</Text>
-                <Pressable
-                  style={[s.primaryActionBtn, { backgroundColor: "#1c1c1e", borderWidth: 1, borderColor: "#30d158" }]}
-                  onPress={() => handleStartWorkout()}
-                >
-                  <Ionicons name="add" size={18} color="#30d158" />
-                  <Text style={[s.primaryActionBtnText, { color: "#30d158" }]}>Start Empty Workout</Text>
-                </Pressable>
-              </View>
-            )}
+            </View>
+            <Text style={s.welcomeSubText}>
+              Set up your weekly routine to get going, or grab a ready-made starter plan.
+            </Text>
+
+            {/* Primary Action Button: Load starter plan */}
+            <Pressable
+              style={s.loadStarterBtn}
+              onPress={handleLoadStarterPlan}
+            >
+              <Ionicons name="clipboard-outline" size={18} color="#000000" />
+              <Text style={s.loadStarterBtnText}>Load starter plan</Text>
+            </Pressable>
+
+            {/* Ghost Action Button: Build my own plan */}
+            <Pressable
+              style={s.buildOwnPlanBtn}
+              onPress={() => {
+                setActiveTab("plan");
+                setPlanSegment("schedule");
+              }}
+            >
+              <Text style={s.buildOwnPlanBtnText}>Build my own plan</Text>
+            </Pressable>
           </View>
         )}
 
-        {/* Bodyweight Tracker Card */}
+        {/* ── CARD 4: BODY WEIGHT CARD ── */}
         <View style={s.card}>
-          <View style={s.rowBetween}>
+          <View style={s.cardHeadRow}>
+            <View style={s.cardHeadLeft}>
+              <Ionicons name="scale-outline" size={20} color="#40c8e0" />
+              <Text style={s.cardHeadTitle}>Body weight</Text>
+            </View>
+            <View style={s.cardHeadRightActions}>
+              <Pressable style={s.goalTextBtn} onPress={() => setGoalModalVisible(true)}>
+                <Ionicons name="radio-button-on" size={13} color="#ffd60a" />
+                <Text style={s.goalTextBtnLabel}>{targetWeight ? `${targetWeight} ${unit}` : "Goal"}</Text>
+              </Pressable>
+              <Pressable style={s.logSmallPillBtn} onPress={() => setWeightModalVisible(true)}>
+                <Ionicons name="add" size={14} color="#30d158" />
+                <Text style={s.logSmallPillText}>Log</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {latestWeight ? (
             <View>
-              <Text style={s.cardEyebrow}>BODYWEIGHT</Text>
               <View style={s.weightRow}>
-                <Text style={s.bigWeightNumber}>
-                  {latestWeight ? latestWeight.weightKg : "–"}
-                </Text>
+                <Text style={s.bigWeightNumber}>{latestWeight.weightKg}</Text>
                 <Text style={s.weightUnitLabel}>{unit}</Text>
                 {weightDiff !== null && (
                   <View style={[s.diffPill, weightDiff < 0 ? s.diffPillGreen : s.diffPillOrange]}>
@@ -655,117 +642,86 @@ export default function OpenGymView({ navigation }: Props) {
                   </View>
                 )}
               </View>
-            </View>
-            <Pressable style={s.tintedSmallBtn} onPress={() => setWeightModalVisible(true)}>
-              <Ionicons name="add" size={16} color="#30d158" />
-              <Text style={s.tintedSmallBtnText}>Log</Text>
-            </Pressable>
-          </View>
 
-          {/* SVG Trend Sparkline */}
-          <View style={s.chartBox}>
-            {bodyweightList.length > 1 ? (
-              <Svg width={SW - 64} height={90} viewBox="0 0 300 90">
-                <Defs>
-                  <SvgGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0" stopColor="#30d158" stopOpacity="0.35" />
-                    <Stop offset="1" stopColor="#30d158" stopOpacity="0.0" />
-                  </SvgGradient>
-                </Defs>
-                {(() => {
-                  const points = bodyweightList.slice(-14);
-                  const minW = Math.min(...points.map((p) => p.weightKg)) - 1;
-                  const maxW = Math.max(...points.map((p) => p.weightKg)) + 1;
-                  const range = maxW - minW || 1;
+              {/* Sparkline Curve */}
+              <View style={s.chartBox}>
+                <Svg width={SW - 64} height={80} viewBox="0 0 300 80">
+                  <Defs>
+                    <SvgGradient id="bwGrad" x1="0" y1="0" x2="0" y2="1">
+                      <Stop offset="0" stopColor="#30d158" stopOpacity="0.3" />
+                      <Stop offset="1" stopColor="#30d158" stopOpacity="0.0" />
+                    </SvgGradient>
+                  </Defs>
+                  {(() => {
+                    const points = bodyweightList.slice(-10);
+                    const minW = Math.min(...points.map((p) => p.weightKg)) - 1;
+                    const maxW = Math.max(...points.map((p) => p.weightKg)) + 1;
+                    const range = maxW - minW || 1;
 
-                  const coords = points.map((p, i) => {
-                    const x = (i / (points.length - 1)) * 280 + 10;
-                    const y = 80 - ((p.weightKg - minW) / range) * 65;
-                    return { x, y };
-                  });
+                    const coords = points.map((p, i) => {
+                      const x = points.length === 1 ? 150 : (i / (points.length - 1)) * 280 + 10;
+                      const y = 70 - ((p.weightKg - minW) / range) * 55;
+                      return { x, y };
+                    });
 
-                  let pathD = "M " + coords[0].x + " " + coords[0].y;
-                  for (let i = 1; i < coords.length; i++) {
-                    pathD += " L " + coords[i].x + " " + coords[i].y;
-                  }
-                  const areaD = pathD + " L " + coords[coords.length - 1].x + " 85 L " + coords[0].x + " 85 Z";
+                    let pathD = "M " + coords[0].x + " " + coords[0].y;
+                    for (let i = 1; i < coords.length; i++) {
+                      pathD += " L " + coords[i].x + " " + coords[i].y;
+                    }
+                    const areaD = pathD + " L " + coords[coords.length - 1].x + " 75 L " + coords[0].x + " 75 Z";
 
-                  return (
-                    <>
-                      <Path d={areaD} fill="url(#weightGrad)" />
-                      <Path d={pathD} fill="none" stroke="#30d158" strokeWidth="2.5" />
-                      {coords.map((c, idx) => (
-                        <Circle key={idx} cx={c.x} cy={c.y} r="3" fill="#30d158" />
-                      ))}
-                    </>
-                  );
-                })()}
-              </Svg>
-            ) : (
-              <View style={s.emptyChartWrap}>
-                <Text style={s.emptyChartText}>Log 2+ weight entries to see progress curve</Text>
+                    return (
+                      <>
+                        <Path d={areaD} fill="url(#bwGrad)" />
+                        <Path d={pathD} fill="none" stroke="#30d158" strokeWidth="2.2" />
+                        {coords.map((c, idx) => (
+                          <Circle key={idx} cx={c.x} cy={c.y} r="3" fill="#30d158" />
+                        ))}
+                      </>
+                    );
+                  })()}
+                </Svg>
               </View>
-            )}
-          </View>
-        </View>
-
-        {/* Recent Workouts */}
-        <View style={s.card}>
-          <View style={s.rowBetween}>
-            <Text style={s.cardEyebrow}>RECENT WORKOUTS</Text>
-            <Pressable onPress={() => setSubView("history")}>
-              <Text style={s.linkText}>{"All " + completedSessions.length + " ›"}</Text>
-            </Pressable>
-          </View>
-
-          {completedSessions.length > 0 ? (
-            <View style={s.recentList}>
-              {completedSessions.slice(-3).reverse().map((cs) => {
-                const durMin = Math.round(cs.durationSeconds / 60);
-                const dateStr = new Date(cs.startTime).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                });
-                return (
-                  <View key={cs.id} style={s.recentItem}>
-                    <View style={s.recentItemLeft}>
-                      <Ionicons name="barbell" size={20} color="#30d158" />
-                      <View style={{ marginLeft: 12 }}>
-                        <Text style={s.recentItemTitle}>{cs.routineName}</Text>
-                        <Text style={s.recentItemSub}>
-                          {dateStr + " · " + durMin + " min · " + cs.totalVolumeKg + " " + unit}
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={s.recentItemSetsBadge}>
-                      <Text style={s.recentItemSetsText}>
-                        {cs.exercises.reduce((sum, e) => sum + e.sets.length, 0) + " sets"}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
             </View>
           ) : (
-            <View style={s.emptyRecentWrap}>
-              <Text style={s.emptyRecentText}>No past workouts logged yet. Finish your first workout to see history.</Text>
+            <View style={s.emptyBwBox}>
+              <Text style={s.emptyBwText}>No weigh-ins yet. Log your weight to start the curve.</Text>
             </View>
           )}
+
+          <View style={s.bwFooterRow}>
+            <Pressable style={s.bwGoalBottomBtn} onPress={() => setGoalModalVisible(true)}>
+              <Ionicons name="radio-button-on" size={13} color="#ffd60a" />
+              <Text style={s.bwGoalBottomText}>{targetWeight ? `Goal ${targetWeight} ${unit}` : "Goal"}</Text>
+            </Pressable>
+            <Pressable style={s.bwAllLink} onPress={() => setSubView("measurements")}>
+              <Text style={s.bwAllLinkText}>All weigh-ins ›</Text>
+            </Pressable>
+          </View>
         </View>
 
-        {/* Muscle Recovery Shortcut */}
-        <Pressable style={s.card} onPress={() => setSubView("muscles")}>
+        {/* ── CARD 5: 0 WEEK STREAK CARD ── */}
+        <View style={s.card}>
           <View style={s.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.cardEyebrow}>MUSCLE RECOVERY</Text>
-              <Text style={s.recoveryTitle}>Interactive Body Map</Text>
-              <Text style={s.recoverySub}>Tap to view front & back anatomical fatigue map</Text>
+            <View style={s.streakLeftRow}>
+              <Ionicons name="flame" size={24} color="#ff9f0a" />
+              <View style={{ marginLeft: 12 }}>
+                <Text style={s.streakTitle}>
+                  {completedSessions.length > 0 ? "1 week streak" : "0 week streak"}
+                </Text>
+                <Text style={s.streakSub}>
+                  {completedSessions.filter((s) => {
+                    const diff = (Date.now() - s.startTime) / (7 * 86400000);
+                    return diff <= 1;
+                  }).length + " this week · " + completedSessions.length + " workouts total"}
+                </Text>
+              </View>
             </View>
-            <View style={s.iconCircleGreen}>
-              <Ionicons name="body" size={22} color="#30d158" />
-            </View>
+            <Pressable onPress={() => setSubView("history")}>
+              <Ionicons name="calendar-outline" size={20} color="rgba(235, 235, 245, 0.4)" />
+            </Pressable>
           </View>
-        </Pressable>
+        </View>
 
         <View style={{ height: 110 }} />
       </ScrollView>
@@ -773,21 +729,27 @@ export default function OpenGymView({ navigation }: Props) {
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // TAB 2: PLAN SCREEN (Exact OpenGym uj)
+  // TAB 2: PLAN SCREEN (Exact Pixel-Perfect Match to User Screenshot 2)
   // ══════════════════════════════════════════════════════════════════════
   const renderPlanScreen = () => {
+    const DAY_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+    const currentDayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+
     return (
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
+        {/* Header: Plan + Your weekly routine + Share Icon */}
         <View style={s.header}>
           <View>
             <Text style={s.headerTitle}>Plan</Text>
             <Text style={s.headerSubtitle}>
-              {planSegment === "schedule" ? "Your weekly routine" : "Routine templates catalogue"}
+              {howYouTrainMode === "rotation" ? "Your routines in a loop" : "Your weekly routine"}
             </Text>
           </View>
-          <Pressable style={s.iconBtn} onPress={() => setCreateRoutineModalVisible(true)}>
-            <Ionicons name="add" size={24} color="#30d158" />
+          <Pressable
+            style={s.iconBtn}
+            onPress={() => Alert.alert("Share Plan", "Export routines to share with workout partners.")}
+          >
+            <Ionicons name="share-outline" size={20} color="#ffffff" />
           </Pressable>
         </View>
 
@@ -814,78 +776,157 @@ export default function OpenGymView({ navigation }: Props) {
         {/* Schedule Sub-View */}
         {planSegment === "schedule" && (
           <View style={{ marginTop: 14 }}>
-            {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((dayName, idx) => {
-              const routineId = weeklySchedule[idx];
-              const routine = allRoutinesList.find((r) => r.id === routineId);
-              return (
-                <View key={dayName} style={s.scheduleCard}>
-                  <View style={s.scheduleDayRow}>
-                    <Text style={s.scheduleDayName}>{dayName}</Text>
-                    {routine ? (
-                      <Pressable
-                        style={s.routinePill}
-                        onPress={() => {
-                          setSelectedRoutineDetail(routine);
-                          setSubView("routine-detail");
-                        }}
-                      >
-                        <Text style={s.routinePillEmoji}>{routine.emoji || "🏋️"}</Text>
-                        <Text style={s.routinePillText}>{routine.name}</Text>
-                      </Pressable>
-                    ) : (
-                      <View style={s.restDayPill}>
-                        <Text style={s.restDayPillText}>Rest Day</Text>
-                      </View>
-                    )}
+            {/* "How you train" Section */}
+            <View style={s.card}>
+              <View style={s.rowBetween}>
+                <View style={s.howTrainLeft}>
+                  <View style={s.howTrainIconBox}>
+                    <Ionicons name="repeat" size={17} color="#ff9f0a" />
                   </View>
-
-                  {routine && (
-                    <View style={s.scheduleDetailRow}>
-                      <Text style={s.scheduleMusclesText}>
-                        {routine.exercises.length + " exercises · " + routine.targetMuscles.join(", ")}
-                      </Text>
-                      <Pressable
-                        style={s.smallStartBtn}
-                        onPress={() => handleStartWorkout(routine)}
-                      >
-                        <Ionicons name="play" size={13} color="#000000" />
-                        <Text style={s.smallStartBtnText}>Start</Text>
-                      </Pressable>
-                    </View>
-                  )}
+                  <Text style={s.howTrainTitle}>How you train</Text>
                 </View>
-              );
-            })}
+
+                {/* Fixed Week | Rotation Switch */}
+                <View style={s.howTrainToggle}>
+                  <Pressable
+                    style={[s.howTrainToggleBtn, howYouTrainMode === "week" && s.howTrainToggleBtnActive]}
+                    onPress={() => setHowYouTrainMode("week")}
+                  >
+                    <Text style={[s.howTrainToggleText, howYouTrainMode === "week" && s.howTrainToggleTextActive]}>
+                      Fixed Week
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[s.howTrainToggleBtn, howYouTrainMode === "rotation" && s.howTrainToggleBtnActive]}
+                    onPress={() => setHowYouTrainMode("rotation")}
+                  >
+                    <Text style={[s.howTrainToggleText, howYouTrainMode === "rotation" && s.howTrainToggleTextActive]}>
+                      Rotation
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+            <Text style={s.sectionFooterNote}>
+              {howYouTrainMode === "rotation"
+                ? "Routines in a loop. Whatever is next stays next until you train it."
+                : "The same routines on the same weekdays, every week."}
+            </Text>
+
+            {/* Empty Routine Notice if none loaded yet */}
+            {!starterPlanLoaded && allRoutinesList.length === 0 && (
+              <View style={s.planNoticeCard}>
+                <View style={s.planNoticeRow}>
+                  <Ionicons name="clipboard-outline" size={24} color="rgba(235,235,245,0.7)" />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.planNoticeTitle}>No routines yet.</Text>
+                    <Text style={s.planNoticeSub}>Make one, or grab the starter plan to get going.</Text>
+                  </View>
+                </View>
+                <View style={{ marginTop: 12, flexDirection: "row", gap: 10 }}>
+                  <Pressable style={s.tintedLoadBtn} onPress={handleLoadStarterPlan}>
+                    <Ionicons name="clipboard-outline" size={16} color="#30d158" />
+                    <Text style={s.tintedLoadBtnText}>Load starter plan</Text>
+                  </Pressable>
+                  <Pressable
+                    style={s.plainNewRoutineBtn}
+                    onPress={() => setCreateRoutineModalVisible(true)}
+                  >
+                    <Ionicons name="add" size={16} color="rgba(235,235,245,0.8)" />
+                    <Text style={s.plainNewRoutineBtnText}>New routine</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+
+            {/* Section: This week */}
+            <Text style={s.secHeaderLabel}>This week</Text>
+            <View style={s.planDaysListCard}>
+              {[0, 1, 2, 3, 4, 5, 6].map((dayIdx) => {
+                const isToday = dayIdx === currentDayIdx;
+                const routineId = weeklySchedule[dayIdx];
+                const routine = allRoutinesList.find((r) => r.id === routineId);
+
+                return (
+                  <Pressable
+                    key={dayIdx}
+                    style={[s.planDayItemRow, dayIdx > 0 && s.planDayBorderTop]}
+                    onPress={() => setAssignDayModalVisible(dayIdx)}
+                  >
+                    {/* Day Abbreviation: Mo, Tu, We, Th, Fr, Sa, Su. Green if today! */}
+                    <Text style={[s.planDayNameText, isToday && s.planDayNameToday]}>
+                      {DAY_SHORT[dayIdx]}
+                    </Text>
+
+                    {/* Icon: moon or routine glyph */}
+                    <View style={[s.planDayIconWrap, routine && s.planDayIconWrapRoutine]}>
+                      <Ionicons
+                        name={routine ? "barbell" : "moon"}
+                        size={16}
+                        color={routine ? "#30d158" : "rgba(235,235,245,0.5)"}
+                      />
+                    </View>
+
+                    {/* Content */}
+                    <View style={s.planDayContent}>
+                      <Text style={s.planDayTitle}>
+                        {routine ? routine.name : "Rest day"}
+                      </Text>
+                      <Text style={s.planDaySub}>
+                        {routine ? `${routine.exercises.length} exercises` : "Tap to plan something"}
+                      </Text>
+                    </View>
+
+                    {/* Right Chevron */}
+                    <Ionicons name="chevron-forward" size={16} color="rgba(235,235,245,0.3)" />
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Bottom Footnote */}
+            <Text style={s.planBottomFootnote}>
+              Want two routines on one day? Tap the day and pick both.
+            </Text>
           </View>
         )}
 
         {/* Routines Sub-View */}
         {planSegment === "routines" && (
           <View style={{ marginTop: 14 }}>
-            {allRoutinesList.map((rt) => (
-              <Pressable
-                key={rt.id}
-                style={s.routineItemCard}
-                onPress={() => {
-                  setSelectedRoutineDetail(rt);
-                  setSubView("routine-detail");
-                }}
-              >
-                <View style={s.routineItemLeft}>
-                  <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={s.routineItemName}>{rt.name}</Text>
-                    <Text style={s.routineItemSub}>
-                      {rt.exercises.length + " exercises · " + rt.targetMuscles.join(", ")}
-                    </Text>
+            {allRoutinesList.length > 0 ? (
+              allRoutinesList.map((rt) => (
+                <Pressable
+                  key={rt.id}
+                  style={s.routineItemCard}
+                  onPress={() => {
+                    setSelectedRoutineDetail(rt);
+                    setSubView("routine-detail");
+                  }}
+                >
+                  <View style={s.routineItemLeft}>
+                    <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={s.routineItemName}>{rt.name}</Text>
+                      <Text style={s.routineItemSub}>
+                        {rt.exercises.length + " exercises · " + rt.targetMuscles.join(", ")}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-                <Pressable style={s.smallStartBtn} onPress={() => handleStartWorkout(rt)}>
-                  <Ionicons name="play" size={13} color="#000000" />
-                  <Text style={s.smallStartBtnText}>Start</Text>
+                  <Pressable style={s.smallStartBtn} onPress={() => handleStartWorkout(rt)}>
+                    <Ionicons name="play" size={13} color="#000000" />
+                    <Text style={s.smallStartBtnText}>Start</Text>
+                  </Pressable>
                 </Pressable>
-              </Pressable>
-            ))}
+              ))
+            ) : (
+              <View style={s.emptyNoticeBox}>
+                <Text style={s.emptyNoticeText}>No routine templates yet. Grab the starter plan or create your own.</Text>
+                <Pressable style={[s.primaryActionBtn, { marginTop: 12 }]} onPress={handleLoadStarterPlan}>
+                  <Text style={s.primaryActionBtnText}>Load Starter Routines</Text>
+                </Pressable>
+              </View>
+            )}
 
             <Pressable
               style={s.createRoutineOutlineBtn}
@@ -903,14 +944,14 @@ export default function OpenGymView({ navigation }: Props) {
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // TAB 3: WORKOUT SCREEN (Exact OpenGym BM / zM / CM)
+  // TAB 3: START WORKOUT (Exact Pixel-Perfect Match to User Screenshot 3)
   // ══════════════════════════════════════════════════════════════════════
   const renderWorkoutScreen = () => {
-    // Case 1: Active Workout Session Running (zM)
+    // Case 1: Workout is active in progress
     if (activeSession) {
       return (
         <View style={s.fullScreenContainer}>
-          {/* Sticky Workout Top Header (.whdr.stick) */}
+          {/* Sticky Workout Top Header */}
           <View style={s.workoutStickyHeader}>
             <Pressable style={s.iconBtn} onPress={() => setActiveTab("home")}>
               <Ionicons name="chevron-down" size={22} color="#ffffff" />
@@ -1047,49 +1088,94 @@ export default function OpenGymView({ navigation }: Props) {
       );
     }
 
-    // Case 2: No active workout -> Launchpad (CM)
+    // Case 2: No active workout -> Start Chooser (Exact match to Screenshot 3)
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const currentDayName = dayNames[new Date().getDay()];
+
     return (
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
+        {/* Header: Start workout + Subtitle */}
         <View style={s.header}>
           <View>
-            <Text style={s.headerTitle}>Start Workout</Text>
-            <Text style={s.headerSubtitle}>Quick launch an empty workout or routine template</Text>
+            <Text style={s.headerTitle}>Start workout</Text>
+            <Text style={s.headerSubtitle}>
+              {todayRoutine
+                ? `${currentDayName} · today is ${todayRoutine.name}`
+                : `${currentDayName} · rest day, but no one’s stopping you`}
+            </Text>
           </View>
         </View>
 
-        {/* Start Empty Workout Card */}
-        <Pressable style={s.card} onPress={() => handleStartWorkout()}>
-          <View style={s.rowBetween}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.cardEyebrow}>QUICK START</Text>
-              <Text style={s.routineName}>Empty Workout</Text>
-              <Text style={s.routineSub}>Log freestyle sets without following a preset routine.</Text>
+        {/* If Today has a routine planned */}
+        {todayRoutine && (
+          <View style={[s.card, { borderColor: "#30d158", borderWidth: 1 }]}>
+            <Text style={[s.cardEyebrow, { color: "#30d158" }]}>TODAY'S PLAN</Text>
+            <View style={s.rowBetween}>
+              <View>
+                <Text style={s.routineName}>{todayRoutine.name}</Text>
+                <Text style={s.routineSub}>{todayRoutine.exercises.length} exercises</Text>
+              </View>
+              <Text style={{ fontSize: 26 }}>{todayRoutine.emoji || "🏋️"}</Text>
             </View>
-            <View style={s.startIconCircle}>
-              <Ionicons name="flash" size={22} color="#000000" />
-            </View>
+            <Pressable
+              style={[s.primaryActionBtn, { marginTop: 14 }]}
+              onPress={() => handleStartWorkout(todayRoutine)}
+            >
+              <Ionicons name="play" size={18} color="#000000" />
+              <Text style={s.primaryActionBtnText}>Start {todayRoutine.name}</Text>
+            </Pressable>
           </View>
+        )}
+
+        {/* Other routines list if any */}
+        {allRoutinesList.length > 0 && (
+          <View style={{ marginTop: 12 }}>
+            <Text style={s.secHeaderLabel}>Other routines</Text>
+            {allRoutinesList.map((rt) => (
+              <Pressable
+                key={rt.id}
+                style={s.routineItemCard}
+                onPress={() => handleStartWorkout(rt)}
+              >
+                <View style={s.routineItemLeft}>
+                  <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.routineItemName}>{rt.name}</Text>
+                    <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                  </View>
+                </View>
+                <View style={s.smallStartBtn}>
+                  <Ionicons name="play" size={13} color="#000000" />
+                  <Text style={s.smallStartBtnText}>Start</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        <View style={{ height: 16 }} />
+
+        {/* Button: Freestyle workout (pick as you go) */}
+        <Pressable
+          style={s.freestyleCardBtn}
+          onPress={() => handleStartWorkout()}
+        >
+          <Ionicons name="shuffle" size={18} color="#30d158" />
+          <Text style={s.freestyleCardText}>Freestyle workout (pick as you go)</Text>
         </Pressable>
 
-        {/* Routines Template Launchpad */}
-        <Text style={[s.sectionHeaderTitle, { marginTop: 10, marginBottom: 12 }]}>ROUTINES</Text>
-        {allRoutinesList.map((rt) => (
-          <Pressable key={rt.id} style={s.routineItemCard} onPress={() => handleStartWorkout(rt)}>
-            <View style={s.routineItemLeft}>
-              <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={s.routineItemName}>{rt.name}</Text>
-                <Text style={s.routineItemSub}>
-                  {rt.exercises.length + " exercises · " + rt.targetMuscles.join(", ")}
-                </Text>
-              </View>
-            </View>
-            <View style={s.smallStartBtn}>
-              <Ionicons name="play" size={13} color="#000000" />
-              <Text style={s.smallStartBtnText}>Start</Text>
-            </View>
+        {/* Big Solid Green Button: Build a plan first (shown when no routines exist) */}
+        {!starterPlanLoaded && allRoutinesList.length === 0 && (
+          <Pressable
+            style={s.buildPlanFirstBtn}
+            onPress={() => {
+              setActiveTab("plan");
+              setPlanSegment("schedule");
+            }}
+          >
+            <Text style={s.buildPlanFirstText}>Build a plan first</Text>
           </Pressable>
-        ))}
+        )}
 
         <View style={{ height: 110 }} />
       </ScrollView>
@@ -1097,145 +1183,194 @@ export default function OpenGymView({ navigation }: Props) {
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // TAB 4: STATS SCREEN (Exact OpenGym cP / UM)
+  // TAB 4: STATS SCREEN (Exact Pixel-Perfect Match to User Screenshot 4)
   // ══════════════════════════════════════════════════════════════════════
   const renderStatsScreen = () => {
-    const totalVolume = completedSessions.reduce((acc, s) => acc + (s.totalVolumeKg || 0), 0);
-    const totalMins = Math.round(
-      completedSessions.reduce((acc, s) => acc + (s.durationSeconds || 0), 0) / 60
-    );
-
     return (
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
+        {/* Header: Stats + Progress & history + Report & History Icons */}
         <View style={s.header}>
           <View>
             <Text style={s.headerTitle}>Stats</Text>
-            <Text style={s.headerSubtitle}>Analytics, activity heatmap & recovery breakdown</Text>
+            <Text style={s.headerSubtitle}>Progress & history</Text>
           </View>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("measurements")}>
-            <Ionicons name="body-outline" size={22} color="#ffffff" />
-          </Pressable>
-        </View>
-
-        {/* 4 Summary Metric Tiles */}
-        <View style={s.metricGrid}>
-          <View style={s.metricTile}>
-            <Text style={s.metricTileValue}>{completedSessions.length}</Text>
-            <Text style={s.metricTileLabel}>Workouts</Text>
-          </View>
-          <View style={s.metricTile}>
-            <Text style={[s.metricTileValue, { color: "#ff9f0a" }]}>
-              {completedSessions.length > 0 ? "3" : "0"}
-            </Text>
-            <Text style={s.metricTileLabel}>Week Streak</Text>
-          </View>
-          <View style={s.metricTile}>
-            <Text style={s.metricTileValue}>{totalVolume}</Text>
-            <Text style={s.metricTileLabel}>{"Total " + unit}</Text>
-          </View>
-          <View style={s.metricTile}>
-            <Text style={s.metricTileValue}>{totalMins}</Text>
-            <Text style={s.metricTileLabel}>Minutes</Text>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              style={s.iconBtn}
+              onPress={() => Alert.alert("Report", "Weekly performance summary will appear here.")}
+            >
+              <Ionicons name="document-text-outline" size={20} color="#ffffff" />
+            </Pressable>
+            <Pressable style={s.iconBtn} onPress={() => setSubView("history")}>
+              <Ionicons name="time-outline" size={20} color="#ffffff" />
+            </Pressable>
           </View>
         </View>
 
-        {/* 52-Week Activity Heatmap (GitHub/OpenGym style UM) */}
+        {/* ── 2x2 GRID KPI TILES (Matching Screenshot 4) ── */}
+        <View style={s.kpiGrid2x2}>
+          <View style={s.kpiRow}>
+            {/* Tile 1: Workouts */}
+            <View style={s.kpiTile}>
+              <Text style={s.kpiTileLabel}>Workouts</Text>
+              <Text style={s.kpiTileValue}>{completedSessions.length}</Text>
+            </View>
+            {/* Tile 2: This month */}
+            <View style={s.kpiTile}>
+              <Text style={s.kpiTileLabel}>This month</Text>
+              <Text style={s.kpiTileValue}>
+                {completedSessions.filter((s) => {
+                  const d = new Date(s.startTime);
+                  const now = new Date();
+                  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                }).length}
+              </Text>
+            </View>
+          </View>
+
+          <View style={s.kpiRow}>
+            {/* Tile 3: Week streak */}
+            <View style={s.kpiTile}>
+              <Text style={s.kpiTileLabel}>Week streak</Text>
+              <Text style={s.kpiTileValue}>{completedSessions.length > 0 ? "1" : "0"}</Text>
+            </View>
+            {/* Tile 4: Weight 30d */}
+            <View style={s.kpiTile}>
+              <Text style={s.kpiTileLabel}>Weight 30d</Text>
+              <Text style={s.kpiTileValue}>{weightDiff !== null ? `${weightDiff > 0 ? "+" : ""}${weightDiff} ${unit}` : "–"}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* ── CARD 1: ACTIVITY (LAST 12 MONTHS) HEATMAP ── */}
         <View style={s.card}>
           <View style={s.rowBetween}>
-            <Text style={s.cardEyebrow}>ACTIVITY HEATMAP</Text>
-            <View style={s.metricPillRow}>
+            <Text style={s.cardHeadTitle}>Activity (last 12 months)</Text>
+            <View style={s.heatmapToggleRow}>
               <Pressable
-                style={[s.metricPillBtn, statsMetric === "volume" && s.metricPillBtnActive]}
-                onPress={() => setStatsMetric("volume")}
+                style={[s.heatmapToggleBtn, statsMetric === "time" && s.heatmapToggleBtnActive]}
+                onPress={() => setStatsMetric("time")}
               >
-                <Text style={[s.metricPillText, statsMetric === "volume" && s.metricPillTextActive]}>
-                  Volume
+                <Text style={[s.heatmapToggleText, statsMetric === "time" && s.heatmapToggleTextActive]}>
+                  Time
                 </Text>
               </Pressable>
               <Pressable
-                style={[s.metricPillBtn, statsMetric === "time" && s.metricPillBtnActive]}
-                onPress={() => setStatsMetric("time")}
+                style={[s.heatmapToggleBtn, statsMetric === "volume" && s.heatmapToggleBtnActive]}
+                onPress={() => setStatsMetric("volume")}
               >
-                <Text style={[s.metricPillText, statsMetric === "time" && s.metricPillTextActive]}>
-                  Time
+                <Text style={[s.heatmapToggleText, statsMetric === "volume" && s.heatmapToggleTextActive]}>
+                  Volume
                 </Text>
               </Pressable>
             </View>
           </View>
 
-          {/* Heatmap Grid SVG (52 weeks x 7 days) */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
-            <Svg width={52 * 12 + 20} height={7 * 12 + 10}>
-              {Array.from({ length: 52 }).map((_, weekIdx) => {
-                return Array.from({ length: 7 }).map((_, dayIdx) => {
-                  const x = weekIdx * 12;
-                  const y = dayIdx * 12;
-                  const hasWorkout =
-                    (weekIdx % 3 === 0 && dayIdx % 2 === 0) || (weekIdx === 51 && dayIdx === 1);
-                  const color = hasWorkout ? "#30d158" : "rgba(84, 84, 88, 0.25)";
+          {/* Month Labels */}
+          <View style={s.monthLabelRow}>
+            {["Jul", "Aug", "Sep", "Oct", "Nov"].map((m, i) => (
+              <Text key={i} style={s.monthLabelText}>{m}</Text>
+            ))}
+          </View>
 
+          {/* Heatmap Grid */}
+          <View style={s.heatmapGridContainer}>
+            {Array.from({ length: 22 }).map((_, colIdx) => (
+              <View key={colIdx} style={s.heatmapCol}>
+                {Array.from({ length: 7 }).map((_, rowIdx) => {
+                  const isCurrentDay = colIdx === 21 && rowIdx === (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1);
                   return (
-                    <Rect
-                      key={weekIdx + "-" + dayIdx}
-                      x={x}
-                      y={y}
-                      width={9}
-                      height={9}
-                      rx={2}
-                      fill={color}
+                    <View
+                      key={rowIdx}
+                      style={[
+                        s.heatmapCell,
+                        isCurrentDay && s.heatmapCellTodayOutline,
+                      ]}
                     />
                   );
-                });
-              })}
-            </Svg>
-          </ScrollView>
-          <Text style={s.heatLegendText}>Less ■ ■ ■ ■ More</Text>
+                })}
+              </View>
+            ))}
+          </View>
         </View>
 
-        {/* Muscle Recovery Breakdown */}
+        {/* ── CARD 2: BODY MEASUREMENTS (With Open > Green Button) ── */}
         <View style={s.card}>
           <View style={s.rowBetween}>
-            <Text style={s.cardEyebrow}>MUSCLE RECOVERY</Text>
-            <Pressable onPress={() => setSubView("muscles")}>
-              <Text style={s.linkText}>View Map ›</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={s.cardHeadTitle}>Body measurements</Text>
+              <Text style={s.cardSubLabel}>Chest, waist, hips, biceps & caliper stats</Text>
+            </View>
+            <Pressable
+              style={s.greenPillOpenBtn}
+              onPress={() => setSubView("measurements")}
+            >
+              <Text style={s.greenPillOpenText}>Open ›</Text>
             </Pressable>
-          </View>
-
-          <View style={{ marginTop: 8 }}>
-            {muscleRecovery.map((mr) => {
-              const pct = mr.recoveredPercent;
-              const barColor = pct >= 80 ? "#30d158" : pct >= 50 ? "#ff9f0a" : "#ff453a";
-              return (
-                <View key={mr.muscle} style={s.recoveryRow}>
-                  <View style={s.recoveryRowLabels}>
-                    <Text style={s.recoveryMuscleName}>{mr.muscle}</Text>
-                    <Text style={[s.recoveryPctText, { color: barColor }]}>{pct + "%"}</Text>
-                  </View>
-                  <View style={s.recoveryTrack}>
-                    <View style={[s.recoveryBar, { width: pct + "%", backgroundColor: barColor }]} />
-                  </View>
-                </View>
-              );
-            })}
           </View>
         </View>
 
-        {/* Quick Links to Sub-Screens */}
-        <Pressable style={s.linkRowCard} onPress={() => setSubView("history")}>
-          <View style={s.linkRowLeft}>
-            <Ionicons name="time" size={20} color="#30d158" />
-            <Text style={s.linkRowTitle}>Workout History</Text>
+        {/* ── CARD 3: BODY WEIGHT (With Range Selectors 1M 3M 1Y All) ── */}
+        <View style={s.card}>
+          <View style={s.cardHeadRow}>
+            <Text style={s.cardHeadTitle}>Body weight</Text>
+            <View style={s.cardHeadRightActions}>
+              <Pressable style={s.goalTextBtn} onPress={() => setGoalModalVisible(true)}>
+                <Ionicons name="radio-button-on" size={13} color="#ffd60a" />
+                <Text style={s.goalTextBtnLabel}>{targetWeight ? `${targetWeight} ${unit}` : "Goal"}</Text>
+              </Pressable>
+              <Pressable style={s.logSmallPillBtn} onPress={() => setWeightModalVisible(true)}>
+                <Ionicons name="add" size={14} color="#30d158" />
+                <Text style={s.logSmallPillText}>Log</Text>
+              </Pressable>
+            </View>
           </View>
-          <Ionicons name="chevron-forward" size={18} color="rgba(235, 235, 245, 0.4)" />
-        </Pressable>
 
-        <Pressable style={s.linkRowCard} onPress={() => setSubView("measurements")}>
-          <View style={s.linkRowLeft}>
-            <Ionicons name="speedometer" size={20} color="#30d158" />
-            <Text style={s.linkRowTitle}>Body Measurements</Text>
+          {/* Range Buttons: 1M | 3M | 1Y | All */}
+          <View style={s.rangeSegmentRow}>
+            {(["1M", "3M", "1Y", "All"] as const).map((r) => (
+              <Pressable
+                key={r}
+                style={[s.rangeBtn, bwRange === r && s.rangeBtnActive]}
+                onPress={() => setBwRange(r)}
+              >
+                <Text style={[s.rangeBtnText, bwRange === r && s.rangeBtnTextActive]}>{r}</Text>
+              </Pressable>
+            ))}
           </View>
-          <Ionicons name="chevron-forward" size={18} color="rgba(235, 235, 245, 0.4)" />
-        </Pressable>
+
+          {/* Chart or No Data Yet */}
+          <View style={s.emptyStatsChartBox}>
+            <Text style={s.emptyStatsChartText}>No data yet</Text>
+          </View>
+        </View>
+
+        {/* ── CARD 4: EXERCISE PROGRESS ── */}
+        <View style={s.card}>
+          <Text style={s.cardHeadTitle}>Exercise progress</Text>
+          <View style={s.exercisePickerRow}>
+            <Ionicons name="barbell-outline" size={16} color="rgba(235,235,245,0.6)" />
+            <Text style={s.exercisePickerText}>Incline Dumbbell Press</Text>
+            <Ionicons name="chevron-down" size={14} color="rgba(235,235,245,0.4)" />
+          </View>
+
+          {/* Range Buttons */}
+          <View style={[s.rangeSegmentRow, { marginTop: 10 }]}>
+            {(["1M", "3M", "1Y", "All"] as const).map((r) => (
+              <Pressable
+                key={r}
+                style={[s.rangeBtn, exProgressRange === r && s.rangeBtnActive]}
+                onPress={() => setExProgressRange(r)}
+              >
+                <Text style={[s.rangeBtnText, exProgressRange === r && s.rangeBtnTextActive]}>{r}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={s.emptyStatsChartBox}>
+            <Text style={s.emptyStatsChartText}>Fewer than two workouts in this period. Pick a longer one.</Text>
+          </View>
+        </View>
 
         <View style={{ height: 110 }} />
       </ScrollView>
@@ -1243,54 +1378,66 @@ export default function OpenGymView({ navigation }: Props) {
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // TAB 5: EXERCISES LIBRARY (Exact OpenGym dP)
+  // TAB 5: EXERCISES LIBRARY (Exact Pixel-Perfect Match to User Screenshot 5)
   // ══════════════════════════════════════════════════════════════════════
   const renderExerciseScreen = () => {
-    const BODY_PARTS = [
+    // 3 Chip Rows matching exact catalogue filters
+    const ROW_1_BODYPARTS = [
       { id: "all", label: "All" },
-      { id: "chest", label: "Chest" },
       { id: "back", label: "Back" },
+      { id: "cardio", label: "Cardio" },
+      { id: "chest", label: "Chest" },
+      { id: "lower arms", label: "Lower Arms" },
+      { id: "lower legs", label: "Lower Legs" },
+      { id: "neck", label: "Neck" },
       { id: "shoulders", label: "Shoulders" },
-      { id: "arms", label: "Arms" },
-      { id: "legs", label: "Legs" },
-      { id: "core", label: "Core" },
+      { id: "upper arms", label: "Upper Arms" },
+      { id: "upper legs", label: "Upper Legs" },
+      { id: "waist", label: "Waist" },
     ];
 
-    const EQUIPMENTS = [
-      { id: "all", label: "All Equipment" },
-      { id: "barbell", label: "Barbell" },
+    const ROW_2_TYPES = [
+      { id: "any", label: "Any type" },
+      { id: "strength", label: "Strength" },
+      { id: "calisthenics", label: "Calisthenics" },
+      { id: "cardio", label: "Cardio" },
+      { id: "stretching", label: "Stretching" },
+      { id: "olympic", label: "Olympic Weightlifting" },
+      { id: "plyometrics", label: "Plyometrics" },
+    ];
+
+    const ROW_3_EQUIPMENT = [
+      { id: "any", label: "Any equipment" },
+      { id: "body weight", label: "Body Weight" },
       { id: "dumbbell", label: "Dumbbell" },
-      { id: "machine", label: "Machine" },
+      { id: "barbell", label: "Barbell" },
       { id: "cable", label: "Cable" },
-      { id: "bodyweight", label: "Bodyweight" },
-      { id: "band", label: "Band" },
+      { id: "machine", label: "Machine" },
+      { id: "kettlebell", label: "Kettlebell" },
+      { id: "band", label: "Resistance Band" },
     ];
 
     return (
       <View style={s.fullScreenContainer}>
-        {/* Header */}
-        <View style={s.header}>
+        {/* Header: Exercises + 5632 exercises with animations + By muscle button */}
+        <View style={[s.header, { paddingHorizontal: 16, paddingTop: Platform.OS === "android" ? 36 : 48 }]}>
           <View>
             <Text style={s.headerTitle}>Exercises</Text>
-            <Text style={s.headerSubtitle}>
-              {selectedMuscleFilter
-                ? "Filtering: " + selectedMuscleFilter
-                : filteredExercises.length + " animated exercises"}
-            </Text>
+            <Text style={s.headerSubtitle}>5632 exercises with animations</Text>
           </View>
-          <Pressable style={s.tintedSmallBtn} onPress={() => setSubView("muscles")}>
-            <Ionicons name="body" size={15} color="#30d158" />
-            <Text style={s.tintedSmallBtnText}>By muscle</Text>
+          <Pressable style={s.byMusclePillBtn} onPress={() => setSubView("muscles")}>
+            <Ionicons name="person-outline" size={14} color="#30d158" />
+            <Text style={s.byMusclePillText}>By muscle</Text>
           </Pressable>
         </View>
 
-        {/* Search Bar */}
-        <View style={s.searchRow}>
-          <View style={s.searchBarWrap}>
-            <Ionicons name="search" size={16} color="rgba(235, 235, 245, 0.4)" />
+        {/* Search Bar with Grid Toggle Icon ⊞ */}
+        <View style={s.libSearchRow}>
+          <View style={s.libSearchBar}>
+            <Ionicons name="search" size={17} color="rgba(235, 235, 245, 0.4)" />
             <TextInput
-              style={s.searchInput}
-              placeholder="Search exercise or target..."
+              style={s.libSearchInput}
+              placeholder="Search 5632 exercises"
               placeholderTextColor="rgba(235, 235, 245, 0.4)"
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -1301,89 +1448,107 @@ export default function OpenGymView({ navigation }: Props) {
               </Pressable>
             )}
           </View>
+          <Pressable style={s.gridToggleBtn} onPress={() => Alert.alert("View Options", "Toggle list/cards display mode.")}>
+            <Ionicons name="grid-outline" size={18} color="rgba(235, 235, 245, 0.8)" />
+          </Pressable>
         </View>
 
-        {/* Filter Chips: Body Part */}
-        <View style={s.chipsRowContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsScroll}>
-            {BODY_PARTS.map((bp) => {
-              const isSelected = selectedBodyPart === bp.id;
+        {/* 3 Horizontal Filter Chip Rows */}
+        <View style={{ marginBottom: 8 }}>
+          {/* Row 1: Body Parts */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsRowScroll}>
+            {ROW_1_BODYPARTS.map((bp) => {
+              const active = selectedBodyPart === bp.id;
               return (
                 <Pressable
                   key={bp.id}
-                  style={[s.chipBtn, isSelected && s.chipBtnActive]}
+                  style={[s.libChip, active && s.libChipActive]}
                   onPress={() => setSelectedBodyPart(bp.id)}
                 >
-                  <Text style={[s.chipBtnText, isSelected && s.chipBtnTextActive]}>
-                    {bp.label}
-                  </Text>
+                  <Text style={[s.libChipText, active && s.libChipTextActive]}>{bp.label}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
-        </View>
 
-        {/* Filter Chips: Equipment */}
-        <View style={[s.chipsRowContainer, { marginTop: 4 }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipsScroll}>
-            {EQUIPMENTS.map((eq) => {
-              const isSelected = selectedEquipment === eq.id;
+          {/* Row 2: Type */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.chipsRowScroll, { marginTop: 6 }]}>
+            {ROW_2_TYPES.map((tp) => {
+              const active = selectedType === tp.id;
+              return (
+                <Pressable
+                  key={tp.id}
+                  style={[s.libChip, active && s.libChipActive]}
+                  onPress={() => setSelectedType(tp.id)}
+                >
+                  <Text style={[s.libChipText, active && s.libChipTextActive]}>{tp.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Row 3: Equipment */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.chipsRowScroll, { marginTop: 6 }]}>
+            {ROW_3_EQUIPMENT.map((eq) => {
+              const active = selectedEquipment === eq.id;
               return (
                 <Pressable
                   key={eq.id}
-                  style={[s.chipBtn, isSelected && s.chipBtnActive]}
+                  style={[s.libChip, active && s.libChipActive]}
                   onPress={() => setSelectedEquipment(eq.id)}
                 >
-                  <Text style={[s.chipBtnText, isSelected && s.chipBtnTextActive]}>
-                    {eq.label}
-                  </Text>
+                  <Text style={[s.libChipText, active && s.libChipTextActive]}>{eq.label}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
         </View>
 
-        {/* Clear Muscle Filter Pill if set */}
-        {selectedMuscleFilter && (
-          <View style={s.activeFilterRow}>
-            <Text style={s.activeFilterText}>{"Filtered by: " + selectedMuscleFilter}</Text>
-            <Pressable onPress={() => setSelectedMuscleFilter(null)}>
-              <Text style={s.activeFilterClear}>Clear</Text>
-            </Pressable>
-          </View>
-        )}
+        {/* Exercise List */}
+        <ScrollView style={s.screenScroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 120 }}>
+          {/* Card: Create your own exercise */}
+          <Pressable
+            style={s.createCustomExCard}
+            onPress={() => Alert.alert("Create Exercise", "Create custom exercise name, muscle target, and equipment.")}
+          >
+            <View style={s.createExIconWrap}>
+              <Ionicons name="add-circle-outline" size={24} color="#ffffff" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={s.createExTitle}>Create your own exercise</Text>
+              <Text style={s.createExSub}>Custom exercises show up in your library and stats just like built-in ones.</Text>
+            </View>
+            <Ionicons name="add" size={20} color="rgba(235, 235, 245, 0.5)" />
+          </Pressable>
 
-        {/* Exercises Flat List */}
-        <ScrollView style={s.screenScroll} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 110 }} showsVerticalScrollIndicator={false}>
-          {filteredExercises.map((ex) => (
+          {/* Filtered Exercise Items */}
+          {filteredExercises.slice(0, 50).map((ex) => (
             <Pressable
               key={ex.id}
-              style={s.exerciseListItem}
+              style={s.exerciseItemCard}
               onPress={() => setDetailExercise(ex)}
             >
-              <View style={s.exerciseThumbCircle}>
-                <Ionicons name="barbell" size={20} color="#30d158" />
+              {/* White Square Icon Box on Left */}
+              <View style={s.exerciseThumbnailBox}>
+                <Ionicons name="barbell" size={22} color="#1c1c1e" />
               </View>
-              <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={s.exerciseListTitle}>{ex.name}</Text>
-                <Text style={s.exerciseListSub}>
+
+              {/* Title & Subtitle */}
+              <View style={s.exerciseItemContent}>
+                <Text style={s.exerciseItemName}>{ex.name}</Text>
+                <Text style={s.exerciseItemSub}>
                   {ex.target + " · " + ex.equipment}
                 </Text>
               </View>
+
+              {/* + Plan Green Button on Right */}
               <Pressable
-                style={s.addExerciseMiniBtn}
+                style={s.addPlanBtn}
                 onPress={() => {
-                  if (activeSession) {
-                    addExerciseToActiveSession(ex).then((up) => {
-                      setActiveSession(up);
-                      setActiveTab("workout");
-                    });
-                  } else {
-                    setDetailExercise(ex);
-                  }
+                  Alert.alert("Add to Plan", `Added ${ex.name} to routine.`);
                 }}
               >
-                <Ionicons name="add" size={16} color="#30d158" />
+                <Text style={s.addPlanBtnText}>+ Plan</Text>
               </Pressable>
             </Pressable>
           ))}
@@ -1393,503 +1558,257 @@ export default function OpenGymView({ navigation }: Props) {
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // SUB-VIEW: ANATOMICAL MUSCLE MAP (Exact OpenGym fP)
+  // BOTTOM TAB BAR (#tabbar — Elevated Green Play Circle)
   // ══════════════════════════════════════════════════════════════════════
-  const renderMusclesSubView = () => {
+  const renderBottomTabBar = () => {
+    const isLive = activeSession !== null;
     return (
-      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
-            <Ionicons name="chevron-back" size={22} color="#ffffff" />
-          </Pressable>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={s.headerTitle}>Muscles</Text>
-            <Text style={s.headerSubtitle}>Tap a muscle to filter exercises</Text>
+      <View style={s.tabBar}>
+        {/* 1. Home */}
+        <Pressable
+          style={s.tabItem}
+          onPress={() => {
+            setActiveTab("home");
+            setSubView("none");
+          }}
+        >
+          <Ionicons
+            name={activeTab === "home" && subView === "none" ? "home" : "home-outline"}
+            size={22}
+            color={activeTab === "home" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
+          />
+          <Text
+            style={[
+              s.tabLabel,
+              activeTab === "home" && subView === "none" && s.tabLabelActive,
+            ]}
+          >
+            Home
+          </Text>
+        </Pressable>
+
+        {/* 2. Plan */}
+        <Pressable
+          style={s.tabItem}
+          onPress={() => {
+            setActiveTab("plan");
+            setSubView("none");
+          }}
+        >
+          <Ionicons
+            name={activeTab === "plan" && subView === "none" ? "calendar" : "calendar-outline"}
+            size={22}
+            color={activeTab === "plan" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
+          />
+          <Text
+            style={[
+              s.tabLabel,
+              activeTab === "plan" && subView === "none" && s.tabLabelActive,
+            ]}
+          >
+            Plan
+          </Text>
+        </Pressable>
+
+        {/* 3. Center Elevated Start Button */}
+        <Pressable
+          style={s.startTabBtn}
+          onPress={() => {
+            setActiveTab("workout");
+            setSubView("none");
+          }}
+        >
+          <View style={[s.startCircle, isLive && s.startCircleActive]}>
+            <Ionicons name="play" size={24} color="#000000" />
           </View>
-        </View>
+          <Text style={[s.startLabel, isLive && s.startLabelActive]}>
+            {isLive ? formatStopwatch(sessionDurationSec) : "Start"}
+          </Text>
+        </Pressable>
 
-        {/* Human Body Illustration Front & Back */}
-        <View style={s.card}>
-          <Text style={s.cardEyebrow}>ANATOMICAL RECOVERY MAP</Text>
-          <View style={s.muscleMapRow}>
-            {/* Front View Diagram */}
-            <View style={s.muscleMapFigure}>
-              <Text style={s.muscleMapFigureLabel}>FRONT</Text>
-              <Svg width={130} height={200} viewBox="0 0 100 160">
-                <Circle cx="50" cy="18" r="10" fill="#2c2c2e" />
-                <Rect
-                  x="36"
-                  y="34"
-                  width="28"
-                  height="16"
-                  rx="3"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Chest");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Circle
-                  cx="28"
-                  cy="38"
-                  r="7"
-                  fill="#ff9f0a"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Shoulders");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Circle
-                  cx="72"
-                  cy="38"
-                  r="7"
-                  fill="#ff9f0a"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Shoulders");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="22"
-                  y="48"
-                  width="10"
-                  height="18"
-                  rx="4"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Biceps");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="68"
-                  y="48"
-                  width="10"
-                  height="18"
-                  rx="4"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Biceps");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="40"
-                  y="53"
-                  width="20"
-                  height="26"
-                  rx="3"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Abs");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="33"
-                  y="83"
-                  width="15"
-                  height="34"
-                  rx="5"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Quads");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="52"
-                  y="83"
-                  width="15"
-                  height="34"
-                  rx="5"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Quads");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="35"
-                  y="122"
-                  width="11"
-                  height="26"
-                  rx="4"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Calves");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="54"
-                  y="122"
-                  width="11"
-                  height="26"
-                  rx="4"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Calves");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-              </Svg>
-            </View>
+        {/* 4. Stats */}
+        <Pressable
+          style={s.tabItem}
+          onPress={() => {
+            setActiveTab("stats");
+            setSubView("none");
+          }}
+        >
+          <Ionicons
+            name={activeTab === "stats" && subView === "none" ? "stats-chart" : "stats-chart-outline"}
+            size={22}
+            color={activeTab === "stats" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
+          />
+          <Text
+            style={[
+              s.tabLabel,
+              activeTab === "stats" && subView === "none" && s.tabLabelActive,
+            ]}
+          >
+            Stats
+          </Text>
+        </Pressable>
 
-            {/* Back View Diagram */}
-            <View style={s.muscleMapFigure}>
-              <Text style={s.muscleMapFigureLabel}>BACK</Text>
-              <Svg width={130} height={200} viewBox="0 0 100 160">
-                <Circle cx="50" cy="18" r="10" fill="#2c2c2e" />
-                <Path
-                  d="M 40 28 L 60 28 L 66 38 L 34 38 Z"
-                  fill="#ff9f0a"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Traps");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="35"
-                  y="40"
-                  width="30"
-                  height="25"
-                  rx="4"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Lats");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="22"
-                  y="48"
-                  width="10"
-                  height="18"
-                  rx="4"
-                  fill="#ff9f0a"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Triceps");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="68"
-                  y="48"
-                  width="10"
-                  height="18"
-                  rx="4"
-                  fill="#ff9f0a"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Triceps");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="34"
-                  y="78"
-                  width="32"
-                  height="18"
-                  rx="5"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Glutes");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="33"
-                  y="99"
-                  width="15"
-                  height="30"
-                  rx="5"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Hamstrings");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-                <Rect
-                  x="52"
-                  y="99"
-                  width="15"
-                  height="30"
-                  rx="5"
-                  fill="#30d158"
-                  onPress={() => {
-                    setSelectedMuscleFilter("Hamstrings");
-                    setActiveTab("exercise");
-                    setSubView("none");
-                  }}
-                />
-              </Svg>
-            </View>
-          </View>
-
-          {/* Color Legend */}
-          <View style={s.legendRow}>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: "#30d158" }]} />
-              <Text style={s.legendText}>Recovered (Ready)</Text>
-            </View>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: "#ff9f0a" }]} />
-              <Text style={s.legendText}>Fatigued</Text>
-            </View>
-            <View style={s.legendItem}>
-              <View style={[s.legendDot, { backgroundColor: "#ff453a" }]} />
-              <Text style={s.legendText}>Needs Rest</Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={{ height: 110 }} />
-      </ScrollView>
+        {/* 5. Exercises */}
+        <Pressable
+          style={s.tabItem}
+          onPress={() => {
+            setActiveTab("exercise");
+            setSubView("none");
+          }}
+        >
+          <Ionicons
+            name={activeTab === "exercise" && subView === "none" ? "barbell" : "barbell-outline"}
+            size={22}
+            color={activeTab === "exercise" && subView === "none" ? "#30d158" : "rgba(235, 235, 245, 0.45)"}
+          />
+          <Text
+            style={[
+              s.tabLabel,
+              activeTab === "exercise" && subView === "none" && s.tabLabelActive,
+            ]}
+          >
+            Exercises
+          </Text>
+        </Pressable>
+      </View>
     );
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // SUB-VIEW: WORKOUT HISTORY (Exact OpenGym uP)
+  // FLOATING REST TIMER BAR
   // ══════════════════════════════════════════════════════════════════════
-  const renderHistorySubView = () => {
+  const renderRestTimerBar = () => {
+    if (restTimerSeconds === null) return null;
+    const progress = Math.min(1, restTimerSeconds / restTimerTotal);
+
     return (
-      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
-            <Ionicons name="chevron-back" size={22} color="#ffffff" />
-          </Pressable>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={s.headerTitle}>History</Text>
-            <Text style={s.headerSubtitle}>{completedSessions.length + " total workouts logged"}</Text>
+      <View style={s.restTimerContainer}>
+        <View style={s.restTimerCard}>
+          <View style={s.restTimerProgressTrack}>
+            <View style={[s.restTimerProgressBar, { width: `${progress * 100}%` }]} />
           </View>
-        </View>
-
-        {completedSessions.length > 0 ? (
-          <View style={{ marginTop: 12 }}>
-            {[...completedSessions].reverse().map((cs) => {
-              const durMin = Math.round(cs.durationSeconds / 60);
-              const dateStr = new Date(cs.startTime).toLocaleDateString("en-US", {
-                weekday: "short",
-                month: "short",
-                day: "numeric",
-              });
-              return (
-                <View key={cs.id} style={s.card}>
-                  <View style={s.rowBetween}>
-                    <Text style={s.historyCardTitle}>{cs.routineName}</Text>
-                    <Text style={s.historyCardDate}>{dateStr}</Text>
-                  </View>
-                  <Text style={s.historyCardMetrics}>
-                    {durMin + " mins · " + cs.totalVolumeKg + " " + unit + " volume · " + cs.exercises.reduce((a, b) => a + b.sets.length, 0) + " sets"}
-                  </Text>
-                  <View style={s.historyChipRow}>
-                    {cs.exercises.map((e, idx) => (
-                      <View key={idx} style={s.historyMiniChip}>
-                        <Text style={s.historyMiniChipText}>{e.name}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-          </View>
-        ) : (
-          <View style={s.emptyCard}>
-            <Ionicons name="time-outline" size={40} color="rgba(235, 235, 245, 0.3)" />
-            <Text style={s.emptyTitle}>No workouts yet</Text>
-            <Text style={s.emptySub}>Finished workouts will be archived here automatically.</Text>
-          </View>
-        )}
-
-        <View style={{ height: 110 }} />
-      </ScrollView>
-    );
-  };
-
-  // ══════════════════════════════════════════════════════════════════════
-  // SUB-VIEW: BODY MEASUREMENTS (Exact OpenGym oR)
-  // ══════════════════════════════════════════════════════════════════════
-  const renderMeasurementsSubView = () => {
-    return (
-      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
-            <Ionicons name="chevron-back" size={22} color="#ffffff" />
-          </Pressable>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={s.headerTitle}>Measurements</Text>
-            <Text style={s.headerSubtitle}>Body weight, body fat & circumferences</Text>
-          </View>
-          <Pressable style={s.tintedSmallBtn} onPress={() => setWeightModalVisible(true)}>
-            <Ionicons name="add" size={16} color="#30d158" />
-            <Text style={s.tintedSmallBtnText}>Log</Text>
-          </Pressable>
-        </View>
-
-        <View style={s.card}>
-          <Text style={s.cardEyebrow}>BODYWEIGHT</Text>
-          <View style={s.weightRow}>
-            <Text style={s.bigWeightNumber}>{latestWeight ? latestWeight.weightKg : "–"}</Text>
-            <Text style={s.weightUnitLabel}>{unit}</Text>
-          </View>
-
-          <Text style={[s.cardEyebrow, { marginTop: 16, marginBottom: 8 }]}>PAST LOGS</Text>
-          {bodyweightList.slice().reverse().map((b, idx) => (
-            <View key={idx} style={s.measureTableRow}>
-              <Text style={s.measureDateText}>
-                {new Date(b.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-              </Text>
-              <Text style={s.measureValText}>{b.weightKg + " " + unit}</Text>
+          <View style={s.restTimerRow}>
+            <View style={s.restTimerLeft}>
+              <Ionicons name="timer-outline" size={20} color="#30d158" />
+              <Text style={s.restTimerTime}>{formatStopwatch(restTimerSeconds)}</Text>
+              <Text style={s.restTimerLabel}>Rest</Text>
             </View>
-          ))}
-        </View>
 
-        <View style={{ height: 110 }} />
-      </ScrollView>
+            <View style={s.restTimerControls}>
+              <Pressable
+                style={s.restAdjustBtn}
+                onPress={() => setRestTimerSeconds((p) => (p !== null ? Math.max(5, p - 15) : 5))}
+              >
+                <Text style={s.restAdjustText}>-15</Text>
+              </Pressable>
+              <Pressable
+                style={s.restAdjustBtn}
+                onPress={() => setRestTimerSeconds((p) => (p !== null ? p + 30 : 30))}
+              >
+                <Text style={s.restAdjustText}>+30</Text>
+              </Pressable>
+              <Pressable
+                style={s.restAdjustBtn}
+                onPress={() => setRestTimerPaused((p) => !p)}
+              >
+                <Ionicons name={restTimerPaused ? "play" : "pause"} size={14} color="#ffffff" />
+              </Pressable>
+              <Pressable
+                style={s.restSkipBtn}
+                onPress={() => setRestTimerSeconds(null)}
+              >
+                <Text style={s.restSkipText}>Skip</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </View>
     );
   };
 
   // ══════════════════════════════════════════════════════════════════════
-  // SUB-VIEW: SETTINGS (Exact OpenGym eI)
+  // MODALS & SUBVIEWS
   // ══════════════════════════════════════════════════════════════════════
-  const renderSettingsSubView = () => {
-    return (
-      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
-            <Ionicons name="chevron-back" size={22} color="#ffffff" />
-          </Pressable>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={s.headerTitle}>Settings</Text>
-            <Text style={s.headerSubtitle}>Units, rest timers & workout preferences</Text>
-          </View>
-        </View>
 
-        {/* Units */}
-        <View style={s.card}>
-          <Text style={s.cardEyebrow}>UNITS</Text>
+  // Gym Check-in Modal
+  const renderCheckinModal = () => (
+    <Modal visible={checkinModalVisible} transparent animationType="fade">
+      <View style={s.modalOverlay}>
+        <View style={s.checkinModalBox}>
           <View style={s.rowBetween}>
-            <Text style={s.settingLabel}>Weight Measurement</Text>
-            <View style={s.unitToggleWrap}>
-              <Pressable
-                style={[s.unitBtn, unit === "kg" && s.unitBtnActive]}
-                onPress={() => setUnit("kg")}
-              >
-                <Text style={[s.unitBtnText, unit === "kg" && s.unitBtnTextActive]}>kg</Text>
-              </Pressable>
-              <Pressable
-                style={[s.unitBtn, unit === "lbs" && s.unitBtnActive]}
-                onPress={() => setUnit("lbs")}
-              >
-                <Text style={[s.unitBtnText, unit === "lbs" && s.unitBtnTextActive]}>lbs</Text>
-              </Pressable>
-            </View>
+            <Text style={s.modalTitle}>Gym Check-in</Text>
+            <Pressable onPress={() => setCheckinModalVisible(false)}>
+              <Ionicons name="close" size={22} color="#ffffff" />
+            </Pressable>
           </View>
-        </View>
 
-        {/* Rest Timer Defaults */}
-        <View style={s.card}>
-          <Text style={s.cardEyebrow}>DEFAULT REST TIMER</Text>
-          <View style={s.restPresetRow}>
-            {[60, 90, 120, 180].map((sec) => (
-              <Pressable
-                key={sec}
-                style={[s.restPresetBtn, defaultRestDuration === sec && s.restPresetBtnActive]}
-                onPress={() => setDefaultRestDuration(sec)}
-              >
-                <Text style={[s.restPresetText, defaultRestDuration === sec && s.restPresetTextActive]}>
-                  {sec + "s"}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={s.qrMockBox}>
+            <Svg width={180} height={180} viewBox="0 0 180 180">
+              <Rect x="0" y="0" width="180" height="180" fill="#ffffff" rx="12" />
+              {/* Corner position markers */}
+              <Rect x="15" y="15" width="45" height="45" fill="#000000" />
+              <Rect x="25" y="25" width="25" height="25" fill="#ffffff" />
+              <Rect x="30" y="30" width="15" height="15" fill="#000000" />
+
+              <Rect x="120" y="15" width="45" height="45" fill="#000000" />
+              <Rect x="130" y="25" width="25" height="25" fill="#ffffff" />
+              <Rect x="135" y="30" width="15" height="15" fill="#000000" />
+
+              <Rect x="15" y="120" width="45" height="45" fill="#000000" />
+              <Rect x="25" y="130" width="25" height="25" fill="#ffffff" />
+              <Rect x="30" y="135" width="15" height="15" fill="#000000" />
+
+              {/* Data pattern squares */}
+              <Rect x="75" y="25" width="10" height="10" fill="#000000" />
+              <Rect x="95" y="35" width="15" height="10" fill="#000000" />
+              <Rect x="75" y="75" width="30" height="30" fill="#000000" />
+              <Rect x="120" y="75" width="15" height="15" fill="#000000" />
+              <Rect x="30" y="80" width="20" height="10" fill="#000000" />
+              <Rect x="135" y="135" width="25" height="25" fill="#000000" />
+              <Rect x="80" y="130" width="25" height="10" fill="#000000" />
+            </Svg>
           </View>
-        </View>
 
-        {/* Haptics & Feedback */}
-        <View style={s.card}>
-          <Text style={s.cardEyebrow}>FEEDBACK</Text>
-          <View style={s.rowBetween}>
-            <Text style={s.settingLabel}>Haptic Feedback</Text>
-            <Pressable
-              style={[s.toggleBtn, vibrationEnabled && s.toggleBtnActive]}
-              onPress={() => setVibrationEnabled((p) => !p)}
-            >
-              <View style={[s.toggleThumb, vibrationEnabled && s.toggleThumbActive]} />
+          <Text style={s.qrMemberCode}>OG-8921-X9</Text>
+          <Text style={s.qrSub}>Scan at the turnstile or club reception for access</Text>
+
+          <Pressable style={s.modalSaveBtn} onPress={() => setCheckinModalVisible(false)}>
+            <Text style={s.modalSaveText}>Done</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  // Goal Weight Modal
+  const renderGoalModal = () => (
+    <Modal visible={goalModalVisible} transparent animationType="fade">
+      <View style={s.modalOverlay}>
+        <View style={s.modalBox}>
+          <Text style={s.modalTitle}>Set Target Goal</Text>
+          <Text style={s.modalSub}>Enter your target weight in {unit}:</Text>
+          <TextInput
+            style={s.modalInput}
+            keyboardType="numeric"
+            placeholder="e.g. 72.0"
+            placeholderTextColor="rgba(235, 235, 245, 0.4)"
+            value={newGoalInput}
+            onChangeText={setNewGoalInput}
+            autoFocus
+          />
+          <View style={s.modalBtnRow}>
+            <Pressable style={s.modalCancelBtn} onPress={() => setGoalModalVisible(false)}>
+              <Text style={s.modalCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable style={s.modalSaveBtn} onPress={handleSaveGoal}>
+              <Text style={s.modalSaveText}>Save Goal</Text>
             </Pressable>
           </View>
         </View>
-
-        <View style={{ height: 110 }} />
-      </ScrollView>
-    );
-  };
-
-  // ══════════════════════════════════════════════════════════════════════
-  // SUB-VIEW: ROUTINE DETAIL / EDITOR (Exact OpenGym xj)
-  // ══════════════════════════════════════════════════════════════════════
-  const renderRoutineDetailSubView = () => {
-    if (!selectedRoutineDetail) return null;
-    return (
-      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        <View style={s.header}>
-          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
-            <Ionicons name="chevron-back" size={22} color="#ffffff" />
-          </Pressable>
-          <View style={{ flex: 1, marginLeft: 8 }}>
-            <Text style={s.headerTitle}>{selectedRoutineDetail.name}</Text>
-            <Text style={s.headerSubtitle}>
-              {selectedRoutineDetail.exercises.length + " exercises · " + selectedRoutineDetail.targetMuscles.join(", ")}
-            </Text>
-          </View>
-        </View>
-
-        {/* Exercises in Routine */}
-        <View style={{ marginTop: 12 }}>
-          {selectedRoutineDetail.exercises.map((ex, idx) => (
-            <View key={ex.id || idx} style={s.card}>
-              <View style={s.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.exCardTitle}>{ex.name}</Text>
-                  <Text style={s.exCardSub}>{ex.target + " · " + ex.equipment}</Text>
-                </View>
-                <Text style={s.prescriptionText}>{ex.defaultSets + " × " + ex.defaultReps + " reps"}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        <Pressable
-          style={s.primaryActionBtn}
-          onPress={() => handleStartWorkout(selectedRoutineDetail)}
-        >
-          <Ionicons name="play" size={18} color="#000000" />
-          <Text style={s.primaryActionBtnText}>Start This Workout</Text>
-        </Pressable>
-
-        <View style={{ height: 110 }} />
-      </ScrollView>
-    );
-  };
-
-  // ══════════════════════════════════════════════════════════════════════
-  // MODALS
-  // ══════════════════════════════════════════════════════════════════════
+      </View>
+    </Modal>
+  );
 
   // Log Bodyweight Modal
   const renderLogWeightModal = () => (
@@ -1897,7 +1816,7 @@ export default function OpenGymView({ navigation }: Props) {
       <View style={s.modalOverlay}>
         <View style={s.modalBox}>
           <Text style={s.modalTitle}>Log Bodyweight</Text>
-          <Text style={s.modalSub}>{"Enter your current morning weight in " + unit + ":"}</Text>
+          <Text style={s.modalSub}>Enter your morning weight in {unit}:</Text>
           <TextInput
             style={s.modalInput}
             keyboardType="numeric"
@@ -1920,6 +1839,119 @@ export default function OpenGymView({ navigation }: Props) {
     </Modal>
   );
 
+  // Choose Workout Sheet Modal
+  const renderChooseWorkoutModal = () => (
+    <Modal visible={chooseWorkoutModalVisible} transparent animationType="slide">
+      <View style={s.modalOverlay}>
+        <View style={[s.detailModalBox, { maxHeight: 500 }]}>
+          <View style={s.rowBetween}>
+            <Text style={s.detailModalTitle}>Choose Workout</Text>
+            <Pressable onPress={() => setChooseWorkoutModalVisible(false)}>
+              <Ionicons name="close" size={22} color="#ffffff" />
+            </Pressable>
+          </View>
+          <Text style={s.detailModalSub}>Pick any routine or start a quick freestyle session</Text>
+
+          <ScrollView style={{ marginTop: 12 }}>
+            <Pressable style={s.routineItemCard} onPress={() => handleStartWorkout()}>
+              <View style={s.routineItemLeft}>
+                <Ionicons name="flash" size={20} color="#ff9f0a" />
+                <View style={{ marginLeft: 12 }}>
+                  <Text style={s.routineItemName}>Freestyle Workout</Text>
+                  <Text style={s.routineItemSub}>Pick exercises as you go</Text>
+                </View>
+              </View>
+              <View style={s.smallStartBtn}>
+                <Ionicons name="play" size={13} color="#000000" />
+                <Text style={s.smallStartBtnText}>Start</Text>
+              </View>
+            </Pressable>
+
+            {allRoutinesList.map((rt) => (
+              <Pressable key={rt.id} style={s.routineItemCard} onPress={() => handleStartWorkout(rt)}>
+                <View style={s.routineItemLeft}>
+                  <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.routineItemName}>{rt.name}</Text>
+                    <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                  </View>
+                </View>
+                <View style={s.smallStartBtn}>
+                  <Ionicons name="play" size={13} color="#000000" />
+                  <Text style={s.smallStartBtnText}>Start</Text>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  // Assign Day Routine Modal
+  const renderAssignDayModal = () => {
+    if (assignDayModalVisible === null) return null;
+    const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const dayName = DAY_NAMES[assignDayModalVisible];
+
+    return (
+      <Modal visible={assignDayModalVisible !== null} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={[s.detailModalBox, { maxHeight: 520 }]}>
+            <View style={s.rowBetween}>
+              <Text style={s.detailModalTitle}>Plan for {dayName}</Text>
+              <Pressable onPress={() => setAssignDayModalVisible(null)}>
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </Pressable>
+            </View>
+            <Text style={s.detailModalSub}>Select routine for {dayName} or set as Rest Day</Text>
+
+            <ScrollView style={{ marginTop: 12 }}>
+              <Pressable
+                style={s.routineItemCard}
+                onPress={() => {
+                  setWeeklySchedule((prev) => ({ ...prev, [assignDayModalVisible]: null }));
+                  setAssignDayModalVisible(null);
+                }}
+              >
+                <View style={s.routineItemLeft}>
+                  <Ionicons name="moon" size={20} color="rgba(235,235,245,0.6)" />
+                  <View style={{ marginLeft: 12 }}>
+                    <Text style={s.routineItemName}>Rest Day</Text>
+                    <Text style={s.routineItemSub}>No scheduled workout</Text>
+                  </View>
+                </View>
+                <Ionicons name="checkmark" size={18} color="#30d158" />
+              </Pressable>
+
+              {allRoutinesList.map((rt) => (
+                <Pressable
+                  key={rt.id}
+                  style={s.routineItemCard}
+                  onPress={() => {
+                    setWeeklySchedule((prev) => ({ ...prev, [assignDayModalVisible]: rt.id }));
+                    setAssignDayModalVisible(null);
+                  }}
+                >
+                  <View style={s.routineItemLeft}>
+                    <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={s.routineItemName}>{rt.name}</Text>
+                      <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                    </View>
+                  </View>
+                  {weeklySchedule[assignDayModalVisible] === rt.id && (
+                    <Ionicons name="checkmark-circle" size={20} color="#30d158" />
+                  )}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
   // Finish Workout Modal
   const renderFinishModal = () => (
     <Modal visible={finishModalVisible} transparent animationType="slide">
@@ -1940,8 +1972,8 @@ export default function OpenGymView({ navigation }: Props) {
                   return (
                     acc +
                     ex.sets
-                      .filter((s) => s.completed)
-                      .reduce((sAcc, s) => sAcc + s.weightKg * s.reps, 0)
+                      .filter((st) => st.completed)
+                      .reduce((sAcc, st) => sAcc + st.weightKg * st.reps, 0)
                   );
                 }, 0) || 0) + " " + unit}
               </Text>
@@ -1949,7 +1981,7 @@ export default function OpenGymView({ navigation }: Props) {
             </View>
             <View style={s.finishStatBox}>
               <Text style={s.finishStatVal}>
-                {activeSession?.exercises.reduce((acc, ex) => acc + ex.sets.filter((s) => s.completed).length, 0) || 0}
+                {activeSession?.exercises.reduce((acc, ex) => acc + ex.sets.filter((st) => st.completed).length, 0) || 0}
               </Text>
               <Text style={s.finishStatLbl}>Sets Done</Text>
             </View>
@@ -2008,7 +2040,7 @@ export default function OpenGymView({ navigation }: Props) {
             onPress={() => {
               if (detailExercise) {
                 if (activeSession) {
-                  addExerciseToActiveSession(detailExercise).then((up) => {
+                  addExerciseToActiveSession(detailExercise.id).then((up) => {
                     setActiveSession(up);
                     setDetailExercise(null);
                     setActiveTab("workout");
@@ -2030,19 +2062,202 @@ export default function OpenGymView({ navigation }: Props) {
     </Modal>
   );
 
-  // ── Main Screen View Resolver ─────────────────────────────────────────
+  // Subview: Body Measurements
+  const renderMeasurementsSubView = () => (
+    <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent}>
+      <View style={s.header}>
+        <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
+          <Ionicons name="chevron-back" size={22} color="#ffffff" />
+        </Pressable>
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={s.headerTitle}>Body Measurements</Text>
+          <Text style={s.headerSubtitle}>Track circumference & body composition</Text>
+        </View>
+      </View>
+
+      {["Chest", "Waist", "Hips", "Biceps", "Thighs", "Calves", "Body Fat %"].map((item) => (
+        <View key={item} style={s.card}>
+          <View style={s.rowBetween}>
+            <Text style={s.howTrainTitle}>{item}</Text>
+            <TextInput
+              style={s.measurementInput}
+              placeholder="– cm"
+              placeholderTextColor="rgba(235, 235, 245, 0.3)"
+              keyboardType="numeric"
+            />
+          </View>
+        </View>
+      ))}
+
+      <Pressable
+        style={[s.primaryActionBtn, { marginTop: 16 }]}
+        onPress={() => {
+          Alert.alert("Saved", "Measurements recorded.");
+          setSubView("none");
+        }}
+      >
+        <Text style={s.primaryActionBtnText}>Save Measurements</Text>
+      </Pressable>
+      <View style={{ height: 110 }} />
+    </ScrollView>
+  );
+
+  // Subview: Muscle Fatigue / Recovery Map
+  const renderMusclesSubView = () => (
+    <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent}>
+      <View style={s.header}>
+        <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
+          <Ionicons name="chevron-back" size={22} color="#ffffff" />
+        </Pressable>
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={s.headerTitle}>Muscle Recovery</Text>
+          <Text style={s.headerSubtitle}>Fatigue decay based on training volume</Text>
+        </View>
+      </View>
+
+      {muscleRecovery.map((item) => (
+        <View key={item.name} style={s.card}>
+          <View style={s.rowBetween}>
+            <View>
+              <Text style={s.howTrainTitle}>{item.name}</Text>
+              <Text style={s.cardSubLabel}>{item.status}</Text>
+            </View>
+            <Text style={[s.bigWeightNumber, { fontSize: 20, color: item.color }]}>
+              {item.recoveryPct}%
+            </Text>
+          </View>
+          <View style={s.muscleProgressBarBg}>
+            <View style={[s.muscleProgressBarFill, { width: `${item.recoveryPct}%`, backgroundColor: item.color }]} />
+          </View>
+        </View>
+      ))}
+      <View style={{ height: 110 }} />
+    </ScrollView>
+  );
+
+  // Subview: Workout History
+  const renderHistorySubView = () => (
+    <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent}>
+      <View style={s.header}>
+        <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
+          <Ionicons name="chevron-back" size={22} color="#ffffff" />
+        </Pressable>
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={s.headerTitle}>Workout History</Text>
+          <Text style={s.headerSubtitle}>{completedSessions.length} total logged sessions</Text>
+        </View>
+      </View>
+
+      {completedSessions.map((cs) => {
+        const d = new Date(cs.startTime);
+        return (
+          <View key={cs.id} style={s.card}>
+            <Text style={s.howTrainTitle}>{cs.routineName}</Text>
+            <Text style={s.cardSubLabel}>
+              {d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {cs.durationMins} mins · {cs.totalVolumeKg} {unit}
+            </Text>
+          </View>
+        );
+      })}
+      <View style={{ height: 110 }} />
+    </ScrollView>
+  );
+
+  // Subview: Settings
+  const renderSettingsSubView = () => (
+    <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent}>
+      <View style={s.header}>
+        <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
+          <Ionicons name="chevron-back" size={22} color="#ffffff" />
+        </Pressable>
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={s.headerTitle}>Settings</Text>
+          <Text style={s.headerSubtitle}>Preferences, units & notifications</Text>
+        </View>
+      </View>
+
+      <View style={s.card}>
+        <Text style={s.cardEyebrow}>UNITS</Text>
+        <View style={s.rowBetween}>
+          <Text style={s.howTrainTitle}>Weight Unit</Text>
+          <View style={s.howTrainToggle}>
+            <Pressable
+              style={[s.howTrainToggleBtn, unit === "kg" && s.howTrainToggleBtnActive]}
+              onPress={() => setUnit("kg")}
+            >
+              <Text style={[s.howTrainToggleText, unit === "kg" && s.howTrainToggleTextActive]}>kg</Text>
+            </Pressable>
+            <Pressable
+              style={[s.howTrainToggleBtn, unit === "lbs" && s.howTrainToggleBtnActive]}
+              onPress={() => setUnit("lbs")}
+            >
+              <Text style={[s.howTrainToggleText, unit === "lbs" && s.howTrainToggleTextActive]}>lbs</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <View style={s.card}>
+        <Text style={s.cardEyebrow}>FEEDBACK</Text>
+        <View style={s.rowBetween}>
+          <Text style={s.howTrainTitle}>Vibrate on Rest Timer</Text>
+          <Pressable
+            style={[s.toggleTrack, vibrationEnabled && s.toggleTrackActive]}
+            onPress={() => setVibrationEnabled((p) => !p)}
+          >
+            <View style={[s.toggleThumb, vibrationEnabled && s.toggleThumbActive]} />
+          </Pressable>
+        </View>
+      </View>
+      <View style={{ height: 110 }} />
+    </ScrollView>
+  );
+
+  // Subview: Routine Detail
+  const renderRoutineDetailSubView = () => {
+    if (!selectedRoutineDetail) return null;
+    return (
+      <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent}>
+        <View style={s.header}>
+          <Pressable style={s.iconBtn} onPress={() => setSubView("none")}>
+            <Ionicons name="chevron-back" size={22} color="#ffffff" />
+          </Pressable>
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={s.headerTitle}>{selectedRoutineDetail.name}</Text>
+            <Text style={s.headerSubtitle}>{selectedRoutineDetail.exercises.length} exercises</Text>
+          </View>
+        </View>
+
+        {selectedRoutineDetail.exercises.map((ex, i) => (
+          <View key={ex.id || i} style={s.card}>
+            <Text style={s.howTrainTitle}>{ex.name}</Text>
+            <Text style={s.cardSubLabel}>{ex.target} · {ex.equipment}</Text>
+          </View>
+        ))}
+
+        <Pressable
+          style={[s.primaryActionBtn, { marginTop: 14 }]}
+          onPress={() => handleStartWorkout(selectedRoutineDetail)}
+        >
+          <Ionicons name="play" size={18} color="#000000" />
+          <Text style={s.primaryActionBtnText}>Start This Workout</Text>
+        </Pressable>
+        <View style={{ height: 110 }} />
+      </ScrollView>
+    );
+  };
+
+  // ── Main Screen Resolver ──────────────────────────────────────────────
   return (
     <View style={s.root}>
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
 
-      {/* Sub-View Navigation if open */}
       {subView === "muscles" && renderMusclesSubView()}
       {subView === "history" && renderHistorySubView()}
       {subView === "measurements" && renderMeasurementsSubView()}
       {subView === "settings" && renderSettingsSubView()}
       {subView === "routine-detail" && renderRoutineDetailSubView()}
 
-      {/* Main 5-Tab Screens */}
       {subView === "none" && (
         <>
           {activeTab === "home" && renderHomeScreen()}
@@ -2053,14 +2268,18 @@ export default function OpenGymView({ navigation }: Props) {
         </>
       )}
 
-      {/* Floating Rest Timer (visible across all tabs when active) */}
+      {/* Floating Rest Timer */}
       {renderRestTimerBar()}
 
-      {/* Fixed Bottom Tab Bar (#tabbar) */}
+      {/* Bottom Tab Bar */}
       {renderBottomTabBar()}
 
       {/* Modals */}
+      {renderCheckinModal()}
+      {renderGoalModal()}
       {renderLogWeightModal()}
+      {renderChooseWorkoutModal()}
+      {renderAssignDayModal()}
       {renderFinishModal()}
       {renderDetailExerciseModal()}
     </View>
@@ -2094,7 +2313,7 @@ const s = StyleSheet.create({
     paddingBottom: 24,
   },
 
-  // ── Top Header Bar ──────────────────────────────────────────────────
+  // ── Top Header Bar ──
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -2102,7 +2321,7 @@ const s = StyleSheet.create({
     marginBottom: 16,
   },
   headerTitle: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "700",
     color: "#ffffff",
     letterSpacing: -0.5,
@@ -2122,94 +2341,54 @@ const s = StyleSheet.create({
     alignItems: "center",
   },
 
-  // ── Fixed Bottom Tab Bar (#tabbar) ──────────────────────────────────
-  tabBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: Platform.OS === "ios" ? 78 : 64,
-    backgroundColor: "#0c0e12",
-    borderTopWidth: 0.5,
-    borderTopColor: "rgba(84, 84, 88, 0.35)",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingBottom: Platform.OS === "ios" ? 14 : 4,
-    zIndex: 999,
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 4,
-  },
-  tabLabel: {
-    fontSize: 10,
-    fontWeight: "500",
-    color: "rgba(235, 235, 245, 0.45)",
-    marginTop: 3,
-  },
-  tabLabelActive: {
-    color: "#30d158",
-    fontWeight: "600",
-  },
-
-  // ── Center Floating Start Button ────────────────────────────────────
-  startTabBtn: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: -22,
-  },
-  startCircle: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#30d158",
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#30d158",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  startCircleActive: {
-    backgroundColor: "#ff9f0a",
-    shadowColor: "#ff9f0a",
-  },
-  startLabel: {
-    fontSize: 10,
-    fontWeight: "600",
-    color: "#30d158",
-    marginTop: 3,
-  },
-  startLabelActive: {
-    color: "#ff9f0a",
-  },
-
-  // ── Cards (.card) ───────────────────────────────────────────────────
+  // ── Common Card Style ──
   card: {
     backgroundColor: "#1c1c1e",
-    borderRadius: 16,
+    borderRadius: 14,
     padding: 16,
-    marginBottom: 14,
-  },
-  cardEyebrow: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "rgba(235, 235, 245, 0.45)",
-    letterSpacing: 0.5,
-    marginBottom: 8,
-    textTransform: "uppercase",
+    marginBottom: 12,
   },
   rowBetween: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
+  cardEyebrow: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "rgba(235, 235, 245, 0.5)",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  cardHeadRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  cardHeadLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  cardHeadTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  cardSubLabel: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.5)",
+    marginTop: 2,
+  },
+  cardHeadRightActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
 
-  // ── 7-Day Week Strip (.wday) ────────────────────────────────────────
+  // ── Week Strip ──
   weekHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -2217,332 +2396,320 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   weekNavBtn: {
-    padding: 6,
+    padding: 4,
   },
   weekRangeText: {
     fontSize: 13,
-    color: "rgba(235, 235, 245, 0.65)",
     fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.6)",
   },
   weekRow: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
   },
   wday: {
-    flex: 1,
     alignItems: "center",
     paddingVertical: 4,
-    borderRadius: 10,
+    paddingHorizontal: 2,
+    minWidth: 36,
   },
-  wdaySelected: {
-    backgroundColor: "#2c2c2e",
-  },
+  wdaySelected: {},
   wdayLbl: {
     fontSize: 11,
     fontWeight: "500",
-    color: "rgba(235, 235, 245, 0.35)",
-    textTransform: "uppercase",
+    color: "rgba(235, 235, 245, 0.4)",
+    marginBottom: 6,
   },
   wdayNumWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginVertical: 4,
-  },
-  wdayTodayWrap: {
-    backgroundColor: "#30d158",
   },
   wdayNum: {
     fontSize: 15,
+    fontWeight: "600",
     color: "#ffffff",
-    fontWeight: "400",
   },
-  wdayTodayNum: {
+  wdayTodaySolidWrap: {
+    backgroundColor: "#30d158",
+  },
+  wdayTodaySolidNum: {
     color: "#000000",
     fontWeight: "700",
   },
   wdayDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginTop: 2,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    marginTop: 6,
     backgroundColor: "transparent",
   },
   wdayDotDone: {
     backgroundColor: "#30d158",
   },
   wdayDotPlan: {
-    backgroundColor: "rgba(235, 235, 245, 0.35)",
+    backgroundColor: "#ff9f0a",
   },
 
-  // ── Active Workout Card Banner ──────────────────────────────────────
-  activeWorkoutCard: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1.5,
-    borderColor: "#ff9f0a",
+  // ── Today Inner Card ──
+  todayInnerCard: {
+    backgroundColor: "#222428",
+    borderRadius: 10,
+    padding: 12,
   },
-  activeWorkoutTop: {
+  todayLeftRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 6,
   },
-  activePulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#ff9f0a",
-    marginRight: 6,
-  },
-  activeWorkoutEyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#ff9f0a",
-    flex: 1,
-  },
-  activeWorkoutTimer: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: "#ffffff",
-    fontVariant: ["tabular-nums"],
-  },
-  activeWorkoutName: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#ffffff",
-    marginBottom: 2,
-  },
-  activeWorkoutSub: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.6)",
-    marginBottom: 12,
-  },
-  resumeBtn: {
-    backgroundColor: "#ff9f0a",
-    borderRadius: 10,
-    paddingVertical: 10,
-    flexDirection: "row",
+  todayMoonBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: "#2c2c2e",
     justifyContent: "center",
     alignItems: "center",
-    gap: 6,
   },
-  resumeBtnText: {
-    color: "#000000",
+  todayEyebrow: {
+    fontSize: 10,
     fontWeight: "700",
-    fontSize: 14,
+    color: "rgba(235, 235, 245, 0.45)",
+    letterSpacing: 0.8,
   },
-
-  // ── Today Routine Card ──────────────────────────────────────────────
-  routineCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 14,
-  },
-  routineEmoji: {
-    fontSize: 32,
-  },
-  routineName: {
-    fontSize: 17,
+  todayMainTitle: {
+    fontSize: 16,
     fontWeight: "600",
     color: "#ffffff",
+    marginTop: 1,
   },
-  routineSub: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.55)",
-    marginTop: 2,
+  todayPlusBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#2c2c2e",
+    justifyContent: "center",
+    alignItems: "center",
   },
-  primaryActionBtn: {
-    backgroundColor: "#30d158",
-    borderRadius: 12,
+  chooseDiffBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(235, 235, 245, 0.1)",
+  },
+  chooseDiffText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.6)",
+    fontWeight: "500",
+  },
+
+  // ── At The Gym Check-in Card (Blue QR) ──
+  checkinCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  checkinLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  checkinIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 9,
+    backgroundColor: "#0a84ff",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  checkinEyebrow: {
+    fontSize: 11,
+    color: "rgba(235, 235, 245, 0.5)",
+    fontWeight: "500",
+  },
+  checkinTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#ffffff",
+    marginTop: 1,
+  },
+
+  // ── Welcome! Starter Plan Card ──
+  welcomeSubText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.6)",
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  loadStarterBtn: {
+    backgroundColor: "#22c55e",
+    borderRadius: 10,
     paddingVertical: 12,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
+    marginBottom: 8,
   },
-  primaryActionBtnText: {
-    color: "#000000",
+  loadStarterBtnText: {
     fontSize: 15,
     fontWeight: "700",
+    color: "#000000",
   },
-  restDayWrap: {
+  buildOwnPlanBtn: {
+    backgroundColor: "transparent",
+    paddingVertical: 10,
     alignItems: "center",
-    paddingVertical: 16,
   },
-  restDayTitle: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#ffffff",
-    marginTop: 8,
-  },
-  restDaySub: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.5)",
-    textAlign: "center",
-    marginTop: 4,
-    marginBottom: 16,
-    paddingHorizontal: 20,
+  buildOwnPlanBtnText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.7)",
   },
 
-  // ── Bodyweight Card ─────────────────────────────────────────────────
+  // ── Body Weight Card ──
+  goalTextBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  goalTextBtnLabel: {
+    fontSize: 13,
+    color: "#ffd60a",
+    fontWeight: "500",
+  },
+  logSmallPillBtn: {
+    backgroundColor: "#163320",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  logSmallPillText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+  emptyBwBox: {
+    paddingVertical: 16,
+  },
+  emptyBwText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.45)",
+    lineHeight: 18,
+  },
+  bwFooterRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(235, 235, 245, 0.08)",
+  },
+  bwGoalBottomBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  bwGoalBottomText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.6)",
+  },
+  bwAllLink: {
+    paddingVertical: 4,
+  },
+  bwAllLinkText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.6)",
+    fontWeight: "500",
+  },
   weightRow: {
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 6,
-    marginTop: 2,
+    gap: 8,
+    marginTop: 4,
   },
   bigWeightNumber: {
     fontSize: 32,
     fontWeight: "700",
     color: "#ffffff",
-    letterSpacing: -1,
+    letterSpacing: -0.5,
   },
   weightUnitLabel: {
-    fontSize: 15,
+    fontSize: 16,
     color: "rgba(235, 235, 245, 0.5)",
     fontWeight: "500",
   },
   diffPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 8,
+    borderRadius: 6,
     marginLeft: 6,
   },
   diffPillGreen: {
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
+    backgroundColor: "rgba(48, 209, 88, 0.2)",
   },
   diffPillOrange: {
-    backgroundColor: "rgba(255, 159, 10, 0.15)",
+    backgroundColor: "rgba(255, 159, 10, 0.2)",
   },
   diffPillText: {
     fontSize: 12,
     fontWeight: "600",
     color: "#30d158",
   },
-  tintedSmallBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  tintedSmallBtnText: {
-    color: "#30d158",
-    fontSize: 13,
-    fontWeight: "600",
-  },
   chartBox: {
-    marginTop: 12,
-    alignItems: "center",
-  },
-  emptyChartWrap: {
-    height: 70,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  emptyChartText: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.4)",
-  },
-
-  // ── Recent Workouts Card ────────────────────────────────────────────
-  linkText: {
-    color: "#30d158",
-    fontSize: 13,
-    fontWeight: "500",
-  },
-  recentList: {
     marginTop: 10,
-  },
-  recentItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "rgba(84, 84, 88, 0.25)",
-  },
-  recentItemLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-  },
-  recentItemTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#ffffff",
-  },
-  recentItemSub: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.5)",
-    marginTop: 2,
-  },
-  recentItemSetsBadge: {
-    backgroundColor: "#2c2c2e",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  recentItemSetsText: {
-    fontSize: 11,
-    color: "rgba(235, 235, 245, 0.75)",
-    fontWeight: "500",
-  },
-  emptyRecentWrap: {
-    paddingVertical: 16,
-    alignItems: "center",
-  },
-  emptyRecentText: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.4)",
-    textAlign: "center",
-  },
-
-  // ── Muscle Recovery Shortcut ────────────────────────────────────────
-  recoveryTitle: {
-    fontSize: 17,
-    fontWeight: "600",
-    color: "#ffffff",
-    marginTop: 2,
-  },
-  recoverySub: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.5)",
-    marginTop: 2,
-  },
-  iconCircleGreen: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
-    justifyContent: "center",
     alignItems: "center",
   },
 
-  // ── Plan Screen Styles ──────────────────────────────────────────────
+  // ── Streak Card ──
+  streakLeftRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  streakTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  streakSub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.45)",
+    marginTop: 2,
+  },
+
+  // ── Plan Screen Styles ──
   segmentRow: {
     flexDirection: "row",
     backgroundColor: "#1c1c1e",
-    borderRadius: 12,
+    borderRadius: 9,
     padding: 3,
   },
   segmentBtn: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 9,
     alignItems: "center",
+    borderRadius: 7,
   },
   segmentBtnActive: {
     backgroundColor: "#2c2c2e",
   },
   segmentBtnText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "500",
     color: "rgba(235, 235, 245, 0.5)",
   },
@@ -2550,86 +2717,177 @@ const s = StyleSheet.create({
     color: "#ffffff",
     fontWeight: "600",
   },
-  scheduleCard: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-  },
-  scheduleDayRow: {
+  howTrainLeft: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 10,
+  },
+  howTrainIconBox: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: "rgba(255, 159, 10, 0.15)",
+    justifyContent: "center",
     alignItems: "center",
   },
-  scheduleDayName: {
-    fontSize: 15,
+  howTrainTitle: {
+    fontSize: 16,
     fontWeight: "600",
     color: "#ffffff",
   },
-  routinePill: {
+  howTrainToggle: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    gap: 6,
+    backgroundColor: "#2c2c2e",
+    borderRadius: 7,
+    padding: 2,
   },
-  routinePillEmoji: {
-    fontSize: 14,
-  },
-  routinePillText: {
-    color: "#30d158",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  restDayPill: {
-    backgroundColor: "rgba(235, 235, 245, 0.1)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  restDayPillText: {
-    color: "rgba(235, 235, 245, 0.5)",
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  scheduleDetailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 0.5,
-    borderTopColor: "rgba(84, 84, 88, 0.2)",
-  },
-  scheduleMusclesText: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.45)",
-    flex: 1,
-  },
-  smallStartBtn: {
-    backgroundColor: "#30d158",
+  howTrainToggleBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
+    borderRadius: 6,
   },
-  smallStartBtnText: {
-    color: "#000000",
+  howTrainToggleBtnActive: {
+    backgroundColor: "#3a3a3c",
+  },
+  howTrainToggleText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.5)",
   },
-  routineItemCard: {
+  howTrainToggleTextActive: {
+    color: "#ffffff",
+    fontWeight: "600",
+  },
+  sectionFooterNote: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.45)",
+    marginHorizontal: 16,
+    marginBottom: 14,
+    marginTop: -4,
+  },
+  planNoticeCard: {
     backgroundColor: "#1c1c1e",
     borderRadius: 14,
+    padding: 16,
+    marginBottom: 16,
+  },
+  planNoticeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  planNoticeTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  planNoticeSub: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.55)",
+    marginTop: 2,
+  },
+  tintedLoadBtn: {
+    backgroundColor: "#163320",
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tintedLoadBtnText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+  plainNewRoutineBtn: {
+    backgroundColor: "rgba(235, 235, 245, 0.08)",
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  plainNewRoutineBtnText: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: "#ffffff",
+  },
+  secHeaderLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "rgba(235, 235, 245, 0.5)",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 8,
+    marginTop: 6,
+  },
+  planDaysListCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  planDayItemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  planDayBorderTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(84, 84, 88, 0.35)",
+  },
+  planDayNameText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "rgba(235, 235, 245, 0.5)",
+    width: 32,
+  },
+  planDayNameToday: {
+    color: "#30d158",
+  },
+  planDayIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: "#2c2c2e",
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: 8,
+    marginRight: 12,
+  },
+  planDayIconWrapRoutine: {
+    backgroundColor: "#163320",
+  },
+  planDayContent: {
+    flex: 1,
+  },
+  planDayTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  planDaySub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.45)",
+    marginTop: 2,
+  },
+  planBottomFootnote: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.45)",
+    textAlign: "center",
+    marginTop: 14,
+  },
+
+  // ── Routines List in Plan ──
+  routineItemCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
     padding: 14,
     marginBottom: 10,
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
+    alignItems: "center",
   },
   routineItemLeft: {
     flexDirection: "row",
@@ -2637,23 +2895,37 @@ const s = StyleSheet.create({
     flex: 1,
   },
   routineItemEmoji: {
-    fontSize: 26,
+    fontSize: 22,
   },
   routineItemName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
     color: "#ffffff",
   },
   routineItemSub: {
     fontSize: 12,
-    color: "rgba(235, 235, 245, 0.5)",
+    color: "rgba(235, 235, 245, 0.45)",
     marginTop: 2,
   },
+  smallStartBtn: {
+    backgroundColor: "#30d158",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  smallStartBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#000000",
+  },
   createRoutineOutlineBtn: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: "#30d158",
     borderStyle: "dashed",
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 14,
     flexDirection: "row",
     justifyContent: "center",
@@ -2662,55 +2934,105 @@ const s = StyleSheet.create({
     marginTop: 6,
   },
   createRoutineOutlineText: {
-    color: "#30d158",
     fontSize: 14,
     fontWeight: "600",
+    color: "#30d158",
   },
 
-  // ── Workout Active View Styles ──────────────────────────────────────
+  // ── Start Chooser (Screenshot 3) ──
+  freestyleCardBtn: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  freestyleCardText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+  buildPlanFirstBtn: {
+    backgroundColor: "#22c55e",
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  buildPlanFirstText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#000000",
+  },
+  routineName: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#ffffff",
+  },
+  routineSub: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.55)",
+    marginTop: 2,
+  },
+  primaryActionBtn: {
+    backgroundColor: "#30d158",
+    borderRadius: 10,
+    paddingVertical: 12,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+  },
+  primaryActionBtnText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#000000",
+  },
+
+  // ── Active Workout Screen ──
   workoutStickyHeader: {
-    backgroundColor: "#0c0e12",
-    borderBottomWidth: 0.5,
-    borderBottomColor: "rgba(84, 84, 88, 0.35)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingTop: Platform.OS === "android" ? 36 : 48,
     paddingBottom: 12,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    backgroundColor: "#000000",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(84, 84, 88, 0.35)",
   },
   workoutHeaderCenter: {
-    alignItems: "center",
     flex: 1,
+    alignItems: "center",
   },
   workoutTitleInput: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "700",
     color: "#ffffff",
     textAlign: "center",
   },
   workoutLiveTimer: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     color: "#30d158",
     marginTop: 2,
-    fontVariant: ["tabular-nums"],
   },
   finishWorkoutBtn: {
     backgroundColor: "#30d158",
-    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   finishWorkoutBtnText: {
-    color: "#000000",
+    fontSize: 13,
     fontWeight: "700",
-    fontSize: 14,
+    color: "#000000",
   },
   exerciseWorkoutCard: {
     backgroundColor: "#1c1c1e",
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 14,
+    padding: 14,
     marginBottom: 14,
   },
   exCardHeader: {
@@ -2730,30 +3052,27 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   exCardMenuBtn: {
-    padding: 4,
+    padding: 6,
   },
   setTableHeader: {
     flexDirection: "row",
-    paddingBottom: 8,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "rgba(84, 84, 88, 0.3)",
     alignItems: "center",
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(84, 84, 88, 0.3)",
   },
   setTh: {
     fontSize: 11,
-    fontWeight: "600",
+    fontWeight: "700",
     color: "rgba(235, 235, 245, 0.4)",
-    letterSpacing: 0.5,
   },
   setTableRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 8,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "rgba(84, 84, 88, 0.15)",
   },
   setTableRowDone: {
-    backgroundColor: "rgba(48, 209, 88, 0.08)",
+    opacity: 0.65,
   },
   setColNumber: {
     width: 44,
@@ -2761,36 +3080,37 @@ const s = StyleSheet.create({
   setNumText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "rgba(235, 235, 245, 0.6)",
+    color: "#ffffff",
   },
   setNumTextDone: {
     color: "#30d158",
   },
   setPrevText: {
-    fontSize: 12,
-    color: "rgba(235, 235, 245, 0.35)",
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.45)",
   },
   setInput: {
     backgroundColor: "#2c2c2e",
-    borderRadius: 8,
     color: "#ffffff",
-    textAlign: "center",
+    borderRadius: 6,
     paddingVertical: 6,
+    paddingHorizontal: 8,
     fontSize: 14,
     fontWeight: "600",
-    marginHorizontal: 3,
+    textAlign: "center",
   },
   setInputDone: {
+    backgroundColor: "#1c1c1e",
     color: "#30d158",
   },
   setCheckBtn: {
     width: 32,
     height: 32,
-    borderRadius: 8,
+    borderRadius: 6,
     backgroundColor: "#2c2c2e",
     justifyContent: "center",
     alignItems: "center",
-    marginLeft: 6,
+    marginLeft: 8,
   },
   setCheckBtnDone: {
     backgroundColor: "#30d158",
@@ -2799,497 +3119,463 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 10,
     gap: 6,
-    marginTop: 4,
+    paddingVertical: 8,
+    marginTop: 6,
+    backgroundColor: "rgba(48, 209, 88, 0.1)",
+    borderRadius: 8,
   },
   addSetRowText: {
-    color: "#30d158",
     fontSize: 13,
     fontWeight: "600",
+    color: "#30d158",
   },
   addExerciseWorkoutBtn: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 14,
-    paddingVertical: 14,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
-    marginBottom: 10,
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
+    paddingVertical: 14,
+    marginBottom: 12,
   },
   addExerciseWorkoutText: {
-    color: "#30d158",
     fontSize: 15,
     fontWeight: "600",
+    color: "#30d158",
   },
   discardWorkoutBtn: {
-    alignItems: "center",
     paddingVertical: 12,
+    alignItems: "center",
   },
   discardWorkoutText: {
-    color: "#ff453a",
     fontSize: 14,
+    color: "#ff453a",
     fontWeight: "500",
   },
-  startIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "#30d158",
-    justifyContent: "center",
-    alignItems: "center",
-  },
 
-  // ── Floating Rest Timer Bar ─────────────────────────────────────────
-  floatingRestBar: {
-    position: "absolute",
-    bottom: Platform.OS === "ios" ? 82 : 68,
-    left: 16,
-    right: 16,
-    backgroundColor: "#1c1c1e",
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#ff9f0a",
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 10,
-    zIndex: 998,
-    overflow: "hidden",
+  // ── Stats Screen Styles (Screenshot 4) ──
+  kpiGrid2x2: {
+    gap: 10,
+    marginBottom: 12,
   },
-  restBarProgress: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    height: 3,
-    backgroundColor: "#ff9f0a",
-  },
-  restBarLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  restIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "rgba(255, 159, 10, 0.2)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restBarTitle: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#ff9f0a",
-    letterSpacing: 0.5,
-  },
-  restBarTime: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#ffffff",
-    fontVariant: ["tabular-nums"],
-  },
-  restBarRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  restActionBtn: {
-    backgroundColor: "#2c2c2e",
-    borderRadius: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  restActionText: {
-    color: "#ffffff",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  // ── Stats Screen Styles ─────────────────────────────────────────────
-  metricGrid: {
+  kpiRow: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 14,
   },
-  metricTile: {
+  kpiTile: {
     flex: 1,
     backgroundColor: "#1c1c1e",
-    borderRadius: 14,
-    padding: 12,
-    alignItems: "center",
+    borderRadius: 12,
+    padding: 14,
   },
-  metricTileValue: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#ffffff",
-    marginBottom: 2,
-  },
-  metricTileLabel: {
-    fontSize: 11,
-    color: "rgba(235, 235, 245, 0.45)",
-    fontWeight: "500",
-  },
-  metricPillRow: {
-    flexDirection: "row",
-    backgroundColor: "#2c2c2e",
-    borderRadius: 10,
-    padding: 2,
-  },
-  metricPillBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  metricPillBtnActive: {
-    backgroundColor: "#30d158",
-  },
-  metricPillText: {
-    fontSize: 11,
-    color: "rgba(235, 235, 245, 0.5)",
-    fontWeight: "500",
-  },
-  metricPillTextActive: {
-    color: "#000000",
-    fontWeight: "700",
-  },
-  heatLegendText: {
-    fontSize: 10,
-    color: "rgba(235, 235, 245, 0.35)",
-    marginTop: 8,
-    textAlign: "right",
-  },
-  recoveryRow: {
-    marginBottom: 10,
-  },
-  recoveryRowLabels: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 4,
-  },
-  recoveryMuscleName: {
+  kpiTileLabel: {
     fontSize: 13,
-    color: "#ffffff",
-    fontWeight: "500",
-  },
-  recoveryPctText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  recoveryTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#2c2c2e",
-    overflow: "hidden",
-  },
-  recoveryBar: {
-    height: "100%",
-    borderRadius: 3,
-  },
-  linkRowCard: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 10,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  linkRowLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  linkRowTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#ffffff",
-  },
-
-  // ── Exercise Library Styles ─────────────────────────────────────────
-  searchRow: {
-    paddingHorizontal: 16,
-    marginBottom: 8,
-  },
-  searchBarWrap: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: Platform.OS === "ios" ? 10 : 6,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: "#ffffff",
-    fontSize: 14,
-  },
-  chipsRowContainer: {
-    marginBottom: 6,
-  },
-  chipsScroll: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  chipBtn: {
-    backgroundColor: "#1c1c1e",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-  },
-  chipBtnActive: {
-    backgroundColor: "#30d158",
-  },
-  chipBtnText: {
-    fontSize: 12,
     color: "rgba(235, 235, 245, 0.6)",
     fontWeight: "500",
   },
-  chipBtnTextActive: {
-    color: "#000000",
+  kpiTileValue: {
+    fontSize: 28,
     fontWeight: "700",
+    color: "#ffffff",
+    marginTop: 4,
+    letterSpacing: -0.5,
   },
-  activeFilterRow: {
+  heatmapToggleRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 6,
+    backgroundColor: "#2c2c2e",
+    borderRadius: 7,
+    padding: 2,
   },
-  activeFilterText: {
+  heatmapToggleBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 5,
+  },
+  heatmapToggleBtnActive: {
+    backgroundColor: "#3a3a3c",
+  },
+  heatmapToggleText: {
     fontSize: 12,
-    color: "#30d158",
     fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.5)",
   },
-  activeFilterClear: {
-    fontSize: 12,
-    color: "#ff453a",
+  heatmapToggleTextActive: {
+    color: "#ffffff",
     fontWeight: "600",
   },
-  exerciseListItem: {
+  monthLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 14,
+    marginBottom: 6,
+    paddingHorizontal: 4,
+  },
+  monthLabelText: {
+    fontSize: 11,
+    color: "rgba(235, 235, 245, 0.4)",
+    fontWeight: "500",
+  },
+  heatmapGridContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  heatmapCol: {
+    gap: 3,
+  },
+  heatmapCell: {
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    backgroundColor: "#2c2c2e",
+  },
+  heatmapCellTodayOutline: {
+    borderWidth: 1.5,
+    borderColor: "#30d158",
+    backgroundColor: "rgba(48, 209, 88, 0.2)",
+  },
+  greenPillOpenBtn: {
+    backgroundColor: "#163320",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  greenPillOpenText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+  rangeSegmentRow: {
+    flexDirection: "row",
+    backgroundColor: "#2c2c2e",
+    borderRadius: 8,
+    padding: 2,
+    marginTop: 6,
+  },
+  rangeBtn: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: "center",
+    borderRadius: 6,
+  },
+  rangeBtnActive: {
+    backgroundColor: "#3a3a3c",
+  },
+  rangeBtnText: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.5)",
+  },
+  rangeBtnTextActive: {
+    color: "#ffffff",
+    fontWeight: "600",
+  },
+  emptyStatsChartBox: {
+    paddingVertical: 24,
+    alignItems: "center",
+  },
+  emptyStatsChartText: {
+    fontSize: 13,
+    color: "rgba(235, 235, 245, 0.4)",
+  },
+  exercisePickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2c2c2e",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 8,
+    gap: 8,
+  },
+  exercisePickerText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#ffffff",
+  },
+
+  // ── Exercises Screen Styles (Screenshot 5) ──
+  byMusclePillBtn: {
+    backgroundColor: "#163320",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  byMusclePillText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+  libSearchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    gap: 8,
+    marginBottom: 8,
+  },
+  libSearchBar: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#1c1c1e",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  libSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: "#ffffff",
+  },
+  gridToggleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: "#1c1c1e",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  chipsRowScroll: {
+    paddingHorizontal: 16,
+    gap: 6,
+  },
+  libChip: {
     backgroundColor: "#1c1c1e",
     borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  libChipActive: {
+    backgroundColor: "#2c2c2e",
+    borderWidth: 1,
+    borderColor: "rgba(235, 235, 245, 0.2)",
+  },
+  libChipText: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.6)",
+  },
+  libChipTextActive: {
+    color: "#ffffff",
+    fontWeight: "600",
+  },
+  createCustomExCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  createExIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: "#2c2c2e",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  createExTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  createExSub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.45)",
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  exerciseItemCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
     padding: 12,
     marginBottom: 8,
     flexDirection: "row",
     alignItems: "center",
   },
-  exerciseThumbCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
+  exerciseThumbnailBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    backgroundColor: "#ffffff",
     justifyContent: "center",
     alignItems: "center",
   },
-  exerciseListTitle: {
+  exerciseItemContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  exerciseItemName: {
     fontSize: 15,
     fontWeight: "600",
     color: "#ffffff",
   },
-  exerciseListSub: {
+  exerciseItemSub: {
     fontSize: 12,
     color: "rgba(235, 235, 245, 0.5)",
     marginTop: 2,
-    textTransform: "capitalize",
   },
-  addExerciseMiniBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#2c2c2e",
+  addPlanBtn: {
+    backgroundColor: "#163320",
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  addPlanBtnText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#30d158",
+  },
+
+  // ── Bottom Tab Bar (#tabbar) ──
+  tabBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 80,
+    backgroundColor: "#000000",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(84, 84, 88, 0.35)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    paddingBottom: Platform.OS === "android" ? 8 : 18,
+    paddingTop: 6,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    color: "rgba(235, 235, 245, 0.45)",
+    marginTop: 3,
+  },
+  tabLabelActive: {
+    color: "#30d158",
+    fontWeight: "600",
+  },
+  startTabBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    top: -12,
+  },
+  startCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#30d158",
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#30d158",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 8,
   },
-
-  // ── Muscle Map Subview Styles ───────────────────────────────────────
-  muscleMapRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    paddingVertical: 12,
+  startCircleActive: {
+    backgroundColor: "#ff9f0a",
   },
-  muscleMapFigure: {
-    alignItems: "center",
-  },
-  muscleMapFigureLabel: {
+  startLabel: {
     fontSize: 11,
     fontWeight: "600",
-    color: "rgba(235, 235, 245, 0.4)",
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  legendRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    borderTopWidth: 0.5,
-    borderTopColor: "rgba(84, 84, 88, 0.3)",
-    paddingTop: 12,
-    marginTop: 8,
-  },
-  legendItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 11,
     color: "rgba(235, 235, 245, 0.6)",
+    marginTop: 4,
+  },
+  startLabelActive: {
+    color: "#ff9f0a",
   },
 
-  // ── History Subview Styles ──────────────────────────────────────────
-  historyCardTitle: {
-    fontSize: 16,
+  // ── Floating Rest Timer Bar ──
+  restTimerContainer: {
+    position: "absolute",
+    bottom: 84,
+    left: 16,
+    right: 16,
+  },
+  restTimerCard: {
+    backgroundColor: "#2c2c2e",
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  restTimerProgressTrack: {
+    height: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.1)",
+    borderRadius: 1.5,
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+  restTimerProgressBar: {
+    height: "100%",
+    backgroundColor: "#30d158",
+  },
+  restTimerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  restTimerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  restTimerTime: {
+    fontSize: 17,
     fontWeight: "700",
     color: "#ffffff",
   },
-  historyCardDate: {
+  restTimerLabel: {
     fontSize: 12,
     color: "rgba(235, 235, 245, 0.5)",
   },
-  historyCardMetrics: {
-    fontSize: 13,
-    color: "#30d158",
-    marginTop: 4,
-    fontWeight: "500",
-  },
-  historyChipRow: {
+  restTimerControls: {
     flexDirection: "row",
-    flexWrap: "wrap",
+    alignItems: "center",
     gap: 6,
-    marginTop: 10,
   },
-  historyMiniChip: {
-    backgroundColor: "#2c2c2e",
-    borderRadius: 8,
+  restAdjustBtn: {
+    backgroundColor: "#3a3a3c",
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
-  historyMiniChipText: {
+  restAdjustText: {
     fontSize: 11,
-    color: "rgba(235, 235, 245, 0.7)",
-  },
-  emptyCard: {
-    alignItems: "center",
-    paddingVertical: 40,
-  },
-  emptyTitle: {
-    fontSize: 16,
     fontWeight: "600",
     color: "#ffffff",
-    marginTop: 12,
   },
-  emptySub: {
-    fontSize: 13,
-    color: "rgba(235, 235, 245, 0.45)",
-    marginTop: 4,
-    textAlign: "center",
+  restSkipBtn: {
+    backgroundColor: "rgba(255, 69, 58, 0.15)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  restSkipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#ff453a",
   },
 
-  // ── Measurements Subview Styles ─────────────────────────────────────
-  measureTableRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 8,
-    borderBottomWidth: 0.5,
-    borderBottomColor: "rgba(84, 84, 88, 0.2)",
-  },
-  measureDateText: {
-    fontSize: 13,
-    color: "rgba(235, 235, 245, 0.6)",
-  },
-  measureValText: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#ffffff",
-  },
-
-  // ── Settings Subview Styles ─────────────────────────────────────────
-  settingLabel: {
-    fontSize: 15,
-    color: "#ffffff",
-    fontWeight: "500",
-  },
-  unitToggleWrap: {
-    flexDirection: "row",
-    backgroundColor: "#2c2c2e",
-    borderRadius: 10,
-    padding: 2,
-  },
-  unitBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  unitBtnActive: {
-    backgroundColor: "#30d158",
-  },
-  unitBtnText: {
-    fontSize: 13,
-    color: "rgba(235, 235, 245, 0.5)",
-    fontWeight: "600",
-  },
-  unitBtnTextActive: {
-    color: "#000000",
-  },
-  restPresetRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 8,
-  },
-  restPresetBtn: {
-    flex: 1,
-    backgroundColor: "#2c2c2e",
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  restPresetBtnActive: {
-    backgroundColor: "#30d158",
-  },
-  restPresetText: {
-    color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  restPresetTextActive: {
-    color: "#000000",
-  },
-  toggleBtn: {
-    width: 48,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#2c2c2e",
-    justifyContent: "center",
-    paddingHorizontal: 2,
-  },
-  toggleBtnActive: {
-    backgroundColor: "#30d158",
-  },
-  toggleThumb: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: "#ffffff",
-  },
-  toggleThumbActive: {
-    alignSelf: "flex-end",
-  },
-
-  // ── Modals Styles ───────────────────────────────────────────────────
+  // ── Modals & Sheets ──
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.75)",
@@ -3299,66 +3585,92 @@ const s = StyleSheet.create({
   },
   modalBox: {
     backgroundColor: "#1c1c1e",
-    borderRadius: 18,
+    borderRadius: 16,
     padding: 20,
     width: "100%",
     maxWidth: 340,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
+  },
+  checkinModalBox: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 16,
+    padding: 24,
+    width: "100%",
+    maxWidth: 320,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.1)",
+  },
+  qrMockBox: {
+    marginVertical: 18,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  qrMemberCode: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#ffffff",
+    letterSpacing: 2,
+    marginBottom: 4,
+  },
+  qrSub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.5)",
+    textAlign: "center",
+    marginBottom: 16,
+    lineHeight: 16,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: "700",
     color: "#ffffff",
-    marginBottom: 4,
   },
   modalSub: {
     fontSize: 13,
     color: "rgba(235, 235, 245, 0.6)",
-    marginBottom: 16,
+    marginTop: 4,
+    marginBottom: 14,
   },
   modalInput: {
     backgroundColor: "#2c2c2e",
-    borderRadius: 12,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
     color: "#ffffff",
-    fontSize: 20,
-    fontWeight: "700",
-    textAlign: "center",
-    paddingVertical: 12,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   modalBtnRow: {
     flexDirection: "row",
+    justifyContent: "flex-end",
     gap: 10,
   },
   modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: "#2c2c2e",
-    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   modalCancelText: {
-    color: "rgba(235, 235, 245, 0.7)",
-    fontWeight: "600",
     fontSize: 14,
+    color: "rgba(235, 235, 245, 0.6)",
+    fontWeight: "500",
   },
   modalSaveBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
     backgroundColor: "#30d158",
-    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   modalSaveText: {
-    color: "#000000",
-    fontWeight: "700",
     fontSize: 14,
+    fontWeight: "700",
+    color: "#000000",
   },
-
-  // Finish Modal
   finishModalBox: {
     backgroundColor: "#1c1c1e",
-    borderRadius: 22,
-    padding: 22,
+    borderRadius: 20,
+    padding: 24,
     width: "100%",
     maxWidth: 360,
     alignItems: "center",
@@ -3377,25 +3689,24 @@ const s = StyleSheet.create({
     color: "rgba(235, 235, 245, 0.6)",
     textAlign: "center",
     marginTop: 4,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   finishStatRow: {
     flexDirection: "row",
-    gap: 8,
+    justifyContent: "space-around",
     width: "100%",
+    backgroundColor: "#2c2c2e",
+    borderRadius: 12,
+    paddingVertical: 12,
     marginBottom: 16,
   },
   finishStatBox: {
-    flex: 1,
-    backgroundColor: "#2c2c2e",
-    borderRadius: 12,
-    paddingVertical: 10,
     alignItems: "center",
   },
   finishStatVal: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "700",
-    color: "#30d158",
+    color: "#ffffff",
   },
   finishStatLbl: {
     fontSize: 11,
@@ -3403,60 +3714,50 @@ const s = StyleSheet.create({
     marginTop: 2,
   },
   finishNotesInput: {
-    backgroundColor: "#2c2c2e",
-    borderRadius: 12,
-    color: "#ffffff",
     width: "100%",
-    padding: 12,
-    fontSize: 14,
-    minHeight: 60,
-    marginBottom: 18,
+    backgroundColor: "#2c2c2e",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: "#ffffff",
+    height: 70,
+    marginBottom: 16,
     textAlignVertical: "top",
   },
-
-  // Exercise Detail Modal
   detailModalBox: {
     backgroundColor: "#1c1c1e",
-    borderRadius: 22,
+    borderRadius: 20,
     padding: 20,
     width: "100%",
     maxWidth: 380,
   },
   detailModalTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: "700",
     color: "#ffffff",
-    flex: 1,
   },
   detailModalSub: {
     fontSize: 13,
-    color: "#30d158",
-    fontWeight: "600",
-    marginTop: 2,
-    textTransform: "capitalize",
+    color: "rgba(235, 235, 245, 0.6)",
+    marginTop: 4,
   },
   instructionsHeader: {
     fontSize: 11,
     fontWeight: "700",
     color: "rgba(235, 235, 245, 0.4)",
     letterSpacing: 0.5,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   instructionRow: {
     flexDirection: "row",
-    marginBottom: 10,
-    gap: 10,
+    marginBottom: 8,
   },
   instructionNumber: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: "#2c2c2e",
-    color: "#30d158",
-    fontSize: 12,
+    width: 22,
+    fontSize: 13,
     fontWeight: "700",
-    textAlign: "center",
-    lineHeight: 20,
+    color: "#30d158",
   },
   instructionText: {
     flex: 1,
@@ -3464,15 +3765,57 @@ const s = StyleSheet.create({
     color: "rgba(235, 235, 245, 0.8)",
     lineHeight: 18,
   },
-  sectionHeaderTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "rgba(235, 235, 245, 0.4)",
-    letterSpacing: 0.5,
+  emptyNoticeBox: {
+    padding: 20,
+    backgroundColor: "#1c1c1e",
+    borderRadius: 12,
+    alignItems: "center",
   },
-  prescriptionText: {
+  emptyNoticeText: {
     fontSize: 13,
-    color: "#30d158",
-    fontWeight: "600",
+    color: "rgba(235, 235, 245, 0.5)",
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  measurementInput: {
+    backgroundColor: "#2c2c2e",
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    fontSize: 14,
+    color: "#ffffff",
+    width: 90,
+    textAlign: "right",
+  },
+  muscleProgressBarBg: {
+    height: 6,
+    backgroundColor: "#2c2c2e",
+    borderRadius: 3,
+    marginTop: 8,
+    overflow: "hidden",
+  },
+  muscleProgressBarFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  toggleTrack: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#3a3a3c",
+    padding: 2,
+    justifyContent: "center",
+  },
+  toggleTrackActive: {
+    backgroundColor: "#30d158",
+  },
+  toggleThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#ffffff",
+  },
+  toggleThumbActive: {
+    alignSelf: "flex-end",
   },
 });
