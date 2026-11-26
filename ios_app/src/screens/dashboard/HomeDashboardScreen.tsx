@@ -144,7 +144,7 @@ function PressCard({ onPress, onLongPress, style, children, index = 0 }: PressCa
         onPressIn={() => { scale.value = withSpring(0.96, { damping: 15, stiffness: 350 }); }}
         onPressOut={() => { scale.value = withSpring(1, { damping: 12, stiffness: 280 }); }}
         android_ripple={null}
-        style={{ flex: 1 }}
+        style={style ? { flex: 1 } : undefined}
       >
         {children}
       </Pressable>

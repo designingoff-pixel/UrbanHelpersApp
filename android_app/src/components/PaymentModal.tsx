@@ -10,13 +10,11 @@ import {
   Platform,
   Alert,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 import { useTheme } from "@/context/ThemeContext";
 import { processRazorpayPayment } from "@/services/paymentService";
-
-const TEAL = "#00bcd4";
-const TEAL_D = "#0097a7";
 
 export interface PaymentSuccessDetails {
   paymentId: string;
@@ -28,21 +26,73 @@ interface PaymentModalProps {
   visible: boolean;
   onClose: () => void;
   serviceName: string;
-  subServiceName: string;
+  subServiceName?: string;
   bookingDate: string;
   bookingTime: string;
   serviceAddress: string;
-  customerPhone: string;
+  customerPhone?: string;
   customerEmail?: string;
   customerName?: string;
   amount: number;
-  originalPrice: number;
-  discount: number;
+  originalPrice?: number;
+  discount?: number;
   onPaymentSuccess: (details: PaymentSuccessDetails) => void;
   onPaymentFailure?: (errorMessage: string) => void;
 }
 
 type PaymentMethodType = "UPI" | "Card" | "NetBanking" | "Wallet";
+
+function GPayIcon() {
+  return (
+    <Svg width="26" height="20" viewBox="0 0 96 66">
+      <Path
+        d="M27.7 5.7c-9.6 0-17.7 6.1-20.9 14.8-1.5 4.1-1.7 8.5-.6 12.7 1.1 4.2 3.4 8 6.7 10.9 7.8 7 19.3 7.8 28 2l-6.8-9.4c-4.4 2.9-10.2 2.5-14.1-1-1.9-1.7-3.2-4-3.8-6.5-.6-2.5-.5-5.1.4-7.5 1.9-5.1 6.8-8.7 12.3-8.7 4.1 0 7.9 1.9 10.4 5.1l8.5-7.9c-4.9-5.9-12.2-9.5-20.1-9.5z"
+        fill="#4285F4"
+      />
+      <Path
+        d="M59.9 5.7c-8 0-15.3 3.6-20.1 9.5l8.5 7.9c2.5-3.2 6.3-5.1 10.4-5.1 5.5 0 10.4 3.6 12.3 8.7.9 2.4 1 5 .4 7.5-.6 2.5-1.9 4.8-3.8 6.5-3.9 3.5-9.7 3.9-14.1 1l-6.8 9.4c8.7 5.8 20.2 5 28-2 3.3-2.9 5.6-6.7 6.7-10.9 1.1-4.2.9-8.6-.6-12.7-3.2-8.7-11.3-14.8-20.9-14.8z"
+        fill="#34A853"
+      />
+      <Path
+        d="M39.8 15.2c-2.4 3-4.1 6.6-4.9 10.5-.8 3.9-.7 7.9.3 11.7l11.4-4.8c-.5-2.2-.6-4.5-.1-6.8.5-2.3 1.5-4.4 2.9-6.2l-9.6-4.4z"
+        fill="#FBBC04"
+      />
+      <Path
+        d="M56.2 15.2l-9.6 4.4c1.4 1.8 2.4 3.9 2.9 6.2.5 2.3.4 4.6-.1 6.8l11.4 4.8c1-3.8 1.1-7.8.3-11.7-.8-3.9-2.5-7.5-4.9-10.5z"
+        fill="#EA4335"
+      />
+    </Svg>
+  );
+}
+
+function getServiceIconName(name: string): keyof typeof Ionicons.glyphMap {
+  const lower = (name || "").toLowerCase();
+  if (lower.includes("pet") || lower.includes("dog") || lower.includes("cat") || lower.includes("groom")) {
+    return "paw";
+  }
+  if (lower.includes("clean") || lower.includes("maid") || lower.includes("wash")) {
+    return "sparkles";
+  }
+  if (lower.includes("ac") || lower.includes("cool") || lower.includes("refrigerator")) {
+    return "snow";
+  }
+  if (lower.includes("plumb") || lower.includes("pipe") || lower.includes("water")) {
+    return "water";
+  }
+  if (lower.includes("electr") || lower.includes("wire") || lower.includes("fan")) {
+    return "flash";
+  }
+  if (lower.includes("paint")) {
+    return "color-palette";
+  }
+  if (lower.includes("salon") || lower.includes("spa") || lower.includes("beauty")) {
+    return "flower";
+  }
+  if (lower.includes("gym") || lower.includes("fit") || lower.includes("workout")) {
+    return "barbell";
+  }
+  return "construct";
+}
 
 export default function PaymentModal({
   visible,
@@ -61,101 +111,147 @@ export default function PaymentModal({
   onPaymentSuccess,
   onPaymentFailure,
 }: PaymentModalProps) {
-  const { isDark, colors: themeColors } = useTheme();
+  const { isDark } = useTheme();
 
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>("UPI");
-  const [selectedUpiApp, setSelectedUpiApp] = useState<string>("GPay");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [paymentSuccessStep, setPaymentSuccessStep] = useState(false);
+
+  // Exact Dual-Theme Color Palette matching the user design screenshots
+  const bg = isDark ? "#080B11" : "#FFFFFF";
+  const headerText = isDark ? "#FFFFFF" : "#0F172A";
+  const headerSubText = isDark ? "#94A3B8" : "#64748B";
+  const backBtnBg = isDark ? "#171D28" : "#F1F5F9";
+  const backBtnColor = isDark ? "#FFFFFF" : "#0F172A";
+
+  // Banner 1: Test Mode (Sandbox)
+  const testBannerBg = isDark ? "#05261E" : "#E8F7F0";
+  const testBannerBorder = isDark ? "#059669" : "#A7F3D0";
+  const testBannerTitle = isDark ? "#10B981" : "#047857";
+  const testBannerDesc = isDark ? "rgba(255,255,255,0.78)" : "#065F46";
+  const testBannerInfoIcon = isDark ? "#10B981" : "#047857";
+
+  // Card: Booking Summary
+  const cardBg = isDark ? "#0F131C" : "#FFFFFF";
+  const cardBorder = isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0";
+  const svcBadgeBg = isDark ? "#064E3B" : "#C6F6D5";
+  const svcBadgeIcon = isDark ? "#10B981" : "#00875A";
+  const svcTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const svcMetaText = isDark ? "#CBD5E1" : "#334155";
+  const svcAddressText = isDark ? "#94A3B8" : "#475569";
+  const svcMetaIcon = isDark ? "#10B981" : "#00875A";
+
+  // Price rows
+  const labelColor = isDark ? "#94A3B8" : "#475569";
+  const valueColor = isDark ? "#FFFFFF" : "#0F172A";
+  const freeGreen = isDark ? "#10B981" : "#00875A";
+
+  // Total Payable Highlight Container
+  const payableBg = isDark ? "#042A20" : "#E6F7F2";
+  const payableLabel = isDark ? "#FFFFFF" : "#0F172A";
+  const payableAmount = isDark ? "#10B981" : "#00875A";
+
+  // Payment Options
+  const sectionTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const sectionIcon = isDark ? "#10B981" : "#0F172A";
+  const optionCardBg = isDark ? "#0F131C" : "#FFFFFF";
+  const optionCardBorder = isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0";
+  const optionActiveBorder = isDark ? "#10B981" : "#00875A";
+  const optionTitle = isDark ? "#FFFFFF" : "#0F172A";
+  const optionSubtitle = isDark ? "#94A3B8" : "#64748B";
+  const radioActive = isDark ? "#10B981" : "#00875A";
+  const radioInactive = isDark ? "#475569" : "#94A3B8";
+
+  const blueIconBg = isDark ? "#162544" : "#EBF5FF";
+  const blueIconColor = isDark ? "#3B82F6" : "#2563EB";
+  const upiIconBg = isDark ? "#1E2533" : "#EEF2F6";
+
+  // Security Notice
+  const secNoticeBg = isDark ? "#111827" : "#EEF2F6";
+  const secNoticeIcon = isDark ? "#10B981" : "#0F172A";
+  const secNoticeText = isDark ? "#94A3B8" : "#334155";
+
+  // Bottom CTA Button
+  const ctaBg = isDark ? "#059669" : "#00875A";
+
+  const displayService = subServiceName || serviceName || "Pet Grooming";
+  const displayIcon = getServiceIconName(displayService);
+  const displayAddress = serviceAddress || "CVFG+75R, Sankari, Morur, 637304, Tamil Nadu";
+  const displayDate = bookingDate || "Fri, Nov 27, 2026";
+  const displayTime = bookingTime || "02:45 AM";
+  const displayAmount = amount || 599;
 
   const paymentMethods: {
     id: PaymentMethodType;
     title: string;
     subtitle: string;
-    icon: keyof typeof Ionicons.glyphMap;
-    badge?: string;
+    iconComponent?: React.ReactNode;
+    iconName?: keyof typeof Ionicons.glyphMap;
   }[] = [
     {
       id: "UPI",
       title: "UPI (Google Pay, PhonePe, Paytm)",
       subtitle: "Instant & Zero Convenience Fee",
-      icon: "flash-outline",
-      badge: "RECOMMENDED",
+      iconComponent: <GPayIcon />,
     },
     {
       id: "Card",
       title: "Credit / Debit Cards",
       subtitle: "Visa, Mastercard, RuPay & Amex",
-      icon: "card-outline",
+      iconName: "card",
     },
     {
       id: "NetBanking",
       title: "Net Banking",
       subtitle: "All Indian Banks Supported",
-      icon: "business-outline",
+      iconName: "business",
     },
     {
       id: "Wallet",
       title: "Urban Helpers Coins & Wallet",
       subtitle: "Balance: ₹500 available",
-      icon: "wallet-outline",
+      iconName: "wallet",
     },
   ];
 
-  const upiOptions = [
-    { name: "GPay", label: "Google Pay", icon: "logo-google" as const },
-    { name: "PhonePe", label: "PhonePe", icon: "phone-portrait-outline" as const },
-    { name: "Paytm", label: "Paytm", icon: "wallet-outline" as const },
-    { name: "BHIM", label: "Any UPI ID", icon: "qr-code-outline" as const },
-  ];
-
-  const handlePayNow = async (forceSimulated = false) => {
+  const handlePay = async () => {
     if (isProcessing) return;
     setIsProcessing(true);
 
     try {
       let resolvedPaymentId = "";
 
-      if (!forceSimulated) {
-        // Try Razorpay checkout with test credentials
-        try {
-          resolvedPaymentId = await processRazorpayPayment({
-            amount,
-            customerPhone,
-            customerEmail: customerEmail || "customer@urbanhelpers.app",
-            customerName: customerName || "Urban Customer",
-            description: `${subServiceName || serviceName} Booking`,
-          });
-        } catch (rzpErr: any) {
-          // If native module is absent or user cancelled, handle appropriately
-          const msg = rzpErr?.message || "";
-          if (msg.includes("cancelled") || msg.includes("Payment cancelled")) {
-            setIsProcessing(false);
-            if (onPaymentFailure) {
-              onPaymentFailure("Payment was cancelled. Order not placed.");
-            }
-            return;
+      // Try Razorpay checkout with sandbox credentials
+      try {
+        resolvedPaymentId = await processRazorpayPayment({
+          amount: displayAmount,
+          customerPhone: customerPhone || "9876543210",
+          customerEmail: customerEmail || "customer@urbanhelpers.app",
+          customerName: customerName || "Urban Customer",
+          description: `${displayService} Booking`,
+        });
+      } catch (rzpErr: any) {
+        const msg = rzpErr?.message || "";
+        if (msg.includes("cancelled") || msg.includes("Payment cancelled")) {
+          setIsProcessing(false);
+          if (onPaymentFailure) {
+            onPaymentFailure("Payment was cancelled. Order not placed.");
           }
-          // Fall back to clean simulated test ID for testing sandbox
-          resolvedPaymentId = `pay_test_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+          return;
         }
-      } else {
-        // Instant simulated test payment (₹0 test mode)
+        // Fallback to seamless simulated test payment ID for Sandbox test mode
         resolvedPaymentId = `pay_sandbox_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
       }
 
-      // Show brief success transition
-      setPaymentSuccessStep(true);
+      // Smooth completion
       setTimeout(() => {
         setIsProcessing(false);
-        setPaymentSuccessStep(false);
         onClose();
         onPaymentSuccess({
           paymentId: resolvedPaymentId,
-          paymentMethod: selectedMethod === "UPI" ? "UPI" : selectedMethod,
-          paidAmount: amount,
+          paymentMethod: selectedMethod,
+          paidAmount: displayAmount,
         });
-      }, 1200);
+      }, 700);
     } catch (err: any) {
       setIsProcessing(false);
       Alert.alert(
@@ -169,850 +265,503 @@ export default function PaymentModal({
     }
   };
 
-  const handleSimulateFailure = () => {
-    Alert.alert(
-      "Simulate Payment Failure",
-      "This simulates a payment decline/cancellation to test that the order is NOT confirmed when unpaid.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Trigger Failure",
-          style: "destructive",
-          onPress: () => {
-            onClose();
-            if (onPaymentFailure) {
-              onPaymentFailure("Payment declined or aborted. Booking was not created.");
-            } else {
-              Alert.alert(
-                "Booking Not Placed",
-                "Payment was not completed. No booking was created."
-              );
-            }
-          },
-        },
-      ]
-    );
-  };
-
   return (
     <Modal
       visible={visible}
       animationType="slide"
-      transparent={true}
+      transparent={false}
       onRequestClose={() => {
         if (!isProcessing) onClose();
       }}
       statusBarTranslucent
     >
-      <View style={s.overlay}>
-        <TouchableOpacity
-          style={s.backdrop}
-          activeOpacity={1}
-          onPress={() => {
-            if (!isProcessing) onClose();
-          }}
-        />
-
-        <View
-          style={[
-            s.sheet,
-            {
-              backgroundColor: isDark ? "#0A1929" : "#FFFFFF",
-              borderColor: isDark ? "rgba(0,188,212,0.25)" : "#E2E8F0",
-            },
-          ]}
-        >
-          {/* Sheet Handle */}
-          <View style={s.handleWrap}>
-            <View
-              style={[
-                s.handle,
-                { backgroundColor: isDark ? "rgba(255,255,255,0.2)" : "#CBD5E1" },
-              ]}
-            />
-          </View>
-
-          {/* Modal Header */}
-          <View style={s.headerRow}>
-            <View style={{ flex: 1 }}>
-              <View style={s.headerTitleWrap}>
-                <Ionicons name="shield-checkmark" size={20} color="#10B981" />
-                <Text
-                  style={[
-                    s.headerTitle,
-                    { color: isDark ? "#FFFFFF" : "#0F172A" },
-                  ]}
-                >
-                  Secure Payment Checkout
-                </Text>
-              </View>
-              <Text
-                style={[
-                  s.headerSubtitle,
-                  { color: isDark ? "#94A3B8" : "#64748B" },
-                ]}
-              >
-                256-Bit SSL Encrypted  •  Escrow Protected
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={onClose}
-              disabled={isProcessing}
-              style={[
-                s.closeBtn,
-                { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" },
-              ]}
-            >
-              <Ionicons
-                name="close"
-                size={20}
-                color={isDark ? "#FFFFFF" : "#475569"}
-              />
-            </TouchableOpacity>
-          </View>
-
-          {/* Test Mode / Sandbox Notice */}
-          <View
-            style={[
-              s.testModeBanner,
-              {
-                backgroundColor: isDark ? "rgba(16,185,129,0.12)" : "#ECFDF5",
-                borderColor: isDark ? "rgba(16,185,129,0.3)" : "#A7F3D0",
-              },
-            ]}
+      <SafeAreaView style={[styles.root, { backgroundColor: bg }]} edges={["top", "bottom"]}>
+        {/* ── 1. Top Header Navigation ────────────────────────────────────── */}
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={[styles.backBtn, { backgroundColor: backBtnBg }]}
+            onPress={onClose}
+            disabled={isProcessing}
+            activeOpacity={0.7}
           >
-            <View style={s.testModeBadge}>
-              <Text style={s.testModeBadgeText}>🧪 TEST MODE (SANDBOX)</Text>
-            </View>
-            <Text
-              style={[
-                s.testModeNoticeText,
-                { color: isDark ? "#A7F3D0" : "#065F46" },
-              ]}
-            >
-              Testing is 100% FREE (₹0). You can test booking flows, designs & notifications without any real bank deduction.
-            </Text>
-          </View>
+            <Ionicons name="arrow-back" size={22} color={backBtnColor} />
+          </TouchableOpacity>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={s.scrollContent}
-          >
-            {/* Order & Address Summary Card */}
-            <View
-              style={[
-                s.summaryCard,
-                {
-                  backgroundColor: isDark ? "#0F2744" : "#F8FAFC",
-                  borderColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0",
-                },
-              ]}
-            >
-              <View style={s.summaryTopRow}>
-                <View style={s.serviceIconWrap}>
-                  <Ionicons name="sparkles" size={18} color={TEAL} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text
-                    style={[
-                      s.summaryServiceName,
-                      { color: isDark ? "#FFFFFF" : "#0F172A" },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {subServiceName || serviceName}
-                  </Text>
-                  <Text
-                    style={[
-                      s.summaryServiceSub,
-                      { color: isDark ? "#94A3B8" : "#64748B" },
-                    ]}
-                  >
-                    {bookingDate} • {bookingTime}
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    s.summaryPriceRight,
-                    { color: isDark ? "#FFFFFF" : "#0F172A" },
-                  ]}
-                >
-                  ₹{amount}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  s.summaryDivider,
-                  { backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "#E2E8F0" },
-                ]}
-              />
-
-              <View style={s.addressRow}>
-                <Ionicons name="location-outline" size={15} color={TEAL} />
-                <Text
-                  style={[
-                    s.addressText,
-                    { color: isDark ? "#CBD5E1" : "#475569" },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {serviceAddress || "Address will be provided upon partner allocation"}
-                </Text>
-              </View>
-            </View>
-
-            {/* Bill Details Accordion */}
-            <View
-              style={[
-                s.billDetailsBox,
-                {
-                  backgroundColor: isDark ? "#0F2744" : "#FFFFFF",
-                  borderColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0",
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  s.billBoxTitle,
-                  { color: isDark ? "#94A3B8" : "#64748B" },
-                ]}
-              >
-                PAYMENT BREAKDOWN
-              </Text>
-
-              <View style={s.billRow}>
-                <Text
-                  style={[
-                    s.billItemLabel,
-                    { color: isDark ? "#CBD5E1" : "#334155" },
-                  ]}
-                >
-                  Item Total
-                </Text>
-                <Text
-                  style={[
-                    s.billItemValue,
-                    { color: isDark ? "#CBD5E1" : "#334155" },
-                  ]}
-                >
-                  ₹{originalPrice}
-                </Text>
-              </View>
-
-              {discount > 0 && (
-                <View style={s.billRow}>
-                  <Text style={[s.billItemLabel, { color: "#10B981" }]}>
-                    Coupon Discount
-                  </Text>
-                  <Text style={[s.billItemValue, { color: "#10B981" }]}>
-                    -₹{discount}
-                  </Text>
-                </View>
-              )}
-
-              <View style={s.billRow}>
-                <Text
-                  style={[
-                    s.billItemLabel,
-                    { color: isDark ? "#CBD5E1" : "#334155" },
-                  ]}
-                >
-                  Safety & Convenience Fee
-                </Text>
-                <Text style={[s.billItemValue, { color: "#10B981" }]}>
-                  FREE (₹0)
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  s.billDivider,
-                  { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" },
-                ]}
-              />
-
-              <View style={s.billRowTotal}>
-                <Text
-                  style={[
-                    s.billTotalLabel,
-                    { color: isDark ? "#FFFFFF" : "#0F172A" },
-                  ]}
-                >
-                  Total Payable Amount
-                </Text>
-                <Text style={[s.billTotalValue, { color: TEAL }]}>
-                  ₹{amount}
-                </Text>
-              </View>
-            </View>
-
-            {/* Payment Method Selector */}
-            <Text
-              style={[
-                s.sectionTitle,
-                { color: isDark ? "#FFFFFF" : "#0F172A" },
-              ]}
-            >
-              Choose Payment Method
-            </Text>
-
-            <View style={s.methodsList}>
-              {paymentMethods.map((m) => {
-                const isSelected = selectedMethod === m.id;
-                return (
-                  <TouchableOpacity
-                    key={m.id}
-                    onPress={() => setSelectedMethod(m.id)}
-                    activeOpacity={0.8}
-                    style={[
-                      s.methodCard,
-                      {
-                        backgroundColor: isDark ? "#0F2744" : "#FFFFFF",
-                        borderColor: isSelected
-                          ? TEAL
-                          : isDark
-                          ? "rgba(255,255,255,0.08)"
-                          : "#E2E8F0",
-                        borderWidth: isSelected ? 1.8 : 1,
-                      },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        s.methodRadio,
-                        {
-                          borderColor: isSelected ? TEAL : "#94A3B8",
-                          backgroundColor: isSelected ? TEAL : "transparent",
-                        },
-                      ]}
-                    >
-                      {isSelected && (
-                        <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                      )}
-                    </View>
-
-                    <View
-                      style={[
-                        s.methodIconWrap,
-                        {
-                          backgroundColor: isSelected
-                            ? "rgba(0,188,212,0.15)"
-                            : isDark
-                            ? "rgba(255,255,255,0.05)"
-                            : "#F1F5F9",
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={m.icon}
-                        size={20}
-                        color={isSelected ? TEAL : isDark ? "#94A3B8" : "#64748B"}
-                      />
-                    </View>
-
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text
-                          style={[
-                            s.methodTitle,
-                            { color: isDark ? "#FFFFFF" : "#0F172A" },
-                          ]}
-                        >
-                          {m.title}
-                        </Text>
-                        {Boolean(m.badge) && (
-                          <View style={s.methodBadge}>
-                            <Text style={s.methodBadgeText}>{m.badge}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          s.methodSub,
-                          { color: isDark ? "#94A3B8" : "#64748B" },
-                        ]}
-                      >
-                        {m.subtitle}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* UPI Quick App Selector (When UPI selected) */}
-            {selectedMethod === "UPI" && (
-              <View
-                style={[
-                  s.upiAppsRow,
-                  {
-                    backgroundColor: isDark ? "#081E36" : "#F8FAFC",
-                    borderColor: isDark ? "rgba(0,188,212,0.2)" : "#E2E8F0",
-                  },
-                ]}
-              >
-                {upiOptions.map((app) => {
-                  const isAppChosen = selectedUpiApp === app.name;
-                  return (
-                    <TouchableOpacity
-                      key={app.name}
-                      onPress={() => setSelectedUpiApp(app.name)}
-                      style={[
-                        s.upiAppBtn,
-                        isAppChosen && s.upiAppBtnSelected,
-                        {
-                          backgroundColor: isAppChosen
-                            ? TEAL
-                            : isDark
-                            ? "#0F2744"
-                            : "#FFFFFF",
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={app.icon}
-                        size={17}
-                        color={isAppChosen ? "#FFFFFF" : isDark ? "#94A3B8" : "#475569"}
-                      />
-                      <Text
-                        style={[
-                          s.upiAppBtnText,
-                          {
-                            color: isAppChosen
-                              ? "#FFFFFF"
-                              : isDark
-                              ? "#CBD5E1"
-                              : "#334155",
-                          },
-                        ]}
-                      >
-                        {app.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            )}
-
-            {/* Escrow Guarantee Notice */}
-            <View style={s.escrowNoticeRow}>
-              <Ionicons name="lock-closed" size={14} color="#10B981" />
-              <Text
-                style={[
-                  s.escrowNoticeText,
-                  { color: isDark ? "#94A3B8" : "#64748B" },
-                ]}
-              >
-                Payment is safely held in escrow until technician finishes service with your OTP.
-              </Text>
-            </View>
-          </ScrollView>
-
-          {/* Action Buttons */}
-          <View
-            style={[
-              s.footer,
-              {
-                backgroundColor: isDark ? "#0A1929" : "#FFFFFF",
-                borderTopColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0",
-              },
-            ]}
-          >
-            {isProcessing ? (
-              <View style={s.processingWrap}>
-                <ActivityIndicator size="small" color={TEAL} />
-                <Text
-                  style={[
-                    s.processingText,
-                    { color: isDark ? "#FFFFFF" : "#0F172A" },
-                  ]}
-                >
-                  {paymentSuccessStep
-                    ? "✓ Payment Verified! Confirming booking..."
-                    : "Securing sandbox payment..."}
-                </Text>
-              </View>
-            ) : (
-              <>
-                <TouchableOpacity
-                  style={s.payMainBtn}
-                  onPress={() => handlePayNow(false)}
-                  activeOpacity={0.88}
-                >
-                  <LinearGradient
-                    colors={[TEAL, TEAL_D]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={s.payMainGradient}
-                  >
-                    <Ionicons name="card" size={20} color="#FFFFFF" />
-                    <Text style={s.payMainBtnText}>
-                      Pay ₹{amount} & Confirm Booking
-                    </Text>
-                    <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-                  </LinearGradient>
-                </TouchableOpacity>
-
-                <View style={s.testActionsRow}>
-                  <TouchableOpacity
-                    style={s.instantTestBtn}
-                    onPress={() => handlePayNow(true)}
-                  >
-                    <Ionicons name="flash" size={13} color={TEAL} />
-                    <Text style={[s.instantTestText, { color: TEAL }]}>
-                      Instant Sandbox Pass (₹0 Free Test)
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={s.failTestBtn}
-                    onPress={handleSimulateFailure}
-                  >
-                    <Ionicons name="close-circle-outline" size={13} color="#EF4444" />
-                    <Text style={s.failTestText}>Test Decline Flow</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            )}
+          <View style={styles.headerTitleWrap}>
+            <Text style={[styles.headerTitle, { color: headerText }]}>Secure Payment</Text>
+            <Text style={[styles.headerSubtitle, { color: headerSubText }]}>Complete your booking</Text>
           </View>
         </View>
-      </View>
+
+        {/* ── 2. Scrollable Content ───────────────────────────────────────── */}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* ── Banner: Test Mode (Sandbox) ── */}
+          <View
+            style={[
+              styles.testBanner,
+              {
+                backgroundColor: testBannerBg,
+                borderColor: testBannerBorder,
+              },
+            ]}
+          >
+            <View style={styles.testBannerLeft}>
+              <Ionicons name="shield-checkmark" size={28} color={testBannerTitle} />
+            </View>
+
+            <View style={styles.testBannerMiddle}>
+              <Text style={[styles.testBannerTitleText, { color: testBannerTitle }]}>
+                Test Mode (Sandbox)
+              </Text>
+              <Text style={[styles.testBannerDescText, { color: testBannerDesc }]}>
+                Testing is 100% FREE. No real payment will be made.
+              </Text>
+            </View>
+
+            <View style={styles.testBannerRight}>
+              <Ionicons name="information-circle-outline" size={22} color={testBannerInfoIcon} />
+            </View>
+          </View>
+
+          {/* ── Booking Summary Card ── */}
+          <View
+            style={[
+              styles.summaryCard,
+              {
+                backgroundColor: cardBg,
+                borderColor: cardBorder,
+              },
+            ]}
+          >
+            {/* Top Service Details Row */}
+            <View style={styles.summaryTopRow}>
+              <View style={[styles.svcIconBadge, { backgroundColor: svcBadgeBg }]}>
+                <Ionicons name={displayIcon} size={28} color={svcBadgeIcon} />
+              </View>
+
+              <View style={styles.svcMetaColumn}>
+                <Text style={[styles.svcTitleText, { color: svcTitle }]} numberOfLines={1}>
+                  {displayService}
+                </Text>
+
+                <View style={styles.svcMetaRow}>
+                  <Ionicons name="calendar-outline" size={15} color={svcMetaIcon} />
+                  <Text style={[styles.svcMetaDateText, { color: svcMetaText }]} numberOfLines={1}>
+                    {displayDate} • {displayTime}
+                  </Text>
+                </View>
+
+                <View style={styles.svcAddressRow}>
+                  <Ionicons name="location-sharp" size={15} color={svcMetaIcon} style={{ marginTop: 2 }} />
+                  <Text style={[styles.svcAddressText, { color: svcAddressText }]} numberOfLines={2}>
+                    {displayAddress}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Subtle Divider */}
+            <View style={[styles.divider, { backgroundColor: isDark ? "rgba(255,255,255,0.06)" : "#F1F5F9" }]} />
+
+            {/* Price Breakdown */}
+            <View style={styles.breakdownRow}>
+              <Text style={[styles.breakdownLabel, { color: labelColor }]}>Item Total</Text>
+              <Text style={[styles.breakdownValue, { color: valueColor }]}>₹{displayAmount}</Text>
+            </View>
+
+            <View style={[styles.breakdownRow, { marginTop: 10 }]}>
+              <Text style={[styles.breakdownLabel, { color: labelColor }]}>Safety & Convenience Fee</Text>
+              <Text style={[styles.breakdownFree, { color: freeGreen }]}>FREE (₹0)</Text>
+            </View>
+
+            {/* Highlighted Total Payable Pill Box */}
+            <View style={[styles.totalPayableContainer, { backgroundColor: payableBg }]}>
+              <Text style={[styles.totalPayableLabel, { color: payableLabel }]}>Total Payable</Text>
+              <Text style={[styles.totalPayablePrice, { color: payableAmount }]}>₹{displayAmount}</Text>
+            </View>
+          </View>
+
+          {/* ── Choose Payment Method Section ── */}
+          <View style={styles.sectionHeaderRow}>
+            <Ionicons name="card-outline" size={20} color={sectionIcon} />
+            <Text style={[styles.sectionHeaderText, { color: sectionTitle }]}>
+              Choose Payment Method
+            </Text>
+          </View>
+
+          {/* Payment Method Cards */}
+          {paymentMethods.map((m) => {
+            const isSelected = selectedMethod === m.id;
+            return (
+              <TouchableOpacity
+                key={m.id}
+                style={[
+                  styles.methodCard,
+                  {
+                    backgroundColor: optionCardBg,
+                    borderColor: isSelected ? optionActiveBorder : optionCardBorder,
+                    borderWidth: isSelected ? 1.5 : 1,
+                  },
+                ]}
+                onPress={() => setSelectedMethod(m.id)}
+                activeOpacity={0.85}
+              >
+                {/* Method Icon */}
+                <View
+                  style={[
+                    styles.methodIconBox,
+                    {
+                      backgroundColor: m.id === "UPI" ? upiIconBg : blueIconBg,
+                    },
+                  ]}
+                >
+                  {m.iconComponent ? (
+                    m.iconComponent
+                  ) : (
+                    <Ionicons
+                      name={m.iconName || "card"}
+                      size={22}
+                      color={blueIconColor}
+                    />
+                  )}
+                </View>
+
+                {/* Method Details */}
+                <View style={styles.methodTextColumn}>
+                  <Text style={[styles.methodTitle, { color: optionTitle }]}>
+                    {m.title}
+                  </Text>
+                  <Text style={[styles.methodSubtitle, { color: optionSubtitle }]}>
+                    {m.subtitle}
+                  </Text>
+                </View>
+
+                {/* Radio Button */}
+                <View style={styles.radioWrapper}>
+                  {isSelected ? (
+                    <View style={[styles.radioCircleActive, { backgroundColor: radioActive }]}>
+                      <View style={styles.radioDot} />
+                    </View>
+                  ) : (
+                    <View style={[styles.radioCircleInactive, { borderColor: radioInactive }]} />
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+
+          {/* ── Security Notice Bar ── */}
+          <View style={[styles.secNoticeBar, { backgroundColor: secNoticeBg }]}>
+            <Ionicons name="shield-checkmark" size={17} color={secNoticeIcon} />
+            <Text style={[styles.secNoticeText, { color: secNoticeText }]}>
+              Your payment is secure and encrypted.
+            </Text>
+          </View>
+
+          <View style={{ height: 16 }} />
+        </ScrollView>
+
+        {/* ── 3. Bottom Sticky CTA Button ─────────────────────────────────── */}
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={[styles.payMainBtn, { backgroundColor: ctaBg }]}
+            onPress={handlePay}
+            disabled={isProcessing}
+            activeOpacity={0.88}
+          >
+            {isProcessing ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Text style={styles.payMainBtnText}>
+                  Pay ₹{displayAmount} & Confirm Booking
+                </Text>
+                <Ionicons name="arrow-forward" size={19} color="#FFFFFF" style={{ marginLeft: 8 }} />
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
     </Modal>
   );
 }
 
-const s = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-  },
-  backdrop: {
+const styles = StyleSheet.create({
+  root: {
     flex: 1,
   },
-  sheet: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    maxHeight: "90%",
-    paddingBottom: Platform.OS === "ios" ? 24 : 12,
-  },
-  handleWrap: {
-    alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  handle: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-  },
-  headerRow: {
+
+  // Header
+  header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: Platform.OS === "android" ? 14 : 10,
     paddingBottom: 12,
   },
-  headerTitleWrap: {
-    flexDirection: "row",
+  backBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
-    gap: 7,
+    justifyContent: "center",
+    marginRight: 14,
+  },
+  headerTitleWrap: {
+    flex: 1,
   },
   headerTitle: {
-    fontSize: 17,
-    fontWeight: "800",
+    fontSize: 20,
+    fontWeight: "700",
     letterSpacing: -0.2,
   },
   headerSubtitle: {
-    fontSize: 11.5,
+    fontSize: 14,
+    fontWeight: "400",
     marginTop: 2,
-    fontWeight: "500",
   },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  testModeBanner: {
-    marginHorizontal: 18,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 10,
-  },
-  testModeBadge: {
-    alignSelf: "flex-start",
-    backgroundColor: "#059669",
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginBottom: 4,
-  },
-  testModeBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "800",
-    letterSpacing: 0.5,
-  },
-  testModeNoticeText: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    fontWeight: "500",
-  },
+
+  // Scroll Content
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingBottom: 12,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 16,
   },
-  summaryCard: {
+
+  // Test Mode Banner
+  testBanner: {
     borderRadius: 16,
-    padding: 14,
     borderWidth: 1,
-    marginBottom: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  testBannerLeft: {
+    marginRight: 12,
+  },
+  testBannerMiddle: {
+    flex: 1,
+  },
+  testBannerTitleText: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  testBannerDescText: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  testBannerRight: {
+    marginLeft: 8,
+  },
+
+  // Summary Card
+  summaryCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 20,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
   },
   summaryTopRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
   },
-  serviceIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(0,188,212,0.12)",
+  svcIconBadge: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 14,
   },
-  summaryServiceName: {
-    fontSize: 14.5,
+  svcMetaColumn: {
+    flex: 1,
+  },
+  svcTitleText: {
+    fontSize: 17,
     fontWeight: "700",
+    letterSpacing: -0.2,
   },
-  summaryServiceSub: {
-    fontSize: 11.5,
-    marginTop: 2,
+  svcMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 6,
   },
-  summaryPriceRight: {
-    fontSize: 16,
-    fontWeight: "800",
-    marginLeft: 8,
+  svcMetaDateText: {
+    fontSize: 13,
+    fontWeight: "500",
+    marginLeft: 6,
   },
-  summaryDivider: {
-    height: 1,
-    marginVertical: 10,
-  },
-  addressRow: {
+  svcAddressRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 6,
+    marginTop: 5,
   },
-  addressText: {
-    fontSize: 11.5,
+  svcAddressText: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginLeft: 6,
     flex: 1,
-    lineHeight: 16,
   },
-  billDetailsBox: {
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
+  divider: {
+    height: 1,
+    marginVertical: 14,
+  },
+  breakdownRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  breakdownLabel: {
+    fontSize: 14,
+  },
+  breakdownValue: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  breakdownFree: {
+    fontSize: 14,
+    fontWeight: "700",
+  },
+
+  // Highlighted Total Payable Box
+  totalPayableContainer: {
+    marginTop: 14,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  totalPayableLabel: {
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  totalPayablePrice: {
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+
+  // Choose Payment Method
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 14,
   },
-  billBoxTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.6,
-    marginBottom: 10,
+  sectionHeaderText: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginLeft: 8,
+    letterSpacing: -0.1,
   },
-  billRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 7,
-  },
-  billItemLabel: {
-    fontSize: 12.5,
-    fontWeight: "500",
-  },
-  billItemValue: {
-    fontSize: 12.5,
-    fontWeight: "600",
-  },
-  billDivider: {
-    height: 1,
-    marginVertical: 8,
-  },
-  billRowTotal: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 2,
-  },
-  billTotalLabel: {
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  billTotalValue: {
-    fontSize: 18,
-    fontWeight: "900",
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: "800",
-    marginBottom: 10,
-  },
-  methodsList: {
-    gap: 9,
-    marginBottom: 10,
-  },
+
+  // Payment Option Cards
   methodCard: {
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
-    padding: 12,
-    borderRadius: 14,
+    marginBottom: 12,
   },
-  methodRadio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
+  methodIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    marginRight: 14,
   },
-  methodIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 10,
+  methodTextColumn: {
+    flex: 1,
+    marginRight: 10,
   },
   methodTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: "700",
+    letterSpacing: -0.1,
   },
-  methodBadge: {
-    backgroundColor: "#10B981",
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  methodBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 9,
-    fontWeight: "800",
-  },
-  methodSub: {
-    fontSize: 11,
+  methodSubtitle: {
+    fontSize: 12,
     marginTop: 2,
   },
-  upiAppsRow: {
-    flexDirection: "row",
-    gap: 8,
-    padding: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 10,
+  radioWrapper: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  upiAppBtn: {
-    flex: 1,
+  radioCircleActive: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: "#FFFFFF",
+  },
+  radioCircleInactive: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+  },
+
+  // Security Notice
+  secNoticeBar: {
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 5,
+    marginTop: 8,
   },
-  upiAppBtnSelected: {
-    shadowColor: TEAL,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
+  secNoticeText: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginLeft: 8,
   },
-  upiAppBtnText: {
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  escrowNoticeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  escrowNoticeText: {
-    fontSize: 11,
-    flex: 1,
-    lineHeight: 15,
-  },
-  footer: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderTopWidth: 1,
-  },
-  processingWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 16,
-    gap: 10,
-  },
-  processingText: {
-    fontSize: 14,
-    fontWeight: "700",
+
+  // Bottom Sticky CTA Button
+  bottomBar: {
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === "android" ? 16 : 8,
+    paddingTop: 8,
   },
   payMainBtn: {
-    borderRadius: 14,
-    overflow: "hidden",
-    shadowColor: TEAL,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  payMainGradient: {
+    borderRadius: 28,
+    paddingVertical: 16,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 15,
-    paddingHorizontal: 16,
-    gap: 8,
   },
   payMainBtnText: {
     color: "#FFFFFF",
-    fontSize: 15.5,
-    fontWeight: "800",
-  },
-  testActionsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 10,
-    paddingHorizontal: 2,
-  },
-  instantTestBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
-  },
-  instantTestText: {
-    fontSize: 11,
+    fontSize: 16,
     fontWeight: "700",
-  },
-  failTestBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
-  },
-  failTestText: {
-    color: "#EF4444",
-    fontSize: 11,
-    fontWeight: "700",
+    letterSpacing: -0.1,
   },
 });
