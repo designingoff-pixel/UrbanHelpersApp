@@ -31,6 +31,7 @@ import {
   OpenGymRoutine,
   OpenGymBodyweightEntry,
   OPENGYM_EXERCISES,
+  OPENGYM_EXERCISE_MAP,
   OPENGYM_ROUTINES,
   OPENGYM_WEEKLY_SCHEDULE,
 } from "@/services/openGymData";
@@ -58,6 +59,24 @@ import {
 } from "@/services/openGymService";
 
 const { width: SW } = Dimensions.get("window");
+
+export function getRoutineExerciseCount(rt?: OpenGymRoutine | null): number {
+  if (!rt) return 0;
+  if (Array.isArray(rt.exercises)) return rt.exercises.length;
+  if (Array.isArray(rt.exerciseIds)) return rt.exerciseIds.length;
+  return 0;
+}
+
+export function getRoutineExercisesList(rt?: OpenGymRoutine | null): OpenGymExercise[] {
+  if (!rt) return [];
+  if (Array.isArray(rt.exercises) && rt.exercises.length > 0) return rt.exercises;
+  if (Array.isArray(rt.exerciseIds)) {
+    return rt.exerciseIds
+      .map((id) => OPENGYM_EXERCISE_MAP[id])
+      .filter((ex): ex is OpenGymExercise => Boolean(ex));
+  }
+  return [];
+}
 
 export type OpenGymTab = "home" | "plan" | "workout" | "stats" | "exercise";
 export type OpenGymSubView = "none" | "muscles" | "history" | "measurements" | "settings" | "routine-detail";
@@ -205,7 +224,11 @@ export default function OpenGymView({ navigation }: Props) {
   const handleLoadStarterPlan = async () => {
     try {
       setStarterPlanLoaded(true);
-      setAllRoutinesList(OPENGYM_ROUTINES);
+      const routinesWithExercises = OPENGYM_ROUTINES.map((rt) => ({
+        ...rt,
+        exercises: getRoutineExercisesList(rt),
+      }));
+      setAllRoutinesList(routinesWithExercises);
       const schedule = {
         0: OPENGYM_ROUTINES[0]?.id || null, // Monday: Push
         1: OPENGYM_ROUTINES[1]?.id || null, // Tuesday: Pull
@@ -294,7 +317,8 @@ export default function OpenGymView({ navigation }: Props) {
 
   const handleToggleSetComplete = async (exerciseIndex: number, setIndex: number) => {
     if (!activeSession) return;
-    const currentSet = activeSession.exercises[exerciseIndex].sets[setIndex];
+    const currentSet = activeSession.exercises?.[exerciseIndex]?.sets?.[setIndex];
+    if (!currentSet) return;
     const newCompleted = !currentSet.completed;
 
     const updated = await updateActiveSet(exerciseIndex, setIndex, {
@@ -448,8 +472,15 @@ export default function OpenGymView({ navigation }: Props) {
 
       const iso = d.toISOString().split("T")[0];
       const hasCompleted = completedSessions.some((s) => {
-        const sIso = new Date(s.startTime).toISOString().split("T")[0];
-        return sIso === iso;
+        try {
+          if (!s || !s.startTime) return false;
+          const sDate = new Date(s.startTime);
+          if (isNaN(sDate.getTime())) return false;
+          const sIso = sDate.toISOString().split("T")[0];
+          return sIso === iso;
+        } catch {
+          return false;
+        }
       });
 
       const routineId = weeklySchedule[i];
@@ -686,7 +717,7 @@ export default function OpenGymView({ navigation }: Props) {
 
               {/* Sparkline Curve */}
               <View style={s.chartBox}>
-                <Svg width={SW - 64} height={80} viewBox="0 0 300 80">
+                <Svg width={Math.max(100, (SW || 360) - 64)} height={80} viewBox="0 0 300 80">
                   <Defs>
                     <SvgGradient id="bwGrad" x1="0" y1="0" x2="0" y2="1">
                       <Stop offset="0" stopColor="#30d158" stopOpacity="0.3" />
@@ -695,15 +726,20 @@ export default function OpenGymView({ navigation }: Props) {
                   </Defs>
                   {(() => {
                     const points = bodyweightList.slice(-10);
-                    const minW = Math.min(...points.map((p) => p.weightKg)) - 1;
-                    const maxW = Math.max(...points.map((p) => p.weightKg)) + 1;
+                    if (!points || points.length === 0) return null;
+                    const weights = points.map((p) => Number(p.weightKg)).filter((w) => !isNaN(w) && isFinite(w));
+                    if (weights.length === 0) return null;
+                    const minW = Math.min(...weights) - 1;
+                    const maxW = Math.max(...weights) + 1;
                     const range = maxW - minW || 1;
 
                     const coords = points.map((p, i) => {
+                      const num = Number(p.weightKg) || 0;
                       const x = points.length === 1 ? 150 : (i / (points.length - 1)) * 280 + 10;
-                      const y = 70 - ((p.weightKg - minW) / range) * 55;
-                      return { x, y };
+                      const y = 70 - ((num - minW) / range) * 55;
+                      return { x: isFinite(x) ? x : 150, y: isFinite(y) ? y : 40 };
                     });
+                    if (coords.length === 0) return null;
 
                     let pathD = "M " + coords[0].x + " " + coords[0].y;
                     for (let i = 1; i < coords.length; i++) {
@@ -929,7 +965,7 @@ export default function OpenGymView({ navigation }: Props) {
                         {routine ? routine.name : "Rest day"}
                       </Text>
                       <Text style={s.planDaySub}>
-                        {routine ? `${routine.exercises.length} exercises` : "Tap to plan something"}
+                        {routine ? `${getRoutineExerciseCount(routine)} exercises` : "Tap to plan something"}
                       </Text>
                     </View>
 
@@ -965,7 +1001,7 @@ export default function OpenGymView({ navigation }: Props) {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.routineItemName}>{rt.name}</Text>
                       <Text style={s.routineItemSub}>
-                        {rt.exercises.length + " exercises · " + (Array.isArray(rt.targetMuscles) ? rt.targetMuscles.join(", ") : (rt.targetMuscles || "Full Body"))}
+                        {getRoutineExerciseCount(rt) + " exercises · " + (Array.isArray(rt.targetMuscles) ? rt.targetMuscles.join(", ") : (rt.targetMuscles || "Full Body"))}
                       </Text>
                     </View>
                   </View>
@@ -1031,7 +1067,7 @@ export default function OpenGymView({ navigation }: Props) {
 
           <ScrollView style={s.screenScroll} contentContainerStyle={s.workoutScrollContent} showsVerticalScrollIndicator={false}>
             {/* Exercises List in current workout */}
-            {activeSession.exercises.map((ex, exIdx) => {
+            {(activeSession.exercises || []).map((ex, exIdx) => {
               return (
                 <View key={ex.id || exIdx} style={s.exerciseWorkoutCard}>
                   {/* Exercise Card Header */}
@@ -1184,7 +1220,7 @@ export default function OpenGymView({ navigation }: Props) {
             <View style={s.rowBetween}>
               <View>
                 <Text style={s.routineName}>{todayRoutine.name}</Text>
-                <Text style={s.routineSub}>{todayRoutine.exercises.length} exercises</Text>
+                <Text style={s.routineSub}>{getRoutineExerciseCount(todayRoutine)} exercises</Text>
               </View>
               <Text style={{ fontSize: 26 }}>{todayRoutine.emoji || "🏋️"}</Text>
             </View>
@@ -1212,7 +1248,7 @@ export default function OpenGymView({ navigation }: Props) {
                   <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineItemName}>{rt.name}</Text>
-                    <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                    <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
                   </View>
                 </View>
                 <View style={s.smallStartBtn}>
@@ -1972,7 +2008,7 @@ export default function OpenGymView({ navigation }: Props) {
                   <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineItemName}>{rt.name}</Text>
-                    <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                    <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
                   </View>
                 </View>
                 <View style={s.smallStartBtn}>
@@ -2044,7 +2080,7 @@ export default function OpenGymView({ navigation }: Props) {
                     <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.routineItemName}>{rt.name}</Text>
-                      <Text style={s.routineItemSub}>{rt.exercises.length} exercises</Text>
+                      <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
                     </View>
                   </View>
                   {weeklySchedule[assignDayModalVisible] === rt.id && (
@@ -2075,12 +2111,12 @@ export default function OpenGymView({ navigation }: Props) {
             </View>
             <View style={s.finishStatBox}>
               <Text style={s.finishStatVal}>
-                {(activeSession?.exercises.reduce((acc, ex) => {
+                {((activeSession?.exercises || []).reduce((acc, ex) => {
                   return (
                     acc +
-                    ex.sets
+                    (ex.sets || [])
                       .filter((st) => st.completed)
-                      .reduce((sAcc, st) => sAcc + st.weightKg * st.reps, 0)
+                      .reduce((sAcc, st) => sAcc + (st.weightKg || 0) * (st.reps || 0), 0)
                   );
                 }, 0) || 0) + " " + unit}
               </Text>
@@ -2088,7 +2124,7 @@ export default function OpenGymView({ navigation }: Props) {
             </View>
             <View style={s.finishStatBox}>
               <Text style={s.finishStatVal}>
-                {activeSession?.exercises.reduce((acc, ex) => acc + ex.sets.filter((st) => st.completed).length, 0) || 0}
+                {(activeSession?.exercises || []).reduce((acc, ex) => acc + (ex.sets || []).filter((st) => st.completed).length, 0) || 0}
               </Text>
               <Text style={s.finishStatLbl}>Sets Done</Text>
             </View>
@@ -2331,11 +2367,11 @@ export default function OpenGymView({ navigation }: Props) {
           </Pressable>
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={s.headerTitle}>{selectedRoutineDetail.name}</Text>
-            <Text style={s.headerSubtitle}>{selectedRoutineDetail.exercises.length} exercises</Text>
+            <Text style={s.headerSubtitle}>{getRoutineExerciseCount(selectedRoutineDetail)} exercises</Text>
           </View>
         </View>
 
-        {selectedRoutineDetail.exercises.map((ex, i) => (
+        {getRoutineExercisesList(selectedRoutineDetail).map((ex, i) => (
           <View key={ex.id || i} style={s.card}>
             <Text style={s.howTrainTitle}>{ex.name}</Text>
             <Text style={s.cardSubLabel}>{ex.target} · {ex.equipment}</Text>
@@ -2470,12 +2506,17 @@ export default function OpenGymView({ navigation }: Props) {
                     Alert.alert("Routine Name", "Please enter a name for your routine.");
                     return;
                   }
+                  const defaultEx = [OPENGYM_EXERCISES[0], OPENGYM_EXERCISES[1], OPENGYM_EXERCISES[2]];
                   const newRt: OpenGymRoutine = {
                     id: `custom_${Date.now()}`,
                     name: customRoutineName.trim(),
+                    category: "Custom",
+                    description: "User created custom routine",
+                    color: "#30d158",
                     emoji: customRoutineEmoji,
                     targetMuscles: "Full Body",
-                    exercises: [OPENGYM_EXERCISES[0], OPENGYM_EXERCISES[1], OPENGYM_EXERCISES[2]],
+                    exerciseIds: defaultEx.map((e) => e.id),
+                    exercises: defaultEx,
                   };
                   await saveCustomRoutine(newRt);
                   setAllRoutinesList((prev) => [...prev, newRt]);
@@ -2537,9 +2578,12 @@ export default function OpenGymView({ navigation }: Props) {
                   key={rt.id}
                   style={s.routineSelectItem}
                   onPress={async () => {
+                    const curEx = getRoutineExercisesList(rt);
+                    const curIds = rt.exerciseIds || curEx.map((e) => e.id);
                     const updatedRt: OpenGymRoutine = {
                       ...rt,
-                      exercises: [...rt.exercises, exerciseToPlan],
+                      exerciseIds: [...curIds, exerciseToPlan.id],
+                      exercises: [...curEx, exerciseToPlan],
                     };
                     await saveCustomRoutine(updatedRt);
                     setAllRoutinesList((prev) =>
@@ -2552,7 +2596,7 @@ export default function OpenGymView({ navigation }: Props) {
                   <Text style={{ fontSize: 20 }}>{rt.emoji || "🏋️"}</Text>
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineSelectTitle}>{rt.name}</Text>
-                    <Text style={s.routineSelectSub}>{rt.exercises.length} exercises</Text>
+                    <Text style={s.routineSelectSub}>{getRoutineExerciseCount(rt)} exercises</Text>
                   </View>
                   <Ionicons name="add" size={20} color="#ffffff" />
                 </Pressable>
@@ -4238,5 +4282,35 @@ const s = StyleSheet.create({
   },
   toggleThumbActive: {
     alignSelf: "flex-end",
+  },
+  modalCard: {
+    backgroundColor: "#1c1c1e",
+    borderRadius: 20,
+    padding: 20,
+    width: "100%",
+    maxWidth: 380,
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "rgba(235, 235, 245, 0.6)",
+    letterSpacing: 0.5,
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  searchBarWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2c2c2e",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    height: 40,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: "#ffffff",
+    paddingVertical: 0,
   },
 });

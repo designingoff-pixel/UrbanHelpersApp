@@ -38,9 +38,11 @@ export interface OpenGymSet {
 }
 
 export interface OpenGymActiveExercise {
+  id?: string;
   exerciseId: string;
   name: string;
   bodyPart: string;
+  target?: string;
   equipment: string;
   sets: OpenGymSet[];
 }
@@ -66,8 +68,10 @@ export interface OpenGymRoutine {
   description: string;
   targetMuscles: string;
   icon?: string;
+  emoji?: string;
   color: string;
   exerciseIds: string[];
+  exercises?: OpenGymExercise[];
   estimatedMinutes?: number;
 }
 

@@ -290,9 +290,19 @@ export async function getAllRoutines(): Promise<OpenGymRoutine[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.CUSTOM_ROUTINES);
     const custom: OpenGymRoutine[] = raw ? JSON.parse(raw) : [];
-    return [...OPENGYM_ROUTINES, ...custom];
+    const all = [...OPENGYM_ROUTINES, ...custom];
+    return all.map((r) => ({
+      ...r,
+      exerciseIds: r.exerciseIds || (r.exercises ? r.exercises.map((e) => e.id) : []),
+      exercises: Array.isArray(r.exercises) && r.exercises.length > 0
+        ? r.exercises
+        : (r.exerciseIds || []).map((id) => OPENGYM_EXERCISE_MAP[id]).filter(Boolean) as OpenGymExercise[],
+    }));
   } catch (e) {
-    return OPENGYM_ROUTINES;
+    return OPENGYM_ROUTINES.map((r) => ({
+      ...r,
+      exercises: (r.exerciseIds || []).map((id) => OPENGYM_EXERCISE_MAP[id]).filter(Boolean) as OpenGymExercise[],
+    }));
   }
 }
 
