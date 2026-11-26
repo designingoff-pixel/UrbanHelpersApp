@@ -18,6 +18,8 @@ const STORAGE_KEYS = {
   COMPLETED_SESSIONS: "@opengym_completed_sessions_v1",
   CUSTOM_ROUTINES: "@opengym_custom_routines_v1",
   BODYWEIGHT_LOG: "@opengym_bodyweight_log_v1",
+  STARTER_PLAN_LOADED: "@opengym_starter_plan_loaded_v1",
+  WEEKLY_SCHEDULE: "@opengym_weekly_schedule_v1",
 };
 
 /** Get currently active workout session */
@@ -417,6 +419,41 @@ export async function logBodyweight(weightKg: number): Promise<OpenGymBodyweight
   list.push(newEntry);
   await AsyncStorage.setItem(STORAGE_KEYS.BODYWEIGHT_LOG, JSON.stringify(list));
   return newEntry;
+}
+
+export async function getOpenGymStarterPlanLoaded(): Promise<boolean> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.STARTER_PLAN_LOADED);
+    return raw === "true";
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function saveOpenGymStarterPlanLoaded(loaded: boolean): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.STARTER_PLAN_LOADED, loaded ? "true" : "false");
+  } catch (e) {
+    console.error("Error saving starter plan loaded status:", e);
+  }
+}
+
+export async function getOpenGymSchedule(): Promise<{ [dayIndex: number]: string | null } | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.WEEKLY_SCHEDULE);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+export async function saveOpenGymSchedule(schedule: { [dayIndex: number]: string | null }): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.WEEKLY_SCHEDULE, JSON.stringify(schedule));
+  } catch (e) {
+    console.error("Error saving weekly schedule:", e);
+  }
 }
 
 export { OPENGYM_EXERCISES, OPENGYM_EXERCISE_MAP, OPENGYM_ROUTINES, OPENGYM_WEEKLY_SCHEDULE };

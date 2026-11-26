@@ -51,6 +51,10 @@ import {
   logBodyweight,
   getAllRoutines,
   saveCustomRoutine,
+  getOpenGymStarterPlanLoaded,
+  saveOpenGymStarterPlanLoaded,
+  getOpenGymSchedule,
+  saveOpenGymSchedule,
 } from "@/services/openGymService";
 
 const { width: SW } = Dimensions.get("window");
@@ -97,6 +101,10 @@ export default function OpenGymView({ navigation }: Props) {
   const [allRoutinesList, setAllRoutinesList] = useState<OpenGymRoutine[]>([]);
   const [selectedRoutineDetail, setSelectedRoutineDetail] = useState<OpenGymRoutine | null>(null);
   const [createRoutineModalVisible, setCreateRoutineModalVisible] = useState(false);
+  const [exerciseModalSearch, setExerciseModalSearch] = useState("");
+  const [customRoutineName, setCustomRoutineName] = useState("");
+  const [customRoutineEmoji, setCustomRoutineEmoji] = useState("🏋️");
+  const [exerciseToPlan, setExerciseToPlan] = useState<OpenGymExercise | null>(null);
   const [newRoutineName, setNewRoutineName] = useState("");
   const [starterPlanLoaded, setStarterPlanLoaded] = useState(false);
 
@@ -155,6 +163,14 @@ export default function OpenGymView({ navigation }: Props) {
   // ── Initial Data Loading ──────────────────────────────────────────────
   const loadData = async () => {
     try {
+      const isLoaded = await getOpenGymStarterPlanLoaded();
+      setStarterPlanLoaded(isLoaded);
+
+      const savedSchedule = await getOpenGymSchedule();
+      if (savedSchedule) {
+        setWeeklySchedule(savedSchedule);
+      }
+
       const act = await getActiveSession();
       setActiveSession(act);
       if (act) {
@@ -170,11 +186,10 @@ export default function OpenGymView({ navigation }: Props) {
       setCompletedSessions(past);
 
       const bw = await getBodyweightHistory();
-      // Initialize with empty array if fresh, or with loaded weigh-ins
       setBodyweightList(bw || []);
 
       const rList = await getAllRoutines();
-      if (rList && rList.length > 0 && starterPlanLoaded) {
+      if (isLoaded && rList && rList.length > 0) {
         setAllRoutinesList(rList);
       }
     } catch (e) {
@@ -187,20 +202,31 @@ export default function OpenGymView({ navigation }: Props) {
   }, []);
 
   // ── Load Starter Plan Handler ─────────────────────────────────────────
-  const handleLoadStarterPlan = () => {
-    setStarterPlanLoaded(true);
-    setAllRoutinesList(OPENGYM_ROUTINES);
-    // Assign starter routines across Monday to Friday, Sat & Sun rest
-    setWeeklySchedule({
-      0: OPENGYM_ROUTINES[0]?.id || null, // Monday: Push
-      1: OPENGYM_ROUTINES[1]?.id || null, // Tuesday: Pull
-      2: OPENGYM_ROUTINES[4]?.id || null, // Wednesday: Core & Cardio
-      3: OPENGYM_ROUTINES[2]?.id || null, // Thursday: Legs
-      4: OPENGYM_ROUTINES[3]?.id || null, // Friday: Upper
-      5: null, // Saturday: Rest
-      6: null, // Sunday: Rest
-    });
-    Alert.alert("Starter Plan Loaded", "Your 5-day weekly training routine is now set up! You can customize any day anytime.");
+  const handleLoadStarterPlan = async () => {
+    try {
+      setStarterPlanLoaded(true);
+      setAllRoutinesList(OPENGYM_ROUTINES);
+      const schedule = {
+        0: OPENGYM_ROUTINES[0]?.id || null, // Monday: Push
+        1: OPENGYM_ROUTINES[1]?.id || null, // Tuesday: Pull
+        2: OPENGYM_ROUTINES[4]?.id || null, // Wednesday: Core & Cardio
+        3: OPENGYM_ROUTINES[2]?.id || null, // Thursday: Legs
+        4: OPENGYM_ROUTINES[3]?.id || null, // Friday: Upper
+        5: null, // Saturday: Rest
+        6: null, // Sunday: Rest
+      };
+      setWeeklySchedule(schedule);
+
+      await saveOpenGymStarterPlanLoaded(true);
+      await saveOpenGymSchedule(schedule);
+
+      Alert.alert(
+        "Starter Plan Loaded",
+        "Your 5-day weekly training routine is now set up! You can customize any day anytime."
+      );
+    } catch (e) {
+      console.warn("Error loading starter plan:", e);
+    }
   };
 
   // ── Live Workout Stopwatch Loop ───────────────────────────────────────
@@ -471,10 +497,25 @@ export default function OpenGymView({ navigation }: Props) {
 
     return (
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
-        {/* Top Header: openGym + Date + Settings Gear */}
+        {/* Top Header: Back Button + Date + Settings Gear */}
         <View style={s.header}>
-          <View>
-            <Text style={s.headerTitle}>openGym</Text>
+          <View style={s.headerLeft}>
+            <Pressable
+              style={s.backBtn}
+              onPress={() => {
+                if (navigation?.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate("HomeDashboard" as any);
+                }
+              }}
+              hitSlop={12}
+            >
+              <View style={s.backBtnCircle}>
+                <Ionicons name="arrow-back" size={18} color="#ffffff" />
+              </View>
+              <Text style={s.backBtnLabel}>Home</Text>
+            </Pressable>
             <Text style={s.headerSubtitle}>{formattedDate}</Text>
           </View>
           <Pressable style={s.iconBtn} onPress={() => setSubView("settings")}>
@@ -739,11 +780,26 @@ export default function OpenGymView({ navigation }: Props) {
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
         {/* Header: Plan + Your weekly routine + Share Icon */}
         <View style={s.header}>
-          <View>
-            <Text style={s.headerTitle}>Plan</Text>
-            <Text style={s.headerSubtitle}>
-              {howYouTrainMode === "rotation" ? "Your routines in a loop" : "Your weekly routine"}
-            </Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              style={s.backBtnSmall}
+              onPress={() => {
+                if (navigation?.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate("HomeDashboard" as any);
+                }
+              }}
+              hitSlop={12}
+            >
+              <Ionicons name="arrow-back" size={20} color="#ffffff" />
+            </Pressable>
+            <View>
+              <Text style={s.headerTitle}>Plan</Text>
+              <Text style={s.headerSubtitle}>
+                {howYouTrainMode === "rotation" ? "Your routines in a loop" : "Your weekly routine"}
+              </Text>
+            </View>
           </View>
           <Pressable
             style={s.iconBtn}
@@ -909,7 +965,7 @@ export default function OpenGymView({ navigation }: Props) {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.routineItemName}>{rt.name}</Text>
                       <Text style={s.routineItemSub}>
-                        {rt.exercises.length + " exercises · " + rt.targetMuscles.join(", ")}
+                        {rt.exercises.length + " exercises · " + (Array.isArray(rt.targetMuscles) ? rt.targetMuscles.join(", ") : (rt.targetMuscles || "Full Body"))}
                       </Text>
                     </View>
                   </View>
@@ -1096,13 +1152,28 @@ export default function OpenGymView({ navigation }: Props) {
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
         {/* Header: Start workout + Subtitle */}
         <View style={s.header}>
-          <View>
-            <Text style={s.headerTitle}>Start workout</Text>
-            <Text style={s.headerSubtitle}>
-              {todayRoutine
-                ? `${currentDayName} · today is ${todayRoutine.name}`
-                : `${currentDayName} · rest day, but no one’s stopping you`}
-            </Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              style={s.backBtnSmall}
+              onPress={() => {
+                if (navigation?.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate("HomeDashboard" as any);
+                }
+              }}
+              hitSlop={12}
+            >
+              <Ionicons name="arrow-back" size={20} color="#ffffff" />
+            </Pressable>
+            <View>
+              <Text style={s.headerTitle}>Start workout</Text>
+              <Text style={s.headerSubtitle}>
+                {todayRoutine
+                  ? `${currentDayName} · today is ${todayRoutine.name}`
+                  : `${currentDayName} · rest day, but no one’s stopping you`}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -1190,9 +1261,24 @@ export default function OpenGymView({ navigation }: Props) {
       <ScrollView style={s.screenScroll} contentContainerStyle={s.screenContent} showsVerticalScrollIndicator={false}>
         {/* Header: Stats + Progress & history + Report & History Icons */}
         <View style={s.header}>
-          <View>
-            <Text style={s.headerTitle}>Stats</Text>
-            <Text style={s.headerSubtitle}>Progress & history</Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              style={s.backBtnSmall}
+              onPress={() => {
+                if (navigation?.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate("HomeDashboard" as any);
+                }
+              }}
+              hitSlop={12}
+            >
+              <Ionicons name="arrow-back" size={20} color="#ffffff" />
+            </Pressable>
+            <View>
+              <Text style={s.headerTitle}>Stats</Text>
+              <Text style={s.headerSubtitle}>Progress & history</Text>
+            </View>
           </View>
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Pressable
@@ -1421,9 +1507,24 @@ export default function OpenGymView({ navigation }: Props) {
       <View style={s.fullScreenContainer}>
         {/* Header: Exercises + 5632 exercises with animations + By muscle button */}
         <View style={[s.header, { paddingHorizontal: 16, paddingTop: Platform.OS === "android" ? 36 : 48 }]}>
-          <View>
-            <Text style={s.headerTitle}>Exercises</Text>
-            <Text style={s.headerSubtitle}>5632 exercises with animations</Text>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Pressable
+              style={s.backBtnSmall}
+              onPress={() => {
+                if (navigation?.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  navigation?.navigate("HomeDashboard" as any);
+                }
+              }}
+              hitSlop={12}
+            >
+              <Ionicons name="arrow-back" size={20} color="#ffffff" />
+            </Pressable>
+            <View>
+              <Text style={s.headerTitle}>Exercises</Text>
+              <Text style={s.headerSubtitle}>5632 exercises with animations</Text>
+            </View>
           </View>
           <Pressable style={s.byMusclePillBtn} onPress={() => setSubView("muscles")}>
             <Ionicons name="person-outline" size={14} color="#30d158" />
@@ -1544,9 +1645,7 @@ export default function OpenGymView({ navigation }: Props) {
               {/* + Plan Green Button on Right */}
               <Pressable
                 style={s.addPlanBtn}
-                onPress={() => {
-                  Alert.alert("Add to Plan", `Added ${ex.name} to routine.`);
-                }}
+                onPress={() => setExerciseToPlan(ex)}
               >
                 <Text style={s.addPlanBtnText}>+ Plan</Text>
               </Pressable>
@@ -1910,7 +2009,11 @@ export default function OpenGymView({ navigation }: Props) {
               <Pressable
                 style={s.routineItemCard}
                 onPress={() => {
-                  setWeeklySchedule((prev) => ({ ...prev, [assignDayModalVisible]: null }));
+                  setWeeklySchedule((prev) => {
+                    const up = { ...prev, [assignDayModalVisible]: null };
+                    saveOpenGymSchedule(up);
+                    return up;
+                  });
                   setAssignDayModalVisible(null);
                 }}
               >
@@ -1929,7 +2032,11 @@ export default function OpenGymView({ navigation }: Props) {
                   key={rt.id}
                   style={s.routineItemCard}
                   onPress={() => {
-                    setWeeklySchedule((prev) => ({ ...prev, [assignDayModalVisible]: rt.id }));
+                    setWeeklySchedule((prev) => {
+                      const up = { ...prev, [assignDayModalVisible]: rt.id };
+                      saveOpenGymSchedule(up);
+                      return up;
+                    });
                     setAssignDayModalVisible(null);
                   }}
                 >
@@ -2027,7 +2134,7 @@ export default function OpenGymView({ navigation }: Props) {
 
           <ScrollView style={{ maxHeight: 320, marginTop: 12 }}>
             <Text style={s.instructionsHeader}>EXECUTION INSTRUCTIONS</Text>
-            {detailExercise?.instructions.map((ins, i) => (
+            {(detailExercise?.instructions || []).map((ins, i) => (
               <View key={i} style={s.instructionRow}>
                 <Text style={s.instructionNumber}>{i + 1}</Text>
                 <Text style={s.instructionText}>{ins}</Text>
@@ -2247,6 +2354,223 @@ export default function OpenGymView({ navigation }: Props) {
     );
   };
 
+
+  // ── Add Exercise to Live Workout Modal ──
+  const renderAddExerciseModal = () => {
+    const filtered = OPENGYM_EXERCISES.filter((ex) =>
+      exerciseModalSearch.trim() === "" ||
+      ex.name.toLowerCase().includes(exerciseModalSearch.toLowerCase()) ||
+      ex.target.toLowerCase().includes(exerciseModalSearch.toLowerCase())
+    );
+
+    return (
+      <Modal visible={addExerciseModalVisible} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={[s.modalCard, { maxHeight: "85%", paddingBottom: 16 }]}>
+            <View style={s.rowBetween}>
+              <Text style={s.modalTitle}>Add Exercise</Text>
+              <Pressable onPress={() => setAddExerciseModalVisible(false)}>
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </Pressable>
+            </View>
+
+            <View style={[s.searchBarWrap, { marginTop: 12 }]}>
+              <Ionicons name="search" size={16} color="rgba(235, 235, 245, 0.45)" />
+              <TextInput
+                style={s.searchInput}
+                placeholder="Search exercises..."
+                placeholderTextColor="rgba(235, 235, 245, 0.35)"
+                value={exerciseModalSearch}
+                onChangeText={setExerciseModalSearch}
+              />
+            </View>
+
+            <ScrollView style={{ marginTop: 12 }}>
+              {filtered.slice(0, 50).map((ex) => (
+                <Pressable
+                  key={ex.id}
+                  style={s.exercisePickerItem}
+                  onPress={async () => {
+                    const updated = await addExerciseToActiveSession(ex.id);
+                    setActiveSession(updated);
+                    setAddExerciseModalVisible(false);
+                    setExerciseModalSearch("");
+                  }}
+                >
+                  <View style={s.exercisePickerItemIcon}>
+                    <Ionicons name="barbell" size={18} color="#30d158" />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.exercisePickerItemTitle}>{ex.name}</Text>
+                    <Text style={s.exercisePickerItemSub}>
+                      {ex.target} · {ex.equipment}
+                    </Text>
+                  </View>
+                  <Ionicons name="add-circle" size={22} color="#30d158" />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  // ── Create Custom Routine Modal ──
+  const renderCreateRoutineModal = () => {
+    const emojis = ["🏋️", "💪", "🔥", "⚡", "🥊", "🏃", "🧘", "🏆"];
+
+    return (
+      <Modal visible={createRoutineModalVisible} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <View style={s.rowBetween}>
+              <Text style={s.modalTitle}>Create Custom Routine</Text>
+              <Pressable onPress={() => setCreateRoutineModalVisible(false)}>
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </Pressable>
+            </View>
+
+            <Text style={[s.modalSubtitle, { marginTop: 12 }]}>ROUTINE NAME</Text>
+            <TextInput
+              style={s.modalInput}
+              placeholder="e.g. Chest & Triceps Blitz"
+              placeholderTextColor="rgba(235, 235, 245, 0.35)"
+              value={customRoutineName}
+              onChangeText={setCustomRoutineName}
+            />
+
+            <Text style={[s.modalSubtitle, { marginTop: 14 }]}>CHOOSE ICON</Text>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
+              {emojis.map((em) => (
+                <Pressable
+                  key={em}
+                  onPress={() => setCustomRoutineEmoji(em)}
+                  style={[
+                    s.emojiPill,
+                    customRoutineEmoji === em && s.emojiPillActive,
+                  ]}
+                >
+                  <Text style={{ fontSize: 22 }}>{em}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={[s.modalBtnRow, { marginTop: 24 }]}>
+              <Pressable
+                style={s.modalCancelBtn}
+                onPress={() => setCreateRoutineModalVisible(false)}
+              >
+                <Text style={s.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[s.modalSaveBtn, { backgroundColor: "#30d158" }]}
+                onPress={async () => {
+                  if (!customRoutineName.trim()) {
+                    Alert.alert("Routine Name", "Please enter a name for your routine.");
+                    return;
+                  }
+                  const newRt: OpenGymRoutine = {
+                    id: `custom_${Date.now()}`,
+                    name: customRoutineName.trim(),
+                    emoji: customRoutineEmoji,
+                    targetMuscles: "Full Body",
+                    exercises: [OPENGYM_EXERCISES[0], OPENGYM_EXERCISES[1], OPENGYM_EXERCISES[2]],
+                  };
+                  await saveCustomRoutine(newRt);
+                  setAllRoutinesList((prev) => [...prev, newRt]);
+                  setCreateRoutineModalVisible(false);
+                  setCustomRoutineName("");
+                  Alert.alert("Routine Created", `"${newRt.name}" has been added to your routines.`);
+                }}
+              >
+                <Text style={[s.modalSaveText, { color: "#000000", fontWeight: "700" }]}>Create Routine</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  // ── Add to Routine Selection Modal ──
+  const renderPlanExerciseModal = () => {
+    if (!exerciseToPlan) return null;
+
+    return (
+      <Modal visible={exerciseToPlan !== null} transparent animationType="slide">
+        <View style={s.modalOverlay}>
+          <View style={s.modalCard}>
+            <View style={s.rowBetween}>
+              <Text style={s.modalTitle}>Add to Routine</Text>
+              <Pressable onPress={() => setExerciseToPlan(null)}>
+                <Ionicons name="close" size={22} color="#ffffff" />
+              </Pressable>
+            </View>
+
+            <Text style={s.modalSubtitle}>
+              Select a routine to add "{exerciseToPlan.name}":
+            </Text>
+
+            <ScrollView style={{ maxHeight: 280, marginTop: 12 }}>
+              {activeSession && (
+                <Pressable
+                  style={[s.routineSelectItem, { borderColor: "#30d158", borderWidth: 1 }]}
+                  onPress={async () => {
+                    const up = await addExerciseToActiveSession(exerciseToPlan.id);
+                    setActiveSession(up);
+                    setExerciseToPlan(null);
+                    Alert.alert("Added", `Added ${exerciseToPlan.name} to active workout session!`);
+                  }}
+                >
+                  <Text style={{ fontSize: 20 }}>⚡</Text>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={[s.routineSelectTitle, { color: "#30d158" }]}>Current Active Workout</Text>
+                    <Text style={s.routineSelectSub}>Add now & track sets live</Text>
+                  </View>
+                  <Ionicons name="add-circle" size={20} color="#30d158" />
+                </Pressable>
+              )}
+
+              {allRoutinesList.map((rt) => (
+                <Pressable
+                  key={rt.id}
+                  style={s.routineSelectItem}
+                  onPress={async () => {
+                    const updatedRt: OpenGymRoutine = {
+                      ...rt,
+                      exercises: [...rt.exercises, exerciseToPlan],
+                    };
+                    await saveCustomRoutine(updatedRt);
+                    setAllRoutinesList((prev) =>
+                      prev.map((r) => (r.id === rt.id ? updatedRt : r))
+                    );
+                    setExerciseToPlan(null);
+                    Alert.alert("Routine Updated", `Added ${exerciseToPlan.name} to ${rt.name}.`);
+                  }}
+                >
+                  <Text style={{ fontSize: 20 }}>{rt.emoji || "🏋️"}</Text>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.routineSelectTitle}>{rt.name}</Text>
+                    <Text style={s.routineSelectSub}>{rt.exercises.length} exercises</Text>
+                  </View>
+                  <Ionicons name="add" size={20} color="#ffffff" />
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <Pressable
+              style={[s.modalCancelBtn, { marginTop: 16 }]}
+              onPress={() => setExerciseToPlan(null)}
+            >
+              <Text style={s.modalCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
   // ── Main Screen Resolver ──────────────────────────────────────────────
   return (
     <View style={s.root}>
@@ -2282,6 +2606,9 @@ export default function OpenGymView({ navigation }: Props) {
       {renderAssignDayModal()}
       {renderFinishModal()}
       {renderDetailExerciseModal()}
+      {renderAddExerciseModal()}
+      {renderCreateRoutineModal()}
+      {renderPlanExerciseModal()}
     </View>
   );
 }
@@ -2319,6 +2646,100 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 16,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.12)",
+    gap: 6,
+  },
+  backBtnCircle: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  backBtnLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  backBtnSmall: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#1c1c1e",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  exercisePickerItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2c2c2e",
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  exercisePickerItemIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(48, 209, 88, 0.15)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  exercisePickerItemTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  exercisePickerItemSub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.5)",
+    marginTop: 2,
+  },
+  emojiPill: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#2c2c2e",
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "transparent",
+  },
+  emojiPillActive: {
+    borderColor: "#30d158",
+    backgroundColor: "rgba(48, 209, 88, 0.2)",
+  },
+  routineSelectItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2c2c2e",
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 8,
+  },
+  routineSelectTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#ffffff",
+  },
+  routineSelectSub: {
+    fontSize: 12,
+    color: "rgba(235, 235, 245, 0.5)",
+    marginTop: 2,
   },
   headerTitle: {
     fontSize: 28,
