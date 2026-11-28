@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
-  Platform,
   StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,15 +15,79 @@ interface OpenGymEmbeddedViewProps {
   navigation?: any;
 }
 
-const OPENGYM_LOCAL_URI = "file:///android_asset/opengym/index.html";
-const OPENGYM_FALLBACK_URL = "https://opengym.ch/demo/";
+const OPENGYM_URL = "https://opengym.ch/demo/";
+
+// Injected CSS & JS to completely remove the boot logo animation, settings gear, and openGym branding
+const INJECTED_REBRAND_SCRIPT = `
+(function() {
+  function applyStyles() {
+    if (document.getElementById('urban-rebrand-style')) return;
+    const style = document.createElement('style');
+    style.id = 'urban-rebrand-style';
+    style.innerHTML = \`
+      /* Hide boot logo animation completely */
+      #boot { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      /* Hide settings button / gear */
+      button[data-tour="settings-gear"] { display: none !important; visibility: hidden !important; pointer-events: none !important; }
+      /* Hide openGym brand mark and lockup logos */
+      .brand-lockup, .brand-lockup-mark, .brand-lockup-open, .brand-lockup-gym { display: none !important; }
+      /* Ensure clean dark theme matches */
+      body, html { background-color: #0c0e12 !important; }
+    \`;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function rebrandText() {
+    // Rebrand main header title
+    const h1 = document.querySelector('.hdr h1');
+    if (h1 && (h1.textContent.trim() === 'openGym' || h1.textContent.toLowerCase().includes('opengym'))) {
+      h1.textContent = 'Fitness';
+    }
+
+    // Remove boot screen element if in DOM
+    const bootEl = document.getElementById('boot');
+    if (bootEl) {
+      bootEl.remove();
+    }
+
+    // Hide any settings gear
+    const gearBtn = document.querySelector('button[data-tour="settings-gear"]');
+    if (gearBtn) {
+      gearBtn.style.display = 'none';
+    }
+
+    // Replace any plain text node containing openGym
+    const elements = document.querySelectorAll('h1, h2, h3, p, span');
+    elements.forEach(function(el) {
+      if (el.children.length === 0 && el.textContent && el.textContent.toLowerCase().includes('opengym')) {
+        el.textContent = el.textContent.replace(/openGym/gi, 'Fitness');
+      }
+    });
+  }
+
+  applyStyles();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      applyStyles();
+      rebrandText();
+    });
+  } else {
+    rebrandText();
+  }
+
+  // Observe React route changes and dynamic updates
+  const observer = new MutationObserver(function() {
+    applyStyles();
+    rebrandText();
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();
+true;
+`;
 
 export default function OpenGymEmbeddedView({ navigation }: OpenGymEmbeddedViewProps) {
   const webViewRef = useRef<WebView>(null);
   const [loading, setLoading] = useState(true);
-  const [currentUri, setCurrentUri] = useState<string>(
-    Platform.OS === "android" ? OPENGYM_LOCAL_URI : OPENGYM_FALLBACK_URL
-  );
   const [hasError, setHasError] = useState(false);
 
   const handleBack = () => {
@@ -39,19 +102,6 @@ export default function OpenGymEmbeddedView({ navigation }: OpenGymEmbeddedViewP
     setLoading(true);
     setHasError(false);
     webViewRef.current?.reload();
-  };
-
-  const handleLoadError = () => {
-    // If local asset failed (e.g. running in Expo Go without native build), fallback to online instance
-    if (currentUri !== OPENGYM_FALLBACK_URL) {
-      console.log("Local OpenGym asset failed, switching to live OpenGym fallback...");
-      setCurrentUri(OPENGYM_FALLBACK_URL);
-      setHasError(false);
-      setLoading(true);
-    } else {
-      setHasError(true);
-      setLoading(false);
-    }
   };
 
   return (
@@ -70,10 +120,7 @@ export default function OpenGymEmbeddedView({ navigation }: OpenGymEmbeddedViewP
         </Pressable>
 
         <View style={styles.titleContainer}>
-          <Text style={styles.title}>Fitness Hub</Text>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>OpenGym</Text>
-          </View>
+          <Text style={styles.title}>Fitness</Text>
         </View>
 
         <Pressable
@@ -85,40 +132,64 @@ export default function OpenGymEmbeddedView({ navigation }: OpenGymEmbeddedViewP
         </Pressable>
       </View>
 
-      {/* Embedded OpenGym WebView */}
+      {/* Embedded Gym WebView */}
       <View style={styles.webviewContainer}>
         <WebView
           ref={webViewRef}
-          source={{ uri: currentUri }}
+          source={{ uri: OPENGYM_URL }}
           style={styles.webview}
           originWhitelist={["*"]}
           javaScriptEnabled={true}
           domStorageEnabled={true}
-          allowFileAccess={true}
-          allowFileAccessFromFileURLs={true}
-          allowUniversalAccessFromFileURLs={true}
           mixedContentMode="always"
           androidLayerType="hardware"
           cacheEnabled={true}
           startInLoadingState={true}
-          onLoadStart={() => setLoading(true)}
+          injectedJavaScriptBeforeContentLoaded={INJECTED_REBRAND_SCRIPT}
+          injectedJavaScript={INJECTED_REBRAND_SCRIPT}
+          onLoadStart={() => {
+            setLoading(true);
+            setHasError(false);
+          }}
           onLoadEnd={() => setLoading(false)}
-          onError={handleLoadError}
-          onHttpError={handleLoadError}
+          onError={() => {
+            setHasError(true);
+            setLoading(false);
+          }}
+          onHttpError={(syntheticEvent) => {
+            const { nativeEvent } = syntheticEvent;
+            if (nativeEvent.statusCode >= 400) {
+              setHasError(true);
+              setLoading(false);
+            }
+          }}
+          renderError={() => (
+            <View style={styles.errorOverlay}>
+              <Ionicons name="wifi-outline" size={44} color="#ff453a" />
+              <Text style={styles.errorTitle}>Connection Error</Text>
+              <Text style={styles.errorSub}>
+                Please check your internet connection to access fitness routines.
+              </Text>
+              <Pressable style={styles.retryBtn} onPress={handleReload}>
+                <Ionicons name="refresh" size={18} color="#000000" />
+                <Text style={styles.retryBtnText}>Retry</Text>
+              </Pressable>
+            </View>
+          )}
           renderLoading={() => (
             <View style={styles.loadingOverlay}>
               <ActivityIndicator size="large" color="#30d158" />
-              <Text style={styles.loadingText}>Opening Gym App...</Text>
+              <Text style={styles.loadingText}>Loading Fitness...</Text>
             </View>
           )}
         />
 
         {hasError && (
           <View style={styles.errorOverlay}>
-            <Ionicons name="alert-circle-outline" size={48} color="#ff453a" />
-            <Text style={styles.errorTitle}>Unable to Load Fitness</Text>
+            <Ionicons name="wifi-outline" size={44} color="#ff453a" />
+            <Text style={styles.errorTitle}>Connection Error</Text>
             <Text style={styles.errorSub}>
-              Please check your connection or tap below to reload.
+              Please check your internet connection to access fitness routines.
             </Text>
             <Pressable style={styles.retryBtn} onPress={handleReload}>
               <Ionicons name="refresh" size={18} color="#000000" />
@@ -161,26 +232,11 @@ const styles = StyleSheet.create({
   titleContainer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
   },
   title: {
     color: "#ffffff",
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: "700",
-  },
-  badge: {
-    backgroundColor: "rgba(48, 209, 88, 0.15)",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "rgba(48, 209, 88, 0.35)",
-  },
-  badgeText: {
-    color: "#30d158",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.5,
   },
   actionBtn: {
     padding: 6,
