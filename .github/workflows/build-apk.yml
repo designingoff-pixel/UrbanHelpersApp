@@ -52,9 +52,11 @@ jobs:
       - name: Build APK
         working-directory: android_app
         run: |
+          node scripts/patch-expo-cli.js
           cd android
           ./gradlew assembleRelease
         env:
+          GRADLE_OPTS: "-Dhttp.userAgent=Gradle/8.3 -Dhttps.userAgent=Gradle/8.3"
           EXPO_PUBLIC_FIREBASE_API_KEY: AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY
           EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: urban-helpers-admin.firebaseapp.com
           EXPO_PUBLIC_FIREBASE_PROJECT_ID: urban-helpers-admin
