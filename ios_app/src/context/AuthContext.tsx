@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import * as WebBrowser from "expo-web-browser";
-import { registerForPushNotifications } from "@/services/notificationService";
+import { registerForPushNotifications, syncUserPushTokensToFirestore } from "@/services/notificationService";
 import * as Google from "expo-auth-session/providers/google";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signOut as firebaseSignOut, User } from "firebase/auth";
 import { doc, serverTimestamp, setDoc } from "firebase/firestore";
@@ -52,18 +52,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.warn("Failed to sync user profile", e);
         }
 
-        // Automatically request push token and save to user profile
+        // Automatically sync all push tokens (Expo + FCM device token) to user profile
         try {
-          const token = await registerForPushNotifications();
-          if (token) {
-            await setDoc(
-              doc(db, "users", firebaseUser.uid),
-              { pushToken: token },
-              { merge: true }
-            );
-          }
+          await syncUserPushTokensToFirestore(firebaseUser.uid);
         } catch (e) {
-          console.warn("Failed to save push token", e);
+          console.warn("[AuthContext] Failed to save push tokens:", e);
         }
       }
     });

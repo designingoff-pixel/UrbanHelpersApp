@@ -95,17 +95,47 @@ export default function App() {
       }
     );
 
-    // ── 3. Listener: user TAPS a notification ──────────────────────────────
-    responseListener.current =
-      Notifications.addNotificationResponseReceivedListener((response) => {
-        const screen =
-          response.notification.request.content.data?.screen;
+    const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
+      const data = response.notification.request.content.data || {};
+      const screen = data.screen;
+      const bookingId = data.bookingId;
 
-        if (isValidScreen(screen) && navigationRef.current) {
-          console.log("[App] Navigating to:", screen);
-          navigationRef.current.navigate(screen as any);
+      console.log("[App] User tapped notification with data:", data);
+
+      const performNavigation = () => {
+        if (!navigationRef.current?.isReady()) {
+          setTimeout(performNavigation, 150);
+          return;
         }
-      });
+
+        if (isValidScreen(screen)) {
+          console.log("[App] Navigating to:", screen, "with params:", data);
+          navigationRef.current.navigate(screen as any, {
+            bookingId,
+            ...data,
+          } as any);
+        } else if (bookingId) {
+          console.log("[App] Fallback navigation to MyBookings for bookingId:", bookingId);
+          navigationRef.current.navigate("MyBookings" as any);
+        }
+      };
+
+      performNavigation();
+    };
+
+    // ── 3. Listener: user TAPS a notification while app is running/background ──
+    responseListener.current =
+      Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+
+    // ── 4. Cold Launch: user opened app by tapping notification when app was closed/terminated ──
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        console.log("[App] Cold start from notification response:", response);
+        handleNotificationResponse(response);
+      }
+    }).catch((err) => {
+      console.warn("[App] Error checking last notification response:", err);
+    });
 
     return () => {
       if (notifListener.current) {

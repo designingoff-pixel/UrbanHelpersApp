@@ -9,6 +9,8 @@ import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "@/services/firebase";
 
 const NOTIF_SETUP_KEY = "@urban_notif_setup_date";
 
@@ -36,14 +38,17 @@ function weeklyTrigger(weekday: number, hour: number, minute: number) {
   return { weekday, hour, minute, repeats: true } as any;
 }
 
+// ── Token Interfaces ──────────────────────────────────────────────────────────
+
+export interface UserPushTokens {
+  pushToken: string | null;
+  expoPushToken: string | null;
+  fcmToken: string | null;
+}
+
 // ── Permission + Channel Setup ────────────────────────────────────────────────
 
-export async function registerForPushNotifications(): Promise<string | null> {
-  if (!Device.isDevice) {
-    console.log("[Notifications] Skipped — not a real device");
-    return null;
-  }
-
+export async function setupNotificationChannels(): Promise<void> {
   if (Platform.OS === "android") {
     // Create notification channels with MAX importance so sound & heads-up alerts trigger on lock screen
     await Notifications.setNotificationChannelAsync("default", {
@@ -56,6 +61,21 @@ export async function registerForPushNotifications(): Promise<string | null> {
       showBadge: true,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       bypassDnd: true,
+    });
+    await Notifications.setNotificationChannelAsync("urgent-orders", {
+      name: "Urgent Orders & Bookings",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 500, 250, 500, 250, 500],
+      lightColor: "#00bcd4",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION_EVENT,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
     });
     await Notifications.setNotificationChannelAsync("medicine", {
       name: "Medicine Reminders",
@@ -102,6 +122,15 @@ export async function registerForPushNotifications(): Promise<string | null> {
       bypassDnd: true,
     });
   }
+}
+
+export async function getPushTokens(): Promise<UserPushTokens> {
+  await setupNotificationChannels();
+
+  if (!Device.isDevice) {
+    console.log("[Notifications] Simulated environment: real push skipped");
+    return { pushToken: null, expoPushToken: null, fcmToken: null };
+  }
 
   const { status: existing } = await Notifications.getPermissionsAsync();
   let finalStatus = existing;
@@ -111,7 +140,7 @@ export async function registerForPushNotifications(): Promise<string | null> {
   }
   if (finalStatus !== "granted") {
     console.log("[Notifications] Permission denied");
-    return null;
+    return { pushToken: null, expoPushToken: null, fcmToken: null };
   }
 
   const projectId =
@@ -119,30 +148,210 @@ export async function registerForPushNotifications(): Promise<string | null> {
     Constants.easConfig?.projectId ??
     "84334374-3619-4b82-9cb7-7f9188e0c3d4";
 
-  let token: string | null = null;
+  let expoToken: string | null = null;
+  let fcmToken: string | null = null;
+
   try {
     const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
     if (tokenData?.data) {
-      token = tokenData.data;
-      console.log("[Notifications] Expo Push token:", token);
+      expoToken = tokenData.data;
+      console.log("[Notifications] Expo Push token:", expoToken);
     }
   } catch (e) {
     console.log("[Notifications] Expo Token error:", e);
   }
 
-  if (!token) {
-    try {
-      const devToken = await Notifications.getDevicePushTokenAsync();
-      if (devToken?.data) {
-        token = devToken.data;
-        console.log("[Notifications] Device Push token:", token);
-      }
-    } catch (devErr) {
-      console.warn("[Notifications] Device Token error:", devErr);
+  try {
+    const devToken = await Notifications.getDevicePushTokenAsync();
+    if (devToken?.data) {
+      fcmToken = devToken.data;
+      console.log("[Notifications] Device/FCM Push token:", fcmToken);
     }
+  } catch (devErr) {
+    console.warn("[Notifications] Device Token error:", devErr);
   }
 
-  return token;
+  const pushToken = expoToken || fcmToken;
+  return { pushToken, expoPushToken: expoToken, fcmToken };
+}
+
+export async function registerForPushNotifications(): Promise<string | null> {
+  const tokens = await getPushTokens();
+  return tokens.pushToken;
+}
+
+export async function syncUserPushTokensToFirestore(userId: string): Promise<UserPushTokens | null> {
+  try {
+    const tokens = await getPushTokens();
+    if (!tokens.pushToken && !tokens.expoPushToken && !tokens.fcmToken) {
+      return null;
+    }
+    const updatePayload: Record<string, any> = {
+      platform: Platform.OS,
+      lastTokenSyncAt: serverTimestamp(),
+    };
+    if (tokens.pushToken) updatePayload.pushToken = tokens.pushToken;
+    if (tokens.expoPushToken) updatePayload.expoPushToken = tokens.expoPushToken;
+    if (tokens.fcmToken) updatePayload.fcmToken = tokens.fcmToken;
+
+    await setDoc(doc(db, "users", userId), updatePayload, { merge: true });
+    console.log("[Notifications] Successfully synced push tokens to users/" + userId);
+    return tokens;
+  } catch (err) {
+    console.warn("[Notifications] Failed to sync push tokens to Firestore:", err);
+    return null;
+  }
+}
+
+// ── Generic server push dispatcher (FCM & Expo) ───────────────────────────────
+export async function sendServerPushNotification(
+  targetToken: string,
+  payload: {
+    title: string;
+    body: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  if (!targetToken) return false;
+  const isExpo = targetToken.startsWith("ExponentPushToken[") || targetToken.startsWith("ExpoPushToken[");
+
+  if (isExpo) {
+    try {
+      const res = await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Accept-encoding": "gzip, deflate",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          to: targetToken,
+          title: payload.title,
+          body: payload.body,
+          sound: "default",
+          priority: "high",
+          channelId: payload.channelId || "services",
+          _displayInForeground: true,
+          data: payload.data || {},
+        }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn("[sendServerPushNotification] Expo push send error:", err);
+      return false;
+    }
+  } else {
+    // Native FCM device token delivery
+    try {
+      const res = await fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "key=AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY",
+        },
+        body: JSON.stringify({
+          to: targetToken,
+          priority: "high",
+          notification: {
+            title: payload.title,
+            body: payload.body,
+            sound: "default",
+            android_channel_id: payload.channelId || "services",
+          },
+          data: {
+            ...(payload.data || {}),
+            channelId: payload.channelId || "services",
+          },
+        }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn("[sendServerPushNotification] FCM send error:", err);
+      return false;
+    }
+  }
+}
+
+// ── Targeted Push Dispatchers ────────────────────────────────────────────────
+export async function sendPushToCustomer(
+  customerId: string,
+  payload: {
+    title: string;
+    body: string;
+    screen?: string;
+    bookingId?: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  try {
+    const userDoc = await getDoc(doc(db, "users", customerId));
+    if (!userDoc.exists()) {
+      console.warn("[sendPushToCustomer] Customer document not found:", customerId);
+      return false;
+    }
+    const userData = userDoc.data();
+    const token = userData.expoPushToken || userData.pushToken || userData.fcmToken;
+    if (!token) {
+      console.warn("[sendPushToCustomer] No push token found for customer:", customerId);
+      return false;
+    }
+
+    return await sendServerPushNotification(token, {
+      title: payload.title,
+      body: payload.body,
+      channelId: payload.channelId || "services",
+      data: {
+        screen: payload.screen || "MyBookings",
+        bookingId: payload.bookingId,
+        ...(payload.data || {}),
+      },
+    });
+  } catch (err) {
+    console.warn("[sendPushToCustomer] Error:", err);
+    return false;
+  }
+}
+
+export async function sendPushToVendor(
+  vendorId: string,
+  payload: {
+    title: string;
+    body: string;
+    screen?: string;
+    bookingId?: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  try {
+    const vendorDoc = await getDoc(doc(db, "vendors", vendorId));
+    if (!vendorDoc.exists()) {
+      console.warn("[sendPushToVendor] Vendor document not found:", vendorId);
+      return false;
+    }
+    const vendorData = vendorDoc.data();
+    const token = vendorData.expoPushToken || vendorData.pushToken || vendorData.fcmToken;
+    if (!token) {
+      console.warn("[sendPushToVendor] No push token found for vendor:", vendorId);
+      return false;
+    }
+
+    return await sendServerPushNotification(token, {
+      title: payload.title,
+      body: payload.body,
+      channelId: payload.channelId || "urgent-orders",
+      data: {
+        screen: payload.screen || "HomeScreen",
+        bookingId: payload.bookingId,
+        ...(payload.data || {}),
+      },
+    });
+  } catch (err) {
+    console.warn("[sendPushToVendor] Error:", err);
+    return false;
+  }
 }
 
 export async function cancelAllScheduledNotifications(): Promise<void> {
@@ -1187,7 +1396,8 @@ export type NotificationScreen =
   | "CaloriesDashboard" | "SleepDashboard" | "YogaDashboard"
   | "GymDashboard" | "NutritionDashboard" | "MyBookings"
   | "LiveTracking" | "ServicesDashboard" | "RatingFeedback"
-  | "EmergencyAssistance" | "Notifications";
+  | "EmergencyAssistance" | "Notifications"
+  | "BookingConfirmed" | "ServiceInProgress" | "ServiceCompleted";
 
 export function isValidScreen(screen: unknown): screen is NotificationScreen {
   return [
@@ -1197,5 +1407,6 @@ export function isValidScreen(screen: unknown): screen is NotificationScreen {
     "GymDashboard","NutritionDashboard","MyBookings",
     "LiveTracking","ServicesDashboard","RatingFeedback",
     "EmergencyAssistance","Notifications",
+    "BookingConfirmed","ServiceInProgress","ServiceCompleted",
   ].includes(screen as string);
 }

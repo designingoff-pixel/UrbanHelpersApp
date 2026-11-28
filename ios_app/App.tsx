@@ -150,24 +150,56 @@ export default function App() {
       console.warn("[App] addNotificationReceivedListener error:", e);
     }
 
-    // ── 3. Listener: user TAPS a notification ──────────────────────────────
+    // ── 3. Notification Tap Handler (Foreground, Background & Terminated states) ──
+    const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
+      try {
+        const data = response.notification.request.content.data || {};
+        const screen = data.screen;
+        const bookingId = data.bookingId;
+
+        const performNavigation = () => {
+          if (!navigationRef.current?.isReady()) {
+            setTimeout(performNavigation, 150);
+            return;
+          }
+
+          if (isValidScreen(screen)) {
+            console.log("[App] Navigating to:", screen, "with params:", data);
+            navigationRef.current.navigate(screen as any, {
+              bookingId,
+              ...data,
+            } as any);
+          } else if (bookingId) {
+            console.log("[App] Fallback navigation to MyBookings for bookingId:", bookingId);
+            navigationRef.current.navigate("MyBookings" as any);
+          }
+        };
+
+        performNavigation();
+      } catch (e) {
+        console.warn("[App] Notif tap handle error:", e);
+      }
+    };
+
     try {
       responseListener.current =
-        Notifications.addNotificationResponseReceivedListener((response) => {
-          try {
-            const screen =
-              response.notification.request.content.data?.screen;
-
-            if (isValidScreen(screen) && navigationRef.current) {
-              console.log("[App] Navigating to:", screen);
-              navigationRef.current.navigate(screen as any);
-            }
-          } catch (e) {
-            console.warn("[App] Notif tap handle error:", e);
-          }
-        });
+        Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
     } catch (e) {
       console.warn("[App] addNotificationResponseReceivedListener error:", e);
+    }
+
+    // ── 4. Cold Launch: user opened app by tapping notification when app was closed/terminated ──
+    try {
+      Notifications.getLastNotificationResponseAsync().then((response) => {
+        if (response) {
+          console.log("[App] Cold start from notification response:", response);
+          handleNotificationResponse(response);
+        }
+      }).catch((err) => {
+        console.warn("[App] Error checking last notification response:", err);
+      });
+    } catch (e) {
+      console.warn("[App] getLastNotificationResponseAsync error:", e);
     }
 
     return () => {

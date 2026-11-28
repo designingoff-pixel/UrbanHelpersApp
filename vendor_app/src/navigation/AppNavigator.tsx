@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
+import * as Notifications from 'expo-notifications';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -101,6 +102,41 @@ function MainTabsScreen({ navigation }: any) {
 export default function AppNavigator() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [initialRoute, setInitialRoute] = useState<'Login' | 'MainTabs'>('Login');
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
+
+  useEffect(() => {
+    const handleResponse = (response: Notifications.NotificationResponse) => {
+      const data = response.notification.request.content.data || {};
+      const screen = data.screen || 'HomeScreen';
+      const bookingId = data.bookingId;
+
+      const navigateWhenReady = () => {
+        if (!navigationRef.current?.isReady()) {
+          setTimeout(navigateWhenReady, 150);
+          return;
+        }
+        if (bookingId) {
+          navigationRef.current.navigate('JobDetails', { jobId: bookingId, bookingId });
+        } else if (screen) {
+          navigationRef.current.navigate(screen);
+        }
+      };
+
+      navigateWhenReady();
+    };
+
+    const sub = Notifications.addNotificationResponseReceivedListener(handleResponse);
+
+    Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        handleResponse(response);
+      }
+    }).catch(() => {});
+
+    return () => {
+      Notifications.removeNotificationSubscription(sub);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -147,6 +183,11 @@ export default function AppNavigator() {
               if (token && session.vendorId && db) {
                 try {
                   const updatePayload: any = { pushToken: token };
+                  if (token.startsWith('ExponentPushToken[') || token.startsWith('ExpoPushToken[')) {
+                    updatePayload.expoPushToken = token;
+                  } else {
+                    updatePayload.fcmToken = token;
+                  }
                   if (!store.isVendorBlocked()) {
                     updatePayload.isOnline = true;
                   }
@@ -189,7 +230,7 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
         {/* Vendor Authentication Flow (Matching Reference Design) */}
         <Stack.Screen name="Login"          component={LoginScreen} />

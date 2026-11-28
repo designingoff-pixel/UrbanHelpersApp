@@ -2,6 +2,8 @@ import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "./firebase";
 
 // ── How notifications appear when vendor app is OPEN ─────────────────────────
 Notifications.setNotificationHandler({
@@ -170,6 +172,47 @@ export async function sendPushNotification(
   }
 }
 
+// ── Direct Push Dispatch to Customer ──────────────────────────────────────────
+export async function sendPushToCustomer(
+  customerId: string,
+  payload: {
+    title: string;
+    body: string;
+    screen?: string;
+    bookingId?: string;
+    channelId?: string;
+    data?: any;
+  }
+): Promise<void> {
+  if (!customerId) return;
+  try {
+    const userDoc = await getDoc(doc(db, "users", customerId));
+    if (!userDoc.exists()) {
+      console.warn("[VendorNotification] Customer not found:", customerId);
+      return;
+    }
+    const userData = userDoc.data();
+    const token = userData.expoPushToken || userData.pushToken || userData.fcmToken;
+    if (!token) {
+      console.warn("[VendorNotification] Customer has no push token:", customerId);
+      return;
+    }
+
+    await sendPushNotification(token, {
+      title: payload.title,
+      body: payload.body,
+      channelId: payload.channelId || "services",
+      data: {
+        screen: payload.screen || "LiveTracking",
+        bookingId: payload.bookingId,
+        ...(payload.data || {}),
+      },
+    });
+  } catch (e) {
+    console.warn("[VendorNotification] Error sending push to customer:", e);
+  }
+}
+
 // ── Trigger a loud notification for incoming booking requests ─────────────────
 export async function triggerLoudNewOrderNotification(
   serviceName: string,
@@ -234,4 +277,3 @@ export async function sendVendorLoginOTPNotification(
     console.warn("[VendorNotification] Failed to send login OTP notification:", err);
   }
 }
-

@@ -6,8 +6,11 @@
 
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
+import Constants from "expo-constants";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db } from "@/services/firebase";
 
 const NOTIF_SETUP_KEY = "@urban_notif_setup_date";
 
@@ -35,83 +38,319 @@ function weeklyTrigger(weekday: number, hour: number, minute: number) {
   return { weekday, hour, minute, repeats: true } as any;
 }
 
+// ── Token Interfaces ──────────────────────────────────────────────────────────
+
+export interface UserPushTokens {
+  pushToken: string | null;
+  expoPushToken: string | null;
+  fcmToken: string | null;
+}
+
 // ── Permission + Channel Setup ────────────────────────────────────────────────
 
-export async function registerForPushNotifications(): Promise<string | null> {
+export async function setupNotificationChannels(): Promise<void> {
+  if (Platform.OS === "android") {
+    // Create notification channels with MAX importance so sound & heads-up alerts trigger on lock screen
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Urban Helpers",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#00bcd4",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+    });
+    await Notifications.setNotificationChannelAsync("urgent-orders", {
+      name: "Urgent Orders & Bookings",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 500, 250, 500, 250, 500],
+      lightColor: "#00bcd4",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION_EVENT,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+    });
+    await Notifications.setNotificationChannelAsync("medicine", {
+      name: "Medicine Reminders",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 500, 200, 500],
+      lightColor: "#10b981",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+    });
+    await Notifications.setNotificationChannelAsync("fitness", {
+      name: "Fitness Reminders",
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#3b82f6",
+      sound: "default",
+    });
+    await Notifications.setNotificationChannelAsync("services", {
+      name: "Service Updates",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 400, 200, 400],
+      lightColor: "#00bcd4",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION_EVENT,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+    });
+    await Notifications.setNotificationChannelAsync("emergency", {
+      name: "Emergency Alerts",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 1000, 500, 1000],
+      lightColor: "#ef4444",
+      sound: "default",
+      enableVibrate: true,
+      showBadge: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      bypassDnd: true,
+    });
+  }
+}
+
+export async function getPushTokens(): Promise<UserPushTokens> {
+  await setupNotificationChannels();
+
+  if (!Device.isDevice) {
+    console.log("[Notifications] Simulated environment: real push skipped");
+    return { pushToken: null, expoPushToken: null, fcmToken: null };
+  }
+
+  const { status: existing } = await Notifications.getPermissionsAsync();
+  let finalStatus = existing;
+  if (existing !== "granted") {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  if (finalStatus !== "granted") {
+    console.log("[Notifications] Permission denied");
+    return { pushToken: null, expoPushToken: null, fcmToken: null };
+  }
+
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    Constants.easConfig?.projectId ??
+    "84334374-3619-4b82-9cb7-7f9188e0c3d4";
+
+  let expoToken: string | null = null;
+  let fcmToken: string | null = null;
+
   try {
-    if (!Device.isDevice) {
-      console.log("[Notifications] Skipped — not a real device");
+    const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
+    if (tokenData?.data) {
+      expoToken = tokenData.data;
+      console.log("[Notifications] Expo Push token:", expoToken);
+    }
+  } catch (e) {
+    console.log("[Notifications] Expo Token error:", e);
+  }
+
+  try {
+    const devToken = await Notifications.getDevicePushTokenAsync();
+    if (devToken?.data) {
+      fcmToken = devToken.data;
+      console.log("[Notifications] Device/FCM Push token:", fcmToken);
+    }
+  } catch (devErr) {
+    console.warn("[Notifications] Device Token error:", devErr);
+  }
+
+  const pushToken = expoToken || fcmToken;
+  return { pushToken, expoPushToken: expoToken, fcmToken };
+}
+
+export async function registerForPushNotifications(): Promise<string | null> {
+  const tokens = await getPushTokens();
+  return tokens.pushToken;
+}
+
+export async function syncUserPushTokensToFirestore(userId: string): Promise<UserPushTokens | null> {
+  try {
+    const tokens = await getPushTokens();
+    if (!tokens.pushToken && !tokens.expoPushToken && !tokens.fcmToken) {
       return null;
     }
+    const updatePayload: Record<string, any> = {
+      platform: Platform.OS,
+      lastTokenSyncAt: serverTimestamp(),
+    };
+    if (tokens.pushToken) updatePayload.pushToken = tokens.pushToken;
+    if (tokens.expoPushToken) updatePayload.expoPushToken = tokens.expoPushToken;
+    if (tokens.fcmToken) updatePayload.fcmToken = tokens.fcmToken;
 
-    if (Platform.OS === "android") {
-      // Create notification channels (Android 8+)
-      await Notifications.setNotificationChannelAsync("default", {
-        name: "Urban Helpers",
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: "#00bcd4",
-        sound: "default",
-        enableVibrate: true,
-        showBadge: true,
-      });
-      await Notifications.setNotificationChannelAsync("medicine", {
-        name: "Medicine Reminders",
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 500, 200, 500],
-        lightColor: "#10b981",
-        sound: "default",
-        enableVibrate: true,
-        showBadge: true,
-      });
-      await Notifications.setNotificationChannelAsync("fitness", {
-        name: "Fitness Reminders",
-        importance: Notifications.AndroidImportance.DEFAULT,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: "#3b82f6",
-        sound: "default",
-      });
-      await Notifications.setNotificationChannelAsync("services", {
-        name: "Service Updates",
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 300, 200, 300],
-        lightColor: "#00bcd4",
-        sound: "default",
-        showBadge: true,
-      });
-      await Notifications.setNotificationChannelAsync("emergency", {
-        name: "Emergency Alerts",
-        importance: Notifications.AndroidImportance.MAX,
-        vibrationPattern: [0, 1000, 500, 1000],
-        lightColor: "#ef4444",
-        sound: "default",
-        enableVibrate: true,
-        showBadge: true,
-      });
-    }
-
-    const { status: existing } = await Notifications.getPermissionsAsync();
-    let finalStatus = existing;
-    if (existing !== "granted") {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-    if (finalStatus !== "granted") {
-      console.log("[Notifications] Permission denied");
-      return null;
-    }
-
-    try {
-      const token = await Notifications.getExpoPushTokenAsync();
-      console.log("[Notifications] Push token:", token.data);
-      return token.data;
-    } catch (e) {
-      console.log("[Notifications] Token error (normal for AltStore/sideloaded builds):", e);
-      return null;
-    }
+    await setDoc(doc(db, "users", userId), updatePayload, { merge: true });
+    console.log("[Notifications] Successfully synced push tokens to users/" + userId);
+    return tokens;
   } catch (err) {
-    console.log("[Notifications] registerForPushNotifications error:", err);
+    console.warn("[Notifications] Failed to sync push tokens to Firestore:", err);
     return null;
+  }
+}
+
+// ── Generic server push dispatcher (FCM & Expo) ───────────────────────────────
+export async function sendServerPushNotification(
+  targetToken: string,
+  payload: {
+    title: string;
+    body: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  if (!targetToken) return false;
+  const isExpo = targetToken.startsWith("ExponentPushToken[") || targetToken.startsWith("ExpoPushToken[");
+
+  if (isExpo) {
+    try {
+      const res = await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Accept-encoding": "gzip, deflate",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          to: targetToken,
+          title: payload.title,
+          body: payload.body,
+          sound: "default",
+          priority: "high",
+          channelId: payload.channelId || "services",
+          _displayInForeground: true,
+          data: payload.data || {},
+        }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn("[sendServerPushNotification] Expo push send error:", err);
+      return false;
+    }
+  } else {
+    // Native FCM device token delivery
+    try {
+      const res = await fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "key=AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY",
+        },
+        body: JSON.stringify({
+          to: targetToken,
+          priority: "high",
+          notification: {
+            title: payload.title,
+            body: payload.body,
+            sound: "default",
+            android_channel_id: payload.channelId || "services",
+          },
+          data: {
+            ...(payload.data || {}),
+            channelId: payload.channelId || "services",
+          },
+        }),
+      });
+      return res.ok;
+    } catch (err) {
+      console.warn("[sendServerPushNotification] FCM send error:", err);
+      return false;
+    }
+  }
+}
+
+// ── Targeted Push Dispatchers ────────────────────────────────────────────────
+export async function sendPushToCustomer(
+  customerId: string,
+  payload: {
+    title: string;
+    body: string;
+    screen?: string;
+    bookingId?: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  try {
+    const userDoc = await getDoc(doc(db, "users", customerId));
+    if (!userDoc.exists()) {
+      console.warn("[sendPushToCustomer] Customer document not found:", customerId);
+      return false;
+    }
+    const userData = userDoc.data();
+    const token = userData.expoPushToken || userData.pushToken || userData.fcmToken;
+    if (!token) {
+      console.warn("[sendPushToCustomer] No push token found for customer:", customerId);
+      return false;
+    }
+
+    return await sendServerPushNotification(token, {
+      title: payload.title,
+      body: payload.body,
+      channelId: payload.channelId || "services",
+      data: {
+        screen: payload.screen || "MyBookings",
+        bookingId: payload.bookingId,
+        ...(payload.data || {}),
+      },
+    });
+  } catch (err) {
+    console.warn("[sendPushToCustomer] Error:", err);
+    return false;
+  }
+}
+
+export async function sendPushToVendor(
+  vendorId: string,
+  payload: {
+    title: string;
+    body: string;
+    screen?: string;
+    bookingId?: string;
+    channelId?: string;
+    data?: Record<string, any>;
+  }
+): Promise<boolean> {
+  try {
+    const vendorDoc = await getDoc(doc(db, "vendors", vendorId));
+    if (!vendorDoc.exists()) {
+      console.warn("[sendPushToVendor] Vendor document not found:", vendorId);
+      return false;
+    }
+    const vendorData = vendorDoc.data();
+    const token = vendorData.expoPushToken || vendorData.pushToken || vendorData.fcmToken;
+    if (!token) {
+      console.warn("[sendPushToVendor] No push token found for vendor:", vendorId);
+      return false;
+    }
+
+    return await sendServerPushNotification(token, {
+      title: payload.title,
+      body: payload.body,
+      channelId: payload.channelId || "urgent-orders",
+      data: {
+        screen: payload.screen || "HomeScreen",
+        bookingId: payload.bookingId,
+        ...(payload.data || {}),
+      },
+    });
+  } catch (err) {
+    console.warn("[sendPushToVendor] Error:", err);
+    return false;
   }
 }
 
@@ -157,9 +396,10 @@ export async function scheduleMedicineReminder(
       sound: true,
       data: { screen: "MedicationCenter", medicine: medicineName },
     },
-    trigger: Platform.OS === "android"
-      ? { ...dailyTrigger(hour, minute), channelId: "medicine" }
-      : dailyTrigger(hour, minute),
+    trigger: {
+      date: getNextTriggerDate(hour, minute),
+      channelId: "medicine",
+    },
   });
 }
 
@@ -200,7 +440,9 @@ export async function scheduleHydrationReminders(): Promise<void> {
       sound: true,
       data: { screen: "HydrationDashboard", channel: "wellness_default" },
     },
-    trigger: intervalTrigger(2 * 60 * 60),
+    trigger: {
+      date: next2Hours,
+    } as any,
   });
 }
 
@@ -272,9 +514,10 @@ export async function scheduleWorkoutReminder(
       sound: true,
       data: { screen: screenMap[workoutType] ?? "FitnessDashboard" },
     },
-    trigger: Platform.OS === "android"
-      ? { ...dailyTrigger(hour, minute), channelId: "fitness" }
-      : dailyTrigger(hour, minute),
+    trigger: {
+      date: getNextTriggerDate(hour, minute),
+      channelId: "fitness",
+    },
   });
 }
 
@@ -332,7 +575,7 @@ export async function getInAppNotices(): Promise<InAppNotice[]> {
     const data = await AsyncStorage.getItem(IN_APP_NOTICES_KEY);
     if (data) {
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed)) {
+      if (Array.isArray(parsed) && parsed.length > 0) {
         // Strip out any legacy mock items
         const real = parsed.filter(
           (n: InAppNotice) =>
@@ -344,9 +587,39 @@ export async function getInAppNotices(): Promise<InAppNotice[]> {
         if (real.length !== parsed.length) {
           await AsyncStorage.setItem(IN_APP_NOTICES_KEY, JSON.stringify(real));
         }
-        return real;
+        if (real.length > 0) return real;
       }
     }
+
+    // Default Seed Reminders for repeat appliance maintenance
+    const defaultReminders: InAppNotice[] = [
+      {
+        id: "appliance-chimney-init",
+        tag: "[Appliance Reminder]",
+        title: "🔔 Kitchen Chimney Cleaning Due!",
+        date: "Recommended: Every 60 Days",
+        body: "Heavy oil, soot and grease build up in filters every 60 days. Schedule suction degreasing now to keep your kitchen fresh & safe.",
+        isRead: false,
+      },
+      {
+        id: "appliance-fridge-init",
+        tag: "[Appliance Reminder]",
+        title: "❄️ Refrigerator Deep Clean & Coil Sanitation Due!",
+        date: "Recommended: Every 90 Days",
+        body: "90 days since your fridge check. Regular coil cleaning cuts power bills by 20% and prevents food odor & bacteria.",
+        isRead: false,
+      },
+      {
+        id: "appliance-ac-init",
+        tag: "[Appliance Reminder]",
+        title: "💨 AC Jet Foam Wash Due!",
+        date: "Recommended: Every 90 Days",
+        body: "Keep cooling efficiency at 100% and eliminate indoor allergens. Scheduled every 90 days for peak compressor life.",
+        isRead: false,
+      },
+    ];
+    await AsyncStorage.setItem(IN_APP_NOTICES_KEY, JSON.stringify(defaultReminders));
+    return defaultReminders;
   } catch (e) {
     console.warn("Error reading in-app notices", e);
   }
@@ -457,9 +730,10 @@ export async function scheduleSleepReminder(hour = 22, minute = 30): Promise<voi
       sound: true,
       data: { screen: "SleepDashboard", channel: "wellness_default" },
     },
-    trigger: Platform.OS === "android"
-      ? { ...dailyTrigger(hour, minute), channelId: "fitness" }
-      : dailyTrigger(hour, minute),
+    trigger: {
+      date: getNextTriggerDate(hour, minute),
+      channelId: "fitness",
+    },
   });
 }
 
@@ -476,9 +750,10 @@ export async function scheduleMorningHealthReminder(): Promise<void> {
       sound: true,
       data: { screen: "HealthDashboard", channel: "wellness_default" },
     },
-    trigger: Platform.OS === "android"
-      ? { ...dailyTrigger(7, 0), channelId: "fitness" }
-      : dailyTrigger(7, 0),
+    trigger: {
+      date: getNextTriggerDate(7, 0),
+      channelId: "fitness",
+    },
   });
 }
 
@@ -495,9 +770,10 @@ export async function scheduleCalorieReminder(): Promise<void> {
       sound: true,
       data: { screen: "CaloriesDashboard", channel: "wellness_default" },
     },
-    trigger: Platform.OS === "android"
-      ? { ...dailyTrigger(18, 0), channelId: "fitness" }
-      : dailyTrigger(18, 0),
+    trigger: {
+      date: getNextTriggerDate(18, 0),
+      channelId: "fitness",
+    },
   });
 }
 
@@ -593,25 +869,62 @@ export async function notifyVendorsBookingPlaced(
 
     if (tokens.length === 0) return;
 
-    const messages = tokens.map((pushToken) => ({
-      to: pushToken,
-      sound: "default",
-      priority: "high",
-      channelId: "urgent-orders",
-      title: `🚨 NEW BOOKING PLACED! (${priceLabel})`,
-      body: `⚡ Urgent: ${subServiceName} (${serviceCategory}) near ${address.slice(0, 30)}. Open app to accept!`,
-      data: { screen: "HomeScreen", bookingId },
-    }));
+    const expoTokens = tokens.filter(
+      (t) => t.startsWith("ExponentPushToken[") || t.startsWith("ExpoPushToken[")
+    );
+    const fcmTokens = tokens.filter(
+      (t) => !t.startsWith("ExponentPushToken[") && !t.startsWith("ExpoPushToken[")
+    );
 
-    await fetch("https://exp.host/--/api/v2/push/send", {
-      method: "POST",
-      headers: {
-        "Accept": "application/json",
-        "Accept-encoding": "gzip, deflate",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(messages),
-    });
+    const title = `🚨 NEW BOOKING PLACED! (${priceLabel})`;
+    const body = `⚡ Urgent: ${subServiceName} (${serviceCategory}) near ${address.slice(0, 30)}. Open app to accept!`;
+
+    // 1. Deliver to Expo push tokens
+    if (expoTokens.length > 0) {
+      const messages = expoTokens.map((pushToken) => ({
+        to: pushToken,
+        sound: "default",
+        priority: "high",
+        channelId: "urgent-orders",
+        title,
+        body,
+        _displayInForeground: true,
+        data: { screen: "HomeScreen", bookingId },
+      }));
+
+      await fetch("https://exp.host/--/api/v2/push/send", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Accept-encoding": "gzip, deflate",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(messages),
+      }).catch((e) => console.warn("[notifyVendorsBookingPlaced] Expo push send warning:", e));
+    }
+
+    // 2. Deliver to native FCM device tokens
+    for (const fcmToken of fcmTokens) {
+      fetch("https://fcm.googleapis.com/fcm/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "key=AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY",
+        },
+        body: JSON.stringify({
+          to: fcmToken,
+          priority: "high",
+          notification: {
+            title,
+            body,
+            sound: "default",
+            android_channel_id: "urgent-orders",
+          },
+          data: { screen: "HomeScreen", bookingId, channelId: "urgent-orders" },
+        }),
+      }).catch((e) => console.warn("[notifyVendorsBookingPlaced] FCM push send warning:", e));
+    }
+
     console.log(`[notifyVendorsBookingPlaced] Sent loud push alert to ${tokens.length} vendors`);
   } catch (err) {
     console.warn("[notifyVendorsBookingPlaced] Push error:", err);
@@ -765,6 +1078,169 @@ export async function sendPaymentSuccessNotification(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 🧼 APPLIANCE REPEAT CLEANING & MAINTENANCE REMINDERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface ApplianceReminderConfig {
+  id: string;
+  name: string;
+  intervalDays: number;
+  icon: string;
+  title: string;
+  body: string;
+  category: string;
+  recommendedSubService: string;
+}
+
+export const APPLIANCE_REPEAT_INTERVALS: ApplianceReminderConfig[] = [
+  {
+    id: "chimney",
+    name: "Kitchen Chimney",
+    intervalDays: 60,
+    icon: "flame-outline",
+    title: "🔔 Kitchen Chimney Cleaning Due!",
+    body: "Heavy oil, soot and grease build up in filters every 60 days. Schedule suction degreasing now to keep your kitchen fresh & safe.",
+    category: "Appliances",
+    recommendedSubService: "Chimney Deep Clean",
+  },
+  {
+    id: "refrigerator",
+    name: "Refrigerator",
+    intervalDays: 90,
+    icon: "snow-outline",
+    title: "❄️ Refrigerator Deep Clean & Coil Sanitation Due!",
+    body: "90 days since your fridge check. Regular coil cleaning cuts power bills by 20% and prevents food odor & bacteria.",
+    category: "Appliances",
+    recommendedSubService: "Refrigerator Sanitization",
+  },
+  {
+    id: "ac",
+    name: "Air Conditioner (AC)",
+    intervalDays: 90,
+    icon: "thermometer-outline",
+    title: "💨 AC Jet Foam Wash Due!",
+    body: "Keep cooling efficiency at 100% and eliminate indoor allergens. Scheduled every 90 days for peak compressor life.",
+    category: "Appliances",
+    recommendedSubService: "AC Jet Wash & Service",
+  },
+  {
+    id: "water_purifier",
+    name: "Water Purifier (RO)",
+    intervalDays: 90,
+    icon: "water-outline",
+    title: "💧 RO & Water Purifier Filter Check Due!",
+    body: "Safe drinking water requires sediment filter and membrane check every 90 days. Keep your family protected.",
+    category: "Appliances",
+    recommendedSubService: "RO Water Purifier Service",
+  },
+  {
+    id: "washing_machine",
+    name: "Washing Machine",
+    intervalDays: 60,
+    icon: "sync-outline",
+    title: "🫧 Washing Machine Tub Descaling Due!",
+    body: "Limescale & detergent sludge build up in 60 days. Deep drum descaling prevents clothes odor and pump damage.",
+    category: "Appliances",
+    recommendedSubService: "Washing Machine Descaling",
+  },
+];
+
+export async function scheduleApplianceRepeatReminder(
+  applianceId: string,
+  serviceName?: string,
+  customDays?: number
+): Promise<string> {
+  const config = APPLIANCE_REPEAT_INTERVALS.find(
+    (a) => a.id === applianceId || (serviceName && serviceName.toLowerCase().includes(a.id))
+  );
+  if (!config) return "";
+
+  const days = customDays || config.intervalDays;
+  const seconds = days * 86400; // in seconds
+  const identifier = `appliance_repeat_${config.id}`;
+
+  try {
+    await Notifications.cancelScheduledNotificationAsync(identifier);
+  } catch {}
+
+  // 1. In-App Notice for immediate visibility & record
+  await addInAppNotice({
+    tag: "[Appliance Reminder]",
+    title: config.title,
+    date: `Repeat in ${days} days`,
+    body: config.body,
+  });
+
+  // 2. Schedule push notification
+  return Notifications.scheduleNotificationAsync({
+    identifier,
+    content: {
+      title: config.title,
+      body: config.body,
+      sound: true,
+      data: {
+        screen: "ServicesDashboard",
+        category: config.category,
+        subService: config.recommendedSubService,
+        applianceId: config.id,
+      },
+    },
+    trigger: { ...intervalTrigger(seconds), channelId: "services" },
+  });
+}
+
+export async function scheduleAllApplianceReminders(): Promise<void> {
+  for (const config of APPLIANCE_REPEAT_INTERVALS) {
+    const identifier = `appliance_repeat_${config.id}`;
+    const seconds = config.intervalDays * 86400;
+    try {
+      await Notifications.cancelScheduledNotificationAsync(identifier);
+    } catch {}
+
+    await Notifications.scheduleNotificationAsync({
+      identifier,
+      content: {
+        title: config.title,
+        body: config.body,
+        sound: true,
+        data: {
+          screen: "ServicesDashboard",
+          category: config.category,
+          subService: config.recommendedSubService,
+          applianceId: config.id,
+        },
+      },
+      trigger: { ...intervalTrigger(seconds), channelId: "services" },
+    });
+  }
+}
+
+export async function triggerImmediateApplianceReminder(applianceId: string): Promise<void> {
+  const config =
+    APPLIANCE_REPEAT_INTERVALS.find((a) => a.id === applianceId) || APPLIANCE_REPEAT_INTERVALS[0];
+  await addInAppNotice({
+    tag: "[Appliance Reminder]",
+    title: config.title,
+    date: "Just now",
+    body: config.body,
+  });
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: config.title,
+      body: config.body,
+      sound: true,
+      data: {
+        screen: "ServicesDashboard",
+        category: config.category,
+        subService: config.recommendedSubService,
+        applianceId: config.id,
+      },
+    },
+    trigger: { ...intervalTrigger(1), channelId: "services" },
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 🛍️ SHOP ORDERS NOTIFICATIONS
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -901,9 +1377,10 @@ export async function setupDefaultNotifications(): Promise<void> {
     await scheduleHydrationReminders();      // +2 hrs
     await scheduleCalorieReminder();         // 6:00 PM
     await scheduleSleepReminder(22, 30);     // 10:30 PM
+    await scheduleAllApplianceReminders();   // Periodic Chimney, Fridge, AC, RO cleaning
 
     await AsyncStorage.setItem(NOTIF_SETUP_KEY, today);
-    console.log("[Notifications] Wellness reminders configured (1 instance each, future dates only).");
+    console.log("[Notifications] Wellness and appliance reminders configured.");
   } catch (e) {
     console.log("[Notifications] Setup error:", e);
   }
@@ -919,7 +1396,8 @@ export type NotificationScreen =
   | "CaloriesDashboard" | "SleepDashboard" | "YogaDashboard"
   | "GymDashboard" | "NutritionDashboard" | "MyBookings"
   | "LiveTracking" | "ServicesDashboard" | "RatingFeedback"
-  | "EmergencyAssistance" | "Notifications";
+  | "EmergencyAssistance" | "Notifications"
+  | "BookingConfirmed" | "ServiceInProgress" | "ServiceCompleted";
 
 export function isValidScreen(screen: unknown): screen is NotificationScreen {
   return [
@@ -929,5 +1407,6 @@ export function isValidScreen(screen: unknown): screen is NotificationScreen {
     "GymDashboard","NutritionDashboard","MyBookings",
     "LiveTracking","ServicesDashboard","RatingFeedback",
     "EmergencyAssistance","Notifications",
+    "BookingConfirmed","ServiceInProgress","ServiceCompleted",
   ].includes(screen as string);
 }

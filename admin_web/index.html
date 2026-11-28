@@ -925,7 +925,7 @@
                 <label>Message Body</label>
                 <textarea class="form-control" id="pushBody" rows="3" placeholder="Enter notification message for all mobile users..."></textarea>
               </div>
-              <button class="btn-submit" onclick="alert('Push notifications require FCM setup in Firebase. Set up Cloud Messaging in your Firebase project.')">
+              <button class="btn-submit" onclick="window.sendAdminPushBroadcast(event)">
                 <i class="fa-solid fa-paper-plane"></i> Send Push Broadcast
               </button>
             </div>
@@ -3829,6 +3829,60 @@
           console.warn('Push notification delivery error:', pushErr);
         }
 
+        // 📲 Also send instant Push Notification to customer
+        try {
+          const cId = b?.userId || b?.customerId;
+          if (cId) {
+            const cSnap = await getDoc(doc(db, 'users', cId));
+            if (cSnap.exists()) {
+              const cData = cSnap.data();
+              const cToken = cData.expoPushToken || cData.pushToken || cData.fcmToken;
+              if (cToken) {
+                const cIsExpo = cToken.startsWith('ExponentPushToken[') || cToken.startsWith('ExpoPushToken[');
+                const vendorName = assignedVendorData?.name || 'Service Partner';
+                const sName = b?.subServiceName || b?.serviceCategory || 'Service';
+                if (cIsExpo) {
+                  fetch('https://exp.host/--/api/v2/push/send', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      to: cToken,
+                      title: 'Helper Assigned! 🎉',
+                      body: `${vendorName} has been assigned for your ${sName}.`,
+                      sound: 'default',
+                      priority: 'high',
+                      channelId: 'services',
+                      _displayInForeground: true,
+                      data: { screen: 'LiveTracking', bookingId: bookingId, vendorName: vendorName },
+                    }),
+                  }).catch(e => console.warn('Expo customer push error:', e));
+                } else {
+                  fetch('https://fcm.googleapis.com/fcm/send', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': 'key=AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY',
+                    },
+                    body: JSON.stringify({
+                      to: cToken,
+                      priority: 'high',
+                      notification: {
+                        title: 'Helper Assigned! 🎉',
+                        body: `${vendorName} has been assigned for your ${sName}.`,
+                        sound: 'default',
+                        android_channel_id: 'services',
+                      },
+                      data: { screen: 'LiveTracking', bookingId: bookingId, channelId: 'services' },
+                    }),
+                  }).catch(e => console.warn('FCM customer push error:', e));
+                }
+              }
+            }
+          }
+        } catch (cPushErr) {
+          console.warn('Customer push delivery error:', cPushErr);
+        }
+
         updateRejectionAlertBanner();
         closeAssignModal();
         alert(`Booking #${bookingId.slice(-8).toUpperCase()} Assigned to ${assignedVendorData?.name || vendorId}!\n\nThe vendor can now view and accept this order on their Vendor App.`);
@@ -3845,6 +3899,94 @@
       } finally {
         btn.disabled = false;
         btn.innerHTML = '<i class="fa-solid fa-check"></i> Confirm Assignment';
+      }
+    };
+
+    // ─────────────────────────────────────────────
+    // BROADCAST PUSH NOTIFICATION
+    // ─────────────────────────────────────────────
+    window.sendAdminPushBroadcast = async function(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const titleInput = document.getElementById('pushTitle');
+      const bodyInput = document.getElementById('pushBody');
+      const title = titleInput ? titleInput.value.trim() : '';
+      const body = bodyInput ? bodyInput.value.trim() : '';
+
+      if (!title || !body) {
+        alert('Please enter both Title and Message Body for the push broadcast.');
+        return;
+      }
+
+      const btn = (e && e.currentTarget) || (e && e.target);
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Broadcasting...';
+      }
+
+      try {
+        const snap = await getDocs(collection(db, 'users'));
+        let sentCount = 0;
+        const promises = [];
+
+        snap.forEach(docSnap => {
+          const u = docSnap.data();
+          const token = u.expoPushToken || u.pushToken || u.fcmToken;
+          if (token) {
+            const isExpo = token.startsWith('ExponentPushToken[') || token.startsWith('ExpoPushToken[');
+            if (isExpo) {
+              promises.push(
+                fetch('https://exp.host/--/api/v2/push/send', {
+                  method: 'POST',
+                  headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    to: token,
+                    title,
+                    body,
+                    sound: 'default',
+                    priority: 'high',
+                    channelId: 'default',
+                    _displayInForeground: true,
+                    data: { screen: 'HomeDashboard' }
+                  })
+                }).then(res => { if (res.ok) sentCount++; }).catch(() => {})
+              );
+            } else {
+              promises.push(
+                fetch('https://fcm.googleapis.com/fcm/send', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'key=AIzaSyDhkD-wS-wCc2ZlMbHSNTEp3MFxSrLIUQY',
+                  },
+                  body: JSON.stringify({
+                    to: token,
+                    priority: 'high',
+                    notification: {
+                      title,
+                      body,
+                      sound: 'default',
+                      android_channel_id: 'default'
+                    },
+                    data: { screen: 'HomeDashboard', channelId: 'default' }
+                  })
+                }).then(res => { if (res.ok) sentCount++; }).catch(() => {})
+              );
+            }
+          }
+        });
+
+        await Promise.allSettled(promises);
+        alert(`✅ Broadcast complete! Push notification sent to ${sentCount} registered user devices.`);
+        if (titleInput) titleInput.value = '';
+        if (bodyInput) bodyInput.value = '';
+      } catch (err) {
+        console.error('Push broadcast error:', err);
+        alert('Failed to broadcast push notification: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Send Push Broadcast';
+        }
       }
     };
 

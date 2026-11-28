@@ -13,6 +13,7 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { sendPushToCustomer } from "./notificationService";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -574,6 +575,60 @@ export async function updateBookingStatus(
   }
 
   await updateDoc(doc(db, "bookings", bookingId), update);
+
+  // Directly send push notification to customer for real-time delivery
+  try {
+    const bSnap = await getDoc(doc(db, "bookings", bookingId));
+    if (bSnap.exists()) {
+      const bData = bSnap.data();
+      const customerId = bData.userId || bData.customerId;
+      const vendorName = bData.vendorName || "Service Partner";
+      const serviceName = bData.subServiceName || bData.serviceCategory || "Service";
+      const otp = bData.otp ? String(bData.otp) : "";
+
+      if (customerId) {
+        if (status === "accepted") {
+          sendPushToCustomer(customerId, {
+            title: "Helper Accepted Your Request! 🎉",
+            body: `${vendorName} has accepted your booking for ${serviceName}.`,
+            bookingId,
+            screen: "LiveTracking",
+          }).catch(() => {});
+        } else if (status === "en_route") {
+          sendPushToCustomer(customerId, {
+            title: "Helper On The Way! 🚗",
+            body: `${vendorName} is heading to your location for ${serviceName}.`,
+            bookingId,
+            screen: "LiveTracking",
+          }).catch(() => {});
+        } else if (status === "arrived") {
+          const otpText = otp ? ` Share OTP ${otp} with helper to start.` : "";
+          sendPushToCustomer(customerId, {
+            title: "Helper Arrived at Your Door! 📍",
+            body: `${vendorName} has reached your address.${otpText}`,
+            bookingId,
+            screen: "LiveTracking",
+          }).catch(() => {});
+        } else if (status === "in_progress") {
+          sendPushToCustomer(customerId, {
+            title: "Service Started ⏱️",
+            body: `${vendorName} has started working on ${serviceName}.`,
+            bookingId,
+            screen: "ServiceInProgress",
+          }).catch(() => {});
+        } else if (status === "completed" || status === "service_ended") {
+          sendPushToCustomer(customerId, {
+            title: "Service Completed! ✨",
+            body: `Your ${serviceName} is complete. Tap here to rate ${vendorName}.`,
+            bookingId,
+            screen: "RatingFeedback",
+          }).catch(() => {});
+        }
+      }
+    }
+  } catch (pushErr) {
+    console.warn("[updateBookingStatus] Direct customer push warning:", pushErr);
+  }
 
   // When ending/completing a job, update the vendor document in Firestore for Admin Web visibility
   if ((status === "completed" || status === "service_ended") && vendorId) {
