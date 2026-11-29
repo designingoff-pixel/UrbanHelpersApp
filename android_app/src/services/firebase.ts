@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { Auth, getAuth, initializeAuth } from "firebase/auth";
+import { Auth, getAuth, initializeAuth, signInAnonymously, User } from "firebase/auth";
 // tsc's "node" module resolution always picks firebase/auth's browser typings, which
 // don't list getReactNativePersistence — Metro resolves the real RN implementation
 // fine at runtime (firebase/auth has a "react-native" package.json condition), this
@@ -36,3 +36,18 @@ export const storage = getStorage(app);
 
 export const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 export const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID;
+
+/**
+ * Ensures the device has a valid Firebase Auth session before Firestore queries.
+ */
+export async function ensureAuthenticated(): Promise<User | null> {
+  if (auth.currentUser) return auth.currentUser;
+  try {
+    const cred = await signInAnonymously(auth);
+    return cred.user;
+  } catch (e) {
+    console.warn("[Firebase] Auth initialization fallback:", e);
+    return null;
+  }
+}
+

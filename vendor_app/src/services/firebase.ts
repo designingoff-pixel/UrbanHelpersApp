@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { initializeAuth, getAuth, Auth } from "firebase/auth";
+import { initializeAuth, getAuth, Auth, signInAnonymously } from "firebase/auth";
 // @ts-expect-error - React Native persistence types
 import { getReactNativePersistence } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -55,4 +55,21 @@ try {
 export const auth    = _auth;
 export const db      = _db;
 export const storage = _storage;
+
+/**
+ * Ensures the vendor device has an authenticated session before Firestore operations.
+ */
+export async function ensureAuthenticated(): Promise<any> {
+  if (auth && auth.currentUser) return auth.currentUser;
+  try {
+    if (auth && typeof signInAnonymously === 'function') {
+      const cred = await signInAnonymously(auth);
+      return cred.user;
+    }
+  } catch (e) {
+    console.warn("[Firebase] Vendor anonymous auth fallback:", e);
+  }
+  return null;
+}
+
 

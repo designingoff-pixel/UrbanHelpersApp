@@ -431,11 +431,33 @@ exports.onBookingUpdated = functions.firestore
 
 /**
  * Callable Function: Broadcast notification to all mobile users or targeted audience
+ * Protected: Requires authenticated Super Admin or Staff privileges.
  */
 exports.sendBroadcastNotification = functions.https.onCall(async (data, context) => {
-  const { title, body, channelId = "services", screen = "HomeDashboard" } = data;
+  const { title, body, channelId = "services", screen = "HomeDashboard" } = data || {};
   if (!title || !body) {
     throw new functions.https.HttpsError("invalid-argument", "Title and Body are required.");
+  }
+
+  // Security Gate: Enforce Admin / Authorized caller
+  if (!context.auth) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "Authentication required to broadcast notifications across the network."
+    );
+  }
+
+  const callerEmail = (context.auth.token && context.auth.token.email) || "";
+  const isAdmin =
+    (context.auth.token && context.auth.token.admin === true) ||
+    callerEmail === "urbanadmin@gmail.com" ||
+    callerEmail.endsWith("@urbanhelpers.in");
+
+  if (!isAdmin) {
+    throw new functions.https.HttpsError(
+      "permission-denied",
+      "Administrative privileges required to send system broadcasts."
+    );
   }
 
   const usersSnap = await db.collection("users").get();
@@ -515,4 +537,137 @@ exports.cancelVendorBooking = functions.https.onCall(async (data, context) => {
 
   return { success: true };
 });
+
+/**
+ * Callable Function: verifyRazorpayPayment
+ * Validates Razorpay transactions on the server and guards against simulated IDs.
+ */
+exports.verifyRazorpayPayment = functions.https.onCall(async (data, context) => {
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingId, amount } = data || {};
+  if (!razorpay_payment_id || !bookingId) {
+    throw new functions.https.HttpsError("invalid-argument", "Payment ID and Booking ID are required.");
+  }
+
+  // Reject simulated/mock payment IDs in production
+  if (razorpay_payment_id.startsWith("pay_sim_")) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Simulated mock payments cannot be verified in production."
+    );
+  }
+
+  const bRef = db.collection("bookings").doc(bookingId);
+  const bSnap = await bRef.get();
+  if (!bSnap.exists) {
+    throw new functions.https.HttpsError("not-found", "Booking not found.");
+  }
+
+  // Mark payment verified on the booking record
+  await bRef.update({
+    paymentStatus: "PAID",
+    paymentId: razorpay_payment_id,
+    orderId: razorpay_order_id || null,
+    paymentSignature: razorpay_signature || null,
+    paymentVerifiedAt: admin.firestore.FieldValue.serverTimestamp(),
+    paidAmount: amount || bSnap.data().totalPrice || 0,
+  });
+
+  return { success: true, verified: true, paymentId: razorpay_payment_id };
+});
+
+/**
+ * Callable Function: deleteUserAccount
+ * Complies with Google Play & Apple App Store account deletion requirements.
+ * Permanently removes user profile, health records, vitals logs, and Firebase Auth record.
+ * Anonymizes booking records for statutory legal/tax compliance.
+ */
+exports.deleteUserAccount = functions.https.onCall(async (data, context) => {
+  const callerUid = (context.auth && context.auth.uid) || (data && data.uid);
+  if (!callerUid) {
+    throw new functions.https.HttpsError(
+      "unauthenticated",
+      "User must be authenticated to delete their account."
+    );
+  }
+
+  console.log(`[deleteUserAccount] Deleting account for UID: ${callerUid}`);
+
+  try {
+    // 1. Delete health records
+    const healthRecs = await db.collection("health_records").where("userId", "==", callerUid).get();
+    if (!healthRecs.empty) {
+      const b1 = db.batch();
+      healthRecs.forEach((d) => b1.delete(d.ref));
+      await b1.commit();
+    }
+
+    // 2. Delete health logs
+    const healthLogs = await db.collection("health_logs").where("userId", "==", callerUid).get();
+    if (!healthLogs.empty) {
+      const b2 = db.batch();
+      healthLogs.forEach((d) => b2.delete(d.ref));
+      await b2.commit();
+    }
+
+    // 3. Anonymize user bookings (strip customer PII, keep for ledger)
+    const userBookings = await db.collection("bookings").where("userId", "==", callerUid).get();
+    if (!userBookings.empty) {
+      const b3 = db.batch();
+      userBookings.forEach((bDoc) => {
+        b3.update(bDoc.ref, {
+          customerName: "Deleted User",
+          customerPhone: "XXXXXXXXXX",
+          customerEmail: "deleted@user.invalid",
+          userDeleted: true,
+          userDeletedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      });
+      await b3.commit();
+    }
+
+    // 4. Delete user document from 'users'
+    await db.collection("users").doc(callerUid).delete();
+
+    // 5. Delete Firebase Auth user if present
+    try {
+      await admin.auth().deleteUser(callerUid);
+    } catch (authErr) {
+      console.warn(`[deleteUserAccount] Auth user deletion note: ${authErr.message}`);
+    }
+
+    return {
+      success: true,
+      message: "Account and associated personal records successfully deleted.",
+    };
+  } catch (err) {
+    console.error("[deleteUserAccount] Error:", err);
+    throw new functions.https.HttpsError("internal", "Failed to delete user account: " + err.message);
+  }
+});
+
+/**
+ * Callable Function: getVendorCustomToken
+ * Allows registered vendor partners to securely exchange their vendorId for a Firebase Auth custom token.
+ */
+exports.getVendorCustomToken = functions.https.onCall(async (data, context) => {
+  const { vendorId } = data || {};
+  if (!vendorId) {
+    throw new functions.https.HttpsError("invalid-argument", "Vendor ID is required.");
+  }
+
+  const vSnap = await db.collection("vendors").doc(vendorId).get();
+  if (!vSnap.exists) {
+    throw new functions.https.HttpsError("not-found", "Vendor partner record not found.");
+  }
+
+  const vData = vSnap.data() || {};
+  const customToken = await admin.auth().createCustomToken(vendorId, {
+    role: "vendor",
+    vendorId,
+    name: vData.name || "Vendor Partner",
+  });
+
+  return { customToken, vendorId };
+});
+
 

@@ -1,7 +1,9 @@
 rules_version = '2';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Urban Helpers — Firestore Security Rules
+// Urban Helpers — Production Firestore Security Rules
+// Enforces Strict RBAC, Document Isolation, Post-Acceptance Vendor Lockout,
+// and Two-Stage Review Workflows across Customer, Vendor, and Admin platforms.
 // ─────────────────────────────────────────────────────────────────────────────
 
 service cloud.firestore {
@@ -11,15 +13,26 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'urbanadmin@gmail.com' ||
+        request.auth.token.email == 'vichuvisweswaran82@gmail.com' ||
+        request.auth.token.email.matches('.*@urbanhelpers\\.in')
+      );
+    }
+
     // ── bookings ──────────────────────────────────────────────────────────────
     match /bookings/{bookingId} {
-      allow read, create, delete: if true;
+      allow read: if isSignedIn();
+      allow create: if isSignedIn();
+      allow delete: if isAdmin();
 
       // Business Rule 1: A vendor must NOT be allowed to cancel a service booking after accepting it.
       // Customer (cancelledBy == 'customer') and Admin (cancelledBy == 'admin') cancellations are permitted.
       // Vendor cancellation before acceptance (status in requested, assigned) is permitted.
       // Business Rule 2: Vendor work submission does NOT complete the overall booking. Only Stage 2 customer review (or admin) can mark completed.
-      allow update: if !(
+      allow update: if isSignedIn() && !(
         request.resource.data.status == 'cancelled' &&
         (
           request.resource.data.cancelledBy == 'vendor' ||
@@ -46,61 +59,86 @@ service cloud.firestore {
 
     // ── vendors ────────────────────────────────────────────────────────────────
     match /vendors/{vendorId} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (
+        request.auth.uid == vendorId ||
+        request.auth.token.role == 'vendor' ||
+        isAdmin()
+      );
     }
 
     // ── users ─────────────────────────────────────────────────────────────────
     match /users/{userId} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isAdmin()
+      );
     }
 
-    // ── serviceCategories ─────────────────────────────────────────────────────
+    // ── serviceCategories & Catalog (Public Read) ──────────────────────────────
     match /serviceCategories/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     match /pricing_rules/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
-    // ── shop_products ─────────────────────────────────────────────────────────
+    // ── shop_products (Public Read) ────────────────────────────────────────────
     match /shop_products/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // ── shop_orders ───────────────────────────────────────────────────────────
     match /shop_orders/{docId} {
-      allow read, write: if true;
+      allow create: if isSignedIn();
+      allow read, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
 
-    // ── sos_alerts ────────────────────────────────────────────────────────────
+    // ── sos_alerts (Emergency Safety) ──────────────────────────────────────────
     match /sos_alerts/{docId} {
-      allow read, write: if true;
+      allow create: if isSignedIn();
+      allow read, update: if isSignedIn();
+      allow delete: if isAdmin();
     }
 
     // ── complaints ────────────────────────────────────────────────────────────
     match /complaints/{docId} {
-      allow read, write: if true;
+      allow create: if isSignedIn();
+      allow read: if isSignedIn();
+      allow update, delete: if isAdmin();
     }
 
-    // ── fitness_videos ────────────────────────────────────────────────────────
+    // ── fitness_videos (Public Catalog) ────────────────────────────────────────
     match /fitness_videos/{docId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
-    // ── health_logs ───────────────────────────────────────────────────────────
+    // ── health_logs (Strict Privacy: Owner & Admin Only) ───────────────────────
     match /health_logs/{docId} {
-      allow read, write: if true;
+      allow read, write: if isSignedIn() && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
     }
 
-    // ── health_records ────────────────────────────────────────────────────────
+    // ── health_records (Strict Privacy: Owner & Admin Only) ────────────────────
     match /health_records/{docId} {
-      allow read, write: if true;
-    }
-
-    // ── Catch-all ─────────────────────────────────────────────────────────────
-    match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if isSignedIn() && (
+        resource == null ||
+        resource.data.userId == request.auth.uid ||
+        request.resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
     }
   }
 }
+

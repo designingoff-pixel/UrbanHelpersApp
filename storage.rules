@@ -1,8 +1,53 @@
 rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Urban Helpers — Production Firebase Storage Rules
+// Restricts KYC documents, health records, service proof photos, and audio files
+// to authenticated and authorized participants.
+// ─────────────────────────────────────────────────────────────────────────────
+
 service firebase.storage {
   match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'urbanadmin@gmail.com' ||
+        request.auth.token.email == 'vichuvisweswaran82@gmail.com' ||
+        request.auth.token.email.matches('.*@urbanhelpers\\.in')
+      );
+    }
+
+    // Booking proof photos & service completion audio
+    match /bookings/{bookingId}/{allPaths=**} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Vendor partner KYC documents (Aadhaar, Driving License, selfie)
+    match /vendors/{vendorId}/{allPaths=**} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Customer profile photos
+    match /users/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Health documents and laboratory records (strict patient privacy)
+    match /health/{userId}/{allPaths=**} {
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // General app uploads (require signed in user, max 20MB file cap)
     match /{allPaths=**} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.resource.size < 20 * 1024 * 1024;
     }
   }
 }
+

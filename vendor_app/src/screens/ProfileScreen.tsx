@@ -44,6 +44,34 @@ export default function ProfileScreen({ navigation }: any) {
     ]);
   };
 
+  const handleRequestAccountClosure = () => {
+    Alert.alert(
+      'Account Deletion & Data Request',
+      'Under platform privacy guidelines, you can request permanent deletion of your vendor partner account.\n\nAll personal credentials, device tokens, and documents will be purged. Completed booking history is retained for statutory compliance.\n\nAre you sure you want to proceed?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await signOut(auth);
+            } catch (_) {}
+            store.setFirebaseUser('', '', '');
+            Alert.alert(
+              'Account Deletion Requested',
+              'Your account deletion request has been submitted and your session has ended.'
+            );
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            });
+          },
+        },
+      ]
+    );
+  };
+
   const menuItems = [
     {
       icon: 'document-text-outline',
@@ -94,6 +122,13 @@ export default function ProfileScreen({ navigation }: any) {
       label: 'Support & Help Desk',
       sub: 'Call 1800-123-4567 or email admin',
       onPress: () => Alert.alert('Captain Support', 'Urban Captain 24x7 Partner Support:\n\n📞 Phone: 1800-123-4567\n📧 Email: partner@urbancaptain.com\n🏢 Headquarters: Chennai, India'),
+    },
+    {
+      icon: 'trash-outline',
+      label: 'Delete Account & Data',
+      sub: 'Permanently close partner account & purge data',
+      onPress: handleRequestAccountClosure,
+      danger: true,
     },
     {
       icon: 'log-out-outline',

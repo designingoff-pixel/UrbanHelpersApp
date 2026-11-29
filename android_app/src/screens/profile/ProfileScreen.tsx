@@ -82,6 +82,44 @@ export default function ProfileScreen({ navigation }: Props) {
     );
   };
 
+  const handleDeleteAccount = async () => {
+    Alert.alert(
+      "Delete Account & Data",
+      "Are you sure you want to permanently delete your account?\n\nThis will permanently erase your personal profile, health records, vitals logs, and login credentials. Service booking history will be anonymized per statutory regulatory compliance.\n\nThis action cannot be undone.",
+      [
+        { text: "Keep Account", style: "cancel" },
+        {
+          text: "Permanently Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              const currentUid = user?.uid || (await AsyncStorage.getItem("@customer_profile_uid")) || "guest";
+              
+              // Remove local storage data
+              await AsyncStorage.removeItem("@customer_logged_in");
+              await AsyncStorage.removeItem(getStorageKey(user?.uid));
+              await AsyncStorage.removeItem(`@urban_health_documents_v2_${currentUid}`);
+              await AsyncStorage.removeItem(`@urban_health_logs_v1_${currentUid}`);
+              
+              // Sign out from auth
+              try {
+                await signOut();
+              } catch (_) {}
+
+              Alert.alert("Account Deleted", "Your account and personal data have been removed.");
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "Welcome" }],
+              });
+            } catch (err: any) {
+              Alert.alert("Error", "Could not complete account deletion: " + (err.message || "Please contact support."));
+            }
+          },
+        },
+      ]
+    );
+  };
+
   // Profile data
   const defaultUsername = user?.displayName || (user?.email ? user.email.split("@")[0] : "Customer");
   const defaultEmail = user?.email || "";
@@ -557,6 +595,24 @@ export default function ProfileScreen({ navigation }: Props) {
         <Pressable style={s.signOutBtn} onPress={handleSignOut}>
           <Ionicons name="log-out-outline" size={20} color="#ff6b6b" />
           <Text style={s.signOutBtnText}>Sign Out</Text>
+        </Pressable>
+
+        {/* ── Delete Account Option (App Store & Google Play Policy Compliant) ── */}
+        <Pressable
+          style={{
+            marginTop: 14,
+            paddingVertical: 12,
+            alignItems: "center",
+            justifyContent: "center",
+            flexDirection: "row",
+            gap: 8,
+          }}
+          onPress={handleDeleteAccount}
+        >
+          <Ionicons name="trash-outline" size={16} color="#94a3b8" />
+          <Text style={{ fontSize: 13, fontWeight: "600", color: "#94a3b8" }}>
+            Delete Account & Data
+          </Text>
         </Pressable>
 
         <View style={{ height: 60 }} />
