@@ -13,7 +13,26 @@ service cloud.firestore {
 
     // ── bookings ──────────────────────────────────────────────────────────────
     match /bookings/{bookingId} {
-      allow read, write: if true;
+      allow read, create, delete: if true;
+
+      // Business Rule: A vendor must NOT be allowed to cancel a service booking after accepting it.
+      // Customer (cancelledBy == 'customer') and Admin (cancelledBy == 'admin') cancellations are permitted.
+      // Vendor cancellation before acceptance (status in requested, assigned) is permitted.
+      allow update: if !(
+        request.resource.data.status == 'cancelled' &&
+        (
+          request.resource.data.cancelledBy == 'vendor' ||
+          request.resource.data.rejectedBy != null
+        ) &&
+        (
+          resource.data.status == 'accepted' ||
+          resource.data.status == 'en_route' ||
+          resource.data.status == 'arrived' ||
+          resource.data.status == 'in_progress' ||
+          resource.data.status == 'service_ended' ||
+          resource.data.status == 'completed'
+        )
+      );
     }
 
     // ── vendors ────────────────────────────────────────────────────────────────

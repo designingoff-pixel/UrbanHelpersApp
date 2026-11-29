@@ -379,54 +379,13 @@ export default function JobDetailsScreen({ route, navigation }: any) {
     );
   };
 
-  // ── Cancel an Accepted Job (counts toward 3-cancel block) ───────────────
+  // ── Cancel an Accepted Job (STRICTLY PROHIBITED PER BUSINESS REQUIREMENT) ──
   const handleCancelJob = () => {
-    const current = Math.min(store.CANCEL_LIMIT, Math.max(store.cancelCount, store.vendor.cancelCount || 0));
-    const remaining = Math.max(0, store.CANCEL_LIMIT - current - 1);
-    const warningMsg =
-      current >= store.CANCEL_LIMIT - 1
-        ? `⚠️ FINAL WARNING: This is your ${store.CANCEL_LIMIT}rd cancellation. Your account will be TEMPORARILY BLOCKED immediately for 7 days after this.`
-        : `Are you sure you want to cancel this booking?\n\nCancellation ${current + 1}/${store.CANCEL_LIMIT} — ${remaining} more before 7-day account block.`;
-
-    Alert.alert('Cancel Job', warningMsg, [
-      { text: 'Keep Job', style: 'cancel' },
-      {
-        text: '🚫 Cancel Booking',
-        style: 'destructive',
-        onPress: async () => {
-          setSubmitting(true);
-          try {
-            store.updateJobStatus(job.jobId, 'CANCELLED');
-            const cancelRes = await cancelBooking(job.jobId, store.vendorId || undefined, store.vendor?.name || undefined);
-            if (cancelRes.blocked) {
-              store.vendor.isLocked = true;
-              store.vendor.isBlocked = true;
-              store.vendor.status = 'locked';
-              store.cancelCount = store.CANCEL_LIMIT;
-              store.vendor.cancelCount = store.CANCEL_LIMIT;
-              store.notify();
-              Alert.alert(
-                '🔒 Account Blocked for 7 Days',
-                `You have cancelled ${store.CANCEL_LIMIT} jobs in 7 days. Your profile is blocked immediately. You cannot go online or receive orders for 7 days unless unblocked by Admin.`
-              );
-            } else {
-              store.cancelCount = cancelRes.cancelCount;
-              store.vendor.cancelCount = cancelRes.cancelCount;
-              store.notify();
-              Alert.alert(
-                'Job Cancelled',
-                `Cancellation recorded (${cancelRes.cancelCount}/${store.CANCEL_LIMIT}). Avoid further cancellations to prevent 7-day account block.`
-              );
-            }
-            navigation.goBack();
-          } catch (err: any) {
-            Alert.alert('Error', err.message || 'Failed to cancel booking');
-          } finally {
-            setSubmitting(false);
-          }
-        },
-      },
-    ]);
+    Alert.alert(
+      'Cancellation Prohibited',
+      'Partners cannot cancel a service booking once accepted. Please proceed with the service or contact Urban Helpers Partner Support for assistance.',
+      [{ text: 'OK' }]
+    );
   };
 
   // ── Verify OTP ──────────────────────────────────────────────────────────
@@ -963,20 +922,11 @@ export default function JobDetailsScreen({ route, navigation }: any) {
           </View>
         )}
 
-        {/* 2. Accepted / Upcoming / Navigating: Start Navigation & Cancel */}
+        {/* 2. Accepted / Upcoming / Navigating: Start Navigation (Cancellation prohibited after acceptance) */}
         {(job.status === 'ACCEPTED' || job.status === 'UPCOMING' || job.status === 'NAVIGATING') && (
           <View style={s.btnRow}>
             <TouchableOpacity
-              style={[s.actionBtn, s.rejectBtn, { flex: 0.8 }]}
-              onPress={handleCancelJob}
-              disabled={submitting}
-              activeOpacity={0.8}
-            >
-              <Text style={s.rejectBtnText}>Cancel Job</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[s.actionBtn, s.startNavBtn, { flex: 1.2 }]}
+              style={[s.actionBtn, s.startNavBtn, { flex: 1 }]}
               onPress={handleStartNavigation}
               activeOpacity={0.85}
             >

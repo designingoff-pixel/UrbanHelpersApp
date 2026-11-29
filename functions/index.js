@@ -246,6 +246,25 @@ exports.onBookingUpdated = functions.firestore
       return null;
     }
 
+    // Strict Enforcement: Prevent vendor cancellation after acceptance
+    const acceptedStatuses = ["accepted", "en_route", "arrived", "in_progress", "service_ended", "completed"];
+    if (newStatus === "cancelled" && (after.cancelledBy === "vendor" || after.rejectedBy != null) && acceptedStatuses.includes(prevStatus)) {
+      console.error(`[SECURITY ALERT] Vendor ${after.cancelledVendorId || after.vendorId || after.rejectedBy} attempted to cancel accepted booking #${bookingId}! Automatically reverting to "${prevStatus}".`);
+      await change.after.ref.update({
+        status: prevStatus,
+        cancelledAt: admin.firestore.FieldValue.delete(),
+        cancelledBy: admin.firestore.FieldValue.delete(),
+        cancelledVendorId: admin.firestore.FieldValue.delete(),
+        cancellationReason: admin.firestore.FieldValue.delete(),
+        rejected: admin.firestore.FieldValue.delete(),
+        rejectedBy: admin.firestore.FieldValue.delete(),
+        rejectedByName: admin.firestore.FieldValue.delete(),
+        rejectedAt: admin.firestore.FieldValue.delete(),
+        securityViolation: "Vendor cancelled after acceptance - automatically reverted by server.",
+      });
+      return null;
+    }
+
     const serviceName = after.subServiceName || after.serviceCategory || "Home Service";
     const customerId = after.userId || after.customerId;
     const vendorName = after.vendorName || "Service Partner";
@@ -411,3 +430,57 @@ exports.sendBroadcastNotification = functions.https.onCall(async (data, context)
   await Promise.allSettled(pushPromises);
   return { success: true, delivered: sentCount, totalUsers: usersSnap.size };
 });
+
+/**
+ * Callable Function: cancelVendorBooking
+ * Securely processes vendor cancellation with strict server-side validation.
+ * Rejects any cancellation attempt if the booking was already accepted.
+ */
+exports.cancelVendorBooking = functions.https.onCall(async (data, context) => {
+  const { bookingId, vendorId } = data || {};
+  if (!bookingId) {
+    throw new functions.https.HttpsError("invalid-argument", "Booking ID is required.");
+  }
+  const callerVendorId = (context.auth && context.auth.uid) || vendorId;
+  if (!callerVendorId) {
+    throw new functions.https.HttpsError("unauthenticated", "Vendor identity required.");
+  }
+
+  const bRef = db.collection("bookings").doc(bookingId);
+  const bSnap = await bRef.get();
+  if (!bSnap.exists) {
+    throw new functions.https.HttpsError("not-found", "Booking not found.");
+  }
+  const bData = bSnap.data();
+
+  // Strict business rule: reject if already accepted
+  const acceptedStatuses = ["accepted", "en_route", "arrived", "in_progress", "service_ended", "completed"];
+  if (acceptedStatuses.includes(bData.status)) {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      "Vendors are strictly prohibited from cancelling a service booking after accepting it."
+    );
+  }
+
+  // Must be in requested or assigned status
+  if (bData.status !== "requested" && bData.status !== "assigned") {
+    throw new functions.https.HttpsError(
+      "failed-precondition",
+      `Booking in status "${bData.status}" cannot be cancelled by vendor.`
+    );
+  }
+
+  // Mark cancelled before acceptance
+  await bRef.update({
+    status: "cancelled",
+    cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+    cancelledBy: "vendor",
+    cancelledVendorId: callerVendorId,
+    rejected: true,
+    rejectedAt: admin.firestore.FieldValue.serverTimestamp(),
+    cancellationReason: "Declined by vendor partner before acceptance",
+  });
+
+  return { success: true };
+});
+

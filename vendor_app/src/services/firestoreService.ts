@@ -256,6 +256,26 @@ export async function cancelBooking(
     }
     const bData = bDoc.data();
 
+    // ── STRICT BUSINESS REQUIREMENT: Prevent vendor cancellation after acceptance ──
+    const nonCancellableStatuses: string[] = [
+      "accepted",
+      "en_route",
+      "arrived",
+      "in_progress",
+      "service_ended",
+      "completed",
+    ];
+    if (nonCancellableStatuses.includes(bData.status)) {
+      throw new Error(
+        `Vendors are strictly prohibited from cancelling a service booking after accepting it. Booking #${bookingId} is in status "${bData.status}".`
+      );
+    }
+
+    // Verify vendor authorization
+    if (resolvedVendorId && bData.vendorId && bData.vendorId !== resolvedVendorId) {
+      throw new Error("Unauthorized: You can only cancel or decline service requests assigned to your account.");
+    }
+
     // Prevent duplicate cancellation requests from counting the same cancellation more than once
     const alreadyCancelledByThisVendor =
       bData.status === "cancelled" &&
@@ -479,6 +499,16 @@ export async function rejectJob(
   vendorId?: string,
   vendorName?: string
 ): Promise<{ locked: boolean; skippedCount: number }> {
+  // Prevent rejecting/skipping once accepted
+  const bSnap = await getDoc(doc(db, "bookings", bookingId));
+  if (bSnap.exists()) {
+    const bData = bSnap.data();
+    const nonCancellable = ["accepted", "en_route", "arrived", "in_progress", "service_ended", "completed"];
+    if (nonCancellable.includes(bData.status)) {
+      throw new Error(`Cannot decline or reject a booking that has already been accepted (status: ${bData.status}).`);
+    }
+  }
+
   await updateDoc(doc(db, "bookings", bookingId), {
     status:                "requested",
     vendorId:              null,
@@ -564,6 +594,20 @@ export async function updateBookingStatus(
   vendorId?: string,
   vendorEarnings?: number
 ): Promise<void> {
+  // Prevent vendor from marking an accepted booking as cancelled
+  if (status === "cancelled") {
+    const curSnap = await getDoc(doc(db, "bookings", bookingId));
+    if (curSnap.exists()) {
+      const curData = curSnap.data();
+      const nonCancellable = ["accepted", "en_route", "arrived", "in_progress", "service_ended", "completed"];
+      if (nonCancellable.includes(curData.status)) {
+        throw new Error(
+          `Vendors are strictly prohibited from cancelling a service booking after accepting it. Status: ${curData.status}`
+        );
+      }
+    }
+  }
+
   const update: Record<string, any> = {
     status,
     [`${status}At`]: serverTimestamp(),
