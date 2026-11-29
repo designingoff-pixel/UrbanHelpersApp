@@ -1379,10 +1379,7 @@
         <ul class="submenu-list" id="servicesSubmenu">
           <li class="submenu-item active" onclick="navigateToSub('services', 'categories', this)"><i class="fa-solid fa-list" style="color:#f59e0b;"></i> Categories</li>
           <li class="submenu-item" onclick="navigateToSub('services', 'pricing', this)"><i class="fa-solid fa-tags" style="color:#8b5cf6;"></i> Pricing &amp; Packages</li>
-          <li class="submenu-item" onclick="navigateToSub('services', 'checklists', this)"><i class="fa-solid fa-list-check" style="color:#10b981;"></i> Dynamic Checklists</li>
-          <li class="submenu-item" onclick="navigateToSub('services', 'diagnostics', this)"><i class="fa-solid fa-microchip" style="color:#0284c7;"></i> AR Diagnostics</li>
-          <li class="submenu-item" onclick="navigateToSub('services', 'toolhubs', this)"><i class="fa-solid fa-store" style="color:#f59e0b;"></i> Tool &amp; Supplier Hubs</li>
-          <li class="submenu-item" onclick="navigateToSub('services', 'live', this)"><i class="fa-solid fa-tower-broadcast" style="color:#0284c7;"></i> Live Services</li>
+          <li class="submenu-item" onclick="navigateToSub('services', 'checklists', this)"><i class="fa-solid fa-list-check" style="color:#10b981;"></i> Service Checklists</li>
         </ul>
       </li>
 
@@ -2953,17 +2950,38 @@
         <input type="hidden" id="chkItemCategoryKey" value="">
         <input type="hidden" id="chkItemIsEdit" value="0">
         <input type="hidden" id="chkItemId" value="">
+        <input type="hidden" id="chkItemType" value="vendor">
 
         <div>
-          <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:5px;">Task Title / Checklist Step *</label>
-          <input type="text" id="chkItemTask" class="form-control" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px;" placeholder="e.g. Inspect pre-filter, sediment & activated carbon cartridges" required>
-          <span style="font-size:11px; color:#94a3b8; margin-top:3px; display:block;">This exact text will be displayed to technicians on their active service checklist</span>
+          <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">Checklist Audience / Role *</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <label id="chkRoleVendorLabel" style="display:flex; align-items:center; gap:8px; padding:10px 12px; border:2px solid #10b981; border-radius:10px; cursor:pointer; background:#f0fdf4;">
+              <input type="radio" name="chkRoleRadio" id="chkRoleVendor" value="vendor" checked onchange="onChecklistRoleChange('vendor')" style="accent-color:#10b981;">
+              <div>
+                <div style="font-size:12.5px; font-weight:800; color:#065f46;"><i class="fa-solid fa-user-gear"></i> Technician SOP</div>
+                <div style="font-size:11px; color:#047857;">Vendor executes on job</div>
+              </div>
+            </label>
+            <label id="chkRoleCustomerLabel" style="display:flex; align-items:center; gap:8px; padding:10px 12px; border:2px solid #cbd5e1; border-radius:10px; cursor:pointer; background:#ffffff;">
+              <input type="radio" name="chkRoleRadio" id="chkRoleCustomer" value="customer" onchange="onChecklistRoleChange('customer')" style="accent-color:#f59e0b;">
+              <div>
+                <div style="font-size:12.5px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-star" style="color:#f59e0b;"></i> Customer Review</div>
+                <div style="font-size:11px; color:#64748b;">Customer checks at rating</div>
+              </div>
+            </label>
+          </div>
         </div>
 
         <div>
-          <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:5px;">Quality Benchmark / Expected Standard Note</label>
+          <label id="chkItemTaskLabel" style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:5px;">Task Title / Checklist Step *</label>
+          <input type="text" id="chkItemTask" class="form-control" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px;" placeholder="e.g. Inspect pre-filter, sediment & activated carbon cartridges" required>
+          <span id="chkItemTaskHelp" style="font-size:11px; color:#94a3b8; margin-top:3px; display:block;">Displayed to technicians on their active service checklist</span>
+        </div>
+
+        <div>
+          <label id="chkItemStandardLabel" style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:5px;">Quality Benchmark / Verification Standard Note</label>
           <textarea id="chkItemStandard" class="form-control" rows="2" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; resize:vertical;" placeholder="e.g. Check for silt accumulation, chemical exhaustion, and verify micron rating"></textarea>
-          <span style="font-size:11px; color:#94a3b8; margin-top:3px; display:block;">Provides clear SOP guidance on what technician must verify before ticking</span>
+          <span id="chkItemStandardHelp" style="font-size:11px; color:#94a3b8; margin-top:3px; display:block;">Provides clear guidance on what must be verified</span>
         </div>
 
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
@@ -2975,14 +2993,14 @@
             <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:5px;">Mandatory SOP Gate</label>
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:4px;">
               <input type="checkbox" id="chkItemMandatory" checked style="width:17px; height:17px; accent-color:#10b981;">
-              <span style="font-size:12.5px; font-weight:600; color:#0f172a;">Required for service completion</span>
+              <span id="chkItemMandatoryLabel" style="font-size:12.5px; font-weight:600; color:#0f172a;">Required for submission</span>
             </label>
           </div>
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:10px; padding-top:14px; border-top:1px solid #e2e8f0;">
           <button type="button" class="btn-cancel" onclick="closeChecklistItemModal()" style="padding:9px 18px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">Cancel</button>
-          <button type="submit" class="btn-primary-action" style="padding:9px 20px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">Save Checklist Task</button>
+          <button type="submit" class="btn-primary-action" style="padding:9px 20px; background:#10b981; color:#fff; border:none; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">Save Checklist Step</button>
         </div>
       </form>
     </div>
@@ -8047,7 +8065,7 @@ window.loadActivityFeed = async function() {
     };
 
     // ─────────────────────────────────────────────
-    // 7. SERVICE QUALITY CHECKLISTS MANAGER
+    // 7. DUAL SERVICE QUALITY CHECKLISTS MANAGER (Vendor & Customer)
     // ─────────────────────────────────────────────
     const DEFAULT_SERVICE_CHECKLISTS = {
       ro: {
@@ -8057,14 +8075,23 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-faucet-drip',
         color: '#0284c7',
         order: 1,
-        items: [
-          { id: 'ro_1', task: 'Test raw inlet TDS and check water pressure', standard: 'Raw TDS < 2000 ppm, inlet pressure > 0.5 bar required', mandatory: true },
-          { id: 'ro_2', task: 'Inspect pre-filter, sediment & activated carbon cartridges', standard: 'Inspect spun polypropylene for silt & carbon block for exhaustion', mandatory: true },
-          { id: 'ro_3', task: 'Check RO membrane rejection rate & pump PSI', standard: 'Pump PSI 80-110, membrane salt rejection rate >= 90%', mandatory: true },
-          { id: 'ro_4', task: 'Sanitize storage tank & test output water purity', standard: 'Food-grade sanitization, verify pure water TDS reduction', mandatory: true },
-          { id: 'ro_5', task: 'Capture Before & After service proof photos', standard: 'Clear photos of uninstalled parts and newly fitted filters', mandatory: true },
-          { id: 'ro_6', task: 'Handover verified pure water sample to customer', standard: 'Demonstrate TDS drop on digital meter to customer', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'ro_v1', task: 'Test raw inlet TDS and check water pressure', standard: 'Raw TDS < 2000 ppm, inlet pressure > 0.5 bar required', mandatory: true },
+          { id: 'ro_v2', task: 'Inspect pre-filter, sediment & activated carbon cartridges', standard: 'Inspect spun polypropylene for silt & carbon block for exhaustion', mandatory: true },
+          { id: 'ro_v3', task: 'Check RO membrane rejection rate & pump PSI', standard: 'Pump PSI 80-110, membrane salt rejection rate >= 90%', mandatory: true },
+          { id: 'ro_v4', task: 'Sanitize storage tank & flush pure water lines', standard: 'Food-grade sanitization, verify pure water flow', mandatory: true },
+          { id: 'ro_v5', task: 'Capture Before & After service proof photos', standard: 'Clear photos of uninstalled parts and newly fitted filters', mandatory: true },
+          { id: 'ro_v6', task: 'Handover verified pure water sample to customer', standard: 'Demonstrate TDS drop on digital meter to customer', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'ro_c1', task: 'Water taste, clarity & smell verified', standard: 'Tasting sample confirms clean, sweet, odorless water', mandatory: true },
+          { id: 'ro_c2', task: 'Live TDS meter demonstration shown by technician', standard: 'Technician demonstrated input vs output TDS reading', mandatory: true },
+          { id: 'ro_c3', task: 'New sealed filter packs unboxed in front of customer', standard: 'Original genuine filters installed', mandatory: true },
+          { id: 'ro_c4', task: 'Zero leakage around purifier joints and taps', standard: 'Inspected dry body and tap connections', mandatory: true },
+          { id: 'ro_c5', task: 'Old replaced filters & parts shown / disposed', standard: 'Customer inspected old removed parts', mandatory: true },
+          { id: 'ro_c6', task: 'Work area left clean and dry', standard: 'Floor and kitchen counter wiped clean', mandatory: true },
+        ],
+        items: []
       },
       ac: {
         categoryKey: 'ac',
@@ -8073,14 +8100,23 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-snowflake',
         color: '#06b6d4',
         order: 2,
-        items: [
-          { id: 'ac_1', task: 'Inspect indoor/outdoor units & power diagnostics', standard: 'Check line voltage (220-240V) and wiring connections', mandatory: true },
-          { id: 'ac_2', task: 'Deep jet cleaning of filters & condenser coils', standard: 'High-pressure wash with jacket protection & drain flush', mandatory: true },
-          { id: 'ac_3', task: 'Check refrigerant gas pressure & leak detection', standard: 'R32/R410A suction pressure verified, no soap bubble leaks', mandatory: true },
-          { id: 'ac_4', task: 'Measure air output temperature & voltage test', standard: 'Cooling differential >= 10°C from room ambient', mandatory: true },
-          { id: 'ac_5', task: 'Capture Before & After service proof photos', standard: 'Clear photos of clogged coils vs sparkling clean fins', mandatory: true },
-          { id: 'ac_6', task: 'Complete test run & handover to customer', standard: '10-minute continuous run with smooth fan airflow', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'ac_v1', task: 'Inspect indoor/outdoor units & power diagnostics', standard: 'Check line voltage (220-240V) and wiring connections', mandatory: true },
+          { id: 'ac_v2', task: 'Deep jet cleaning of filters & condenser coils', standard: 'High-pressure wash with jacket protection & drain flush', mandatory: true },
+          { id: 'ac_v3', task: 'Check refrigerant gas pressure & leak detection', standard: 'R32/R410A suction pressure verified, no soap bubble leaks', mandatory: true },
+          { id: 'ac_v4', task: 'Measure air output temperature & voltage test', standard: 'Cooling differential >= 10°C from room ambient', mandatory: true },
+          { id: 'ac_v5', task: 'Capture Before & After service proof photos', standard: 'Clear photos of clogged coils vs sparkling clean fins', mandatory: true },
+          { id: 'ac_v6', task: 'Complete test run & handover to customer', standard: '10-minute continuous run with smooth fan airflow', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'ac_c1', task: 'Cooling airflow strength and cold air temperature verified', standard: 'Room cools rapidly with strong blow speed', mandatory: true },
+          { id: 'ac_c2', task: 'AC indoor and outdoor unit cleaned with water jet', standard: 'Both indoor coils and outdoor unit washed properly', mandatory: true },
+          { id: 'ac_c3', task: 'No water dripping or leakage from indoor unit drain', standard: 'Drain pipe flows freely without water spilling on wall', mandatory: true },
+          { id: 'ac_c4', task: 'AC operates quietly without unusual noise or vibration', standard: 'Smooth motor sound without rattling', mandatory: true },
+          { id: 'ac_c5', task: 'Remote control functions and swing modes tested', standard: 'All modes, fan speeds and swing verified', mandatory: true },
+          { id: 'ac_c6', task: 'Surrounding floor and wall areas protected and cleaned', standard: 'No water stains or grime left on walls or floor', mandatory: true },
+        ],
+        items: []
       },
       pest: {
         categoryKey: 'pest',
@@ -8089,13 +8125,21 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-bug',
         color: '#84cc16',
         order: 3,
-        items: [
-          { id: 'pest_1', task: 'Identify infestation hotspots & entry gaps', standard: 'Inspect kitchen under-sink, skirting corners & drains', mandatory: true },
-          { id: 'pest_2', task: 'Chemical dilution & safety preparation check', standard: 'Certified Bayer/CIB formulation diluted per guidelines', mandatory: true },
-          { id: 'pest_3', task: 'Targeted gel baiting & crack-and-crevice perimeter spray', standard: 'Cover all skirting gaps, hinges & pipe penetrations', mandatory: true },
-          { id: 'pest_4', task: 'Safety briefing on ventilation to customer', standard: 'Advise 2-hour room closure and food protection protocols', mandatory: true },
-          { id: 'pest_5', task: 'Capture Before & After treatment photos', standard: 'Photos of applied gel bait dots and treated perimeters', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'pest_v1', task: 'Identify infestation hotspots & entry gaps', standard: 'Inspect kitchen under-sink, skirting corners & drains', mandatory: true },
+          { id: 'pest_v2', task: 'Chemical dilution & safety preparation check', standard: 'Certified Bayer/CIB formulation diluted per guidelines', mandatory: true },
+          { id: 'pest_v3', task: 'Targeted gel baiting & crack-and-crevice perimeter spray', standard: 'Cover all skirting gaps, hinges & pipe penetrations', mandatory: true },
+          { id: 'pest_v4', task: 'Safety briefing on ventilation to customer', standard: 'Advise 2-hour room closure and food protection protocols', mandatory: true },
+          { id: 'pest_v5', task: 'Capture Before & After treatment photos', standard: 'Photos of applied gel bait dots and treated perimeters', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'pest_c1', task: 'All requested rooms, kitchen & bathrooms treated', standard: 'Gel baiting and spray applied across designated zones', mandatory: true },
+          { id: 'pest_c2', task: 'Pest safety precautions and ventilation instructions explained', standard: 'Technician advised on drying time and precautions', mandatory: true },
+          { id: 'pest_c3', task: 'No stains or damage caused to furniture or painted walls', standard: 'Spotless application on targeted crevices', mandatory: true },
+          { id: 'pest_c4', task: 'Food items and utensils were properly covered before spray', standard: 'Safety protocols observed by technician', mandatory: true },
+          { id: 'pest_c5', task: 'Warranty card / follow-up treatment timeline provided', standard: 'Service schedule and warranty terms explained', mandatory: true },
+        ],
+        items: []
       },
       plumbing: {
         categoryKey: 'plumbing',
@@ -8104,13 +8148,21 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-wrench',
         color: '#3b82f6',
         order: 4,
-        items: [
-          { id: 'plumb_1', task: 'Inspect pipeline joints, valves & pressure test', standard: 'Trace origin of leakage or water hammer issues', mandatory: true },
-          { id: 'plumb_2', task: 'Isolate main water line & disassemble faulty fittings', standard: 'Shut off isolation angle cocks before unthreading', mandatory: true },
-          { id: 'plumb_3', task: 'Replace worn washers, seals, cartridges or pipes', standard: 'Fit ISI certified CPVC/brass fittings with Teflon seal', mandatory: true },
-          { id: 'plumb_4', task: 'Re-pressurize system & verify zero leaks', standard: 'Test under full mains pressure with dry tissue check', mandatory: true },
-          { id: 'plumb_5', task: 'Capture Before & After repair photos', standard: 'Clear photos of defective piece and finished joint', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'plumb_v1', task: 'Inspect pipeline joints, valves & pressure test', standard: 'Trace origin of leakage or water hammer issues', mandatory: true },
+          { id: 'plumb_v2', task: 'Isolate main water line & disassemble faulty fittings', standard: 'Shut off isolation angle cocks before unthreading', mandatory: true },
+          { id: 'plumb_v3', task: 'Replace worn washers, seals, cartridges or pipes', standard: 'Fit ISI certified CPVC/brass fittings with Teflon seal', mandatory: true },
+          { id: 'plumb_v4', task: 'Re-pressurize system & verify zero leaks', standard: 'Test under full mains pressure with dry tissue check', mandatory: true },
+          { id: 'plumb_v5', task: 'Capture Before & After repair photos', standard: 'Clear photos of defective piece and finished joint', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'plumb_c1', task: 'Leakage completely stopped under normal water pressure', standard: 'No dripping or seepage around repaired fitting', mandatory: true },
+          { id: 'plumb_c2', task: 'Smooth water flow from taps, showers or flush', standard: 'Full water flow and proper drainage observed', mandatory: true },
+          { id: 'plumb_c3', task: 'Replaced parts shown to customer with bill/packaging', standard: 'Customer verified old defective parts replaced', mandatory: true },
+          { id: 'plumb_c4', task: 'No collateral damage to wall tiles or surrounding fixtures', standard: 'Clean fitting installation', mandatory: true },
+          { id: 'plumb_c5', task: 'Work area mopped dry and debris cleared', standard: 'Floor dried and old packing materials removed', mandatory: true },
+        ],
+        items: []
       },
       electrical: {
         categoryKey: 'electrical',
@@ -8119,13 +8171,21 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-bolt',
         color: '#f59e0b',
         order: 5,
-        items: [
-          { id: 'elec_1', task: 'Voltage & circuit continuity safety check', standard: 'De-energize main MCB before touching exposed terminals', mandatory: true },
-          { id: 'elec_2', task: 'Inspect wiring insulation and terminal tightness', standard: 'Verify copper gauges, zero melt marks or loose screws', mandatory: true },
-          { id: 'elec_3', task: 'Replace or repair malfunctioning electrical components', standard: 'Install rated switches, sockets or relays cleanly', mandatory: true },
-          { id: 'elec_4', task: 'Test load capacity and grounding safety', standard: 'Measure phase-to-neutral 230V and neutral-to-earth < 2V', mandatory: true },
-          { id: 'elec_5', task: 'Capture Before & After service photos', standard: 'Photos of open junction box and finished clean plate', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'elec_v1', task: 'Voltage & circuit continuity safety check', standard: 'De-energize main MCB before touching exposed terminals', mandatory: true },
+          { id: 'elec_v2', task: 'Inspect wiring insulation and terminal tightness', standard: 'Verify copper gauges, zero melt marks or loose screws', mandatory: true },
+          { id: 'elec_v3', task: 'Replace or repair malfunctioning electrical components', standard: 'Install rated switches, sockets or relays cleanly', mandatory: true },
+          { id: 'elec_v4', task: 'Test load capacity and grounding safety', standard: 'Measure phase-to-neutral 230V and neutral-to-earth < 2V', mandatory: true },
+          { id: 'elec_v5', task: 'Capture Before & After service photos', standard: 'Photos of open junction box and finished clean plate', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'elec_c1', task: 'Appliance, light or switchboard working properly', standard: 'Tested multiple switches and verified smooth operation', mandatory: true },
+          { id: 'elec_c2', task: 'No flickering, sparks or burning odor during load test', standard: 'Run under continuous power for 3 minutes safely', mandatory: true },
+          { id: 'elec_c3', task: 'Switch plate, screws and wiring neatly aligned', standard: 'Flush mounting with clean faceplate', mandatory: true },
+          { id: 'elec_c4', task: 'Main power MCB restored safely after work', standard: 'All household circuits functional', mandatory: true },
+          { id: 'elec_c5', task: 'Old wiring scraps and burnt parts cleared from site', standard: 'No exposed copper wires or trash left behind', mandatory: true },
+        ],
+        items: []
       },
       cleaning: {
         categoryKey: 'cleaning',
@@ -8134,14 +8194,23 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-sparkles',
         color: '#10b981',
         order: 6,
-        items: [
-          { id: 'clean_1', task: 'Inspect rooms, surfaces & high-touch areas', standard: 'Map cleaning order from dry dusting to deep wet scrubbing', mandatory: true },
-          { id: 'clean_2', task: 'Dusting, vacuuming & deep scrubbing of floors', standard: 'Use HEPA vacuum and microfiber mop pads', mandatory: true },
-          { id: 'clean_3', task: 'Kitchen counter, sink & appliance degreasing', standard: 'Dissolve oil residue from chimneys, tiles & countertops', mandatory: true },
-          { id: 'clean_4', task: 'Bathroom sanitation & tile descaling', standard: 'Descale hard water stains from glass, taps & tiles', mandatory: true },
-          { id: 'clean_5', task: 'Capture Before & After service proof photos', standard: 'Before/after angles of each designated zone', mandatory: true },
-          { id: 'clean_6', task: 'Final walkthrough & customer satisfaction review', standard: 'Inspect all areas with customer and obtain approval', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'clean_v1', task: 'Inspect rooms, surfaces & high-touch areas', standard: 'Map cleaning order from dry dusting to deep wet scrubbing', mandatory: true },
+          { id: 'clean_v2', task: 'Dusting, vacuuming & deep scrubbing of floors', standard: 'Use HEPA vacuum and microfiber mop pads', mandatory: true },
+          { id: 'clean_v3', task: 'Kitchen counter, sink & appliance degreasing', standard: 'Dissolve oil residue from chimneys, tiles & countertops', mandatory: true },
+          { id: 'clean_v4', task: 'Bathroom sanitation & tile descaling', standard: 'Descale hard water stains from glass, taps & tiles', mandatory: true },
+          { id: 'clean_v5', task: 'Capture Before & After service proof photos', standard: 'Before/after angles of each designated zone', mandatory: true },
+          { id: 'clean_v6', task: 'Final walkthrough & customer satisfaction review', standard: 'Inspect all areas with customer and obtain approval', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'clean_c1', task: 'Floors thoroughly swept, vacuumed and mopped', standard: 'Zero visible dust, hair or shoe footprints', mandatory: true },
+          { id: 'clean_c2', task: 'Kitchen surfaces, countertop and sink grease-free', standard: 'Clean, non-sticky surfaces with fresh scent', mandatory: true },
+          { id: 'clean_c3', task: 'Bathroom tiles, toilet bowl and taps disinfected and descaled', standard: 'Gleaming fixtures and spotless tiles', mandatory: true },
+          { id: 'clean_c4', task: 'Mirrors, glass panels and window sills wiped clean', standard: 'Streak-free transparent glass surfaces', mandatory: true },
+          { id: 'clean_c5', task: 'Dustbins emptied and trash bags placed appropriately', standard: 'All waste disposed per household rules', mandatory: true },
+          { id: 'clean_c6', task: 'Personal belongings and furniture handled with care', standard: 'Nothing broken or misplaced', mandatory: true },
+        ],
+        items: []
       },
       general: {
         categoryKey: 'general',
@@ -8150,19 +8219,64 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-screwdriver-wrench',
         color: '#6366f1',
         order: 7,
-        items: [
-          { id: 'gen_1', task: 'Initial pre-service inspection & safety audit', standard: 'Verify scope of request and review plan with customer', mandatory: true },
-          { id: 'gen_2', task: 'Execute core service procedures with calibrated tools', standard: 'Follow standard industry trade practice and safety wear', mandatory: true },
-          { id: 'gen_3', task: 'Inspect and verify operational quality', standard: 'Perform live function test under normal operating conditions', mandatory: true },
-          { id: 'gen_4', task: 'Capture Before & After work verification photos', standard: 'Clear photos confirming proper repair completion', mandatory: true },
-          { id: 'gen_5', task: 'Customer demonstration & clean site handover', standard: 'Demonstrate working condition and clean up all debris', mandatory: true },
-        ]
+        vendorChecklist: [
+          { id: 'gen_v1', task: 'Initial pre-service inspection & safety audit', standard: 'Verify scope of request and review plan with customer', mandatory: true },
+          { id: 'gen_v2', task: 'Execute core service procedures with calibrated tools', standard: 'Follow standard industry trade practice and safety wear', mandatory: true },
+          { id: 'gen_v3', task: 'Inspect and verify operational quality', standard: 'Perform live function test under normal operating conditions', mandatory: true },
+          { id: 'gen_v4', task: 'Capture Before & After work verification photos', standard: 'Clear photos confirming proper repair completion', mandatory: true },
+          { id: 'gen_v5', task: 'Customer demonstration & clean site handover', standard: 'Demonstrate working condition and clean up all debris', mandatory: true },
+        ],
+        customerChecklist: [
+          { id: 'gen_c1', task: 'Repaired item/fitting functions smoothly as expected', standard: 'Tested function with technician on site', mandatory: true },
+          { id: 'gen_c2', task: 'Work was executed as per discussion and agreed scope', standard: 'Satisfactory repair without shortcuts', mandatory: true },
+          { id: 'gen_c3', task: 'All screws, hinges and fixtures securely anchored', standard: 'Sturdy and stable assembly', mandatory: true },
+          { id: 'gen_c4', task: 'Workplace thoroughly swept and cleaned', standard: 'Zero dust, wood shavings or metal scraps left', mandatory: true },
+          { id: 'gen_c5', task: 'Technician demonstrated proper operation before departure', standard: 'Clear walkthrough provided by technician', mandatory: true },
+        ],
+        items: []
       }
     };
 
+    // Ensure backwards compatibility for items alias
+    Object.keys(DEFAULT_SERVICE_CHECKLISTS).forEach(k => {
+      DEFAULT_SERVICE_CHECKLISTS[k].items = [...DEFAULT_SERVICE_CHECKLISTS[k].vendorChecklist];
+    });
+
     window._activeChecklistCategoryKey = 'ro';
+    window._activeChecklistType = 'vendor'; // 'vendor' | 'customer'
     window._allChecklistCategories = {};
     window._simChecklistDone = [];
+    window._simCustomerChecklistDone = [];
+    window._simStars = 5;
+
+    window.switchChecklistType = function(type) {
+      window._activeChecklistType = type;
+      renderServices('checklists');
+    };
+
+    window.onChecklistRoleChange = function(role) {
+      const typeInput = document.getElementById('chkItemType');
+      if (typeInput) typeInput.value = role;
+      const isVendor = role === 'vendor';
+      const vLabel = document.getElementById('chkRoleVendorLabel');
+      const cLabel = document.getElementById('chkRoleCustomerLabel');
+      if (vLabel && cLabel) {
+        vLabel.style.borderColor = isVendor ? '#10b981' : '#cbd5e1';
+        vLabel.style.background = isVendor ? '#f0fdf4' : '#ffffff';
+        cLabel.style.borderColor = !isVendor ? '#f59e0b' : '#cbd5e1';
+        cLabel.style.background = !isVendor ? '#fffbeb' : '#ffffff';
+      }
+      const taskLabel = document.getElementById('chkItemTaskLabel');
+      const taskHelp = document.getElementById('chkItemTaskHelp');
+      const stdLabel = document.getElementById('chkItemStandardLabel');
+      const stdHelp = document.getElementById('chkItemStandardHelp');
+      const mandLabel = document.getElementById('chkItemMandatoryLabel');
+      if (taskLabel) taskLabel.innerText = isVendor ? 'Technician SOP Task Title *' : 'Customer Verification Checkpoint *';
+      if (taskHelp) taskHelp.innerText = isVendor ? 'Displayed to technicians on their active service checklist' : 'Displayed to customers on the Rate & Review screen';
+      if (stdLabel) stdLabel.innerText = isVendor ? 'Quality Benchmark / Expected Standard Note' : 'Customer Verification Guidance / Criteria';
+      if (stdHelp) stdHelp.innerText = isVendor ? 'Provides SOP guidance on what technician must verify' : 'Guidance on how customer verifies this checkpoint';
+      if (mandLabel) mandLabel.innerText = isVendor ? 'Required for service submission' : 'Required customer check';
+    };
 
     window.renderChecklistsManagerView = async function(container) {
       container.innerHTML = `
@@ -8194,6 +8308,19 @@ window.loadActivityFeed = async function() {
         categories = JSON.parse(JSON.stringify(DEFAULT_SERVICE_CHECKLISTS));
       }
 
+      // Normalize each category to ensure both vendorChecklist and customerChecklist exist
+      Object.keys(categories).forEach(k => {
+        const c = categories[k];
+        const def = DEFAULT_SERVICE_CHECKLISTS[k] || {};
+        if (!Array.isArray(c.vendorChecklist) || c.vendorChecklist.length === 0) {
+          c.vendorChecklist = Array.isArray(c.items) && c.items.length > 0 ? c.items : (def.vendorChecklist || []);
+        }
+        if (!Array.isArray(c.customerChecklist) || c.customerChecklist.length === 0) {
+          c.customerChecklist = def.customerChecklist ? [...def.customerChecklist] : [];
+        }
+        c.items = c.vendorChecklist;
+      });
+
       window._allChecklistCategories = categories;
 
       // Ensure active category key is valid
@@ -8209,17 +8336,24 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-list-check',
         color: '#10b981',
         order: 1,
+        vendorChecklist: [],
+        customerChecklist: [],
         items: []
       };
 
-      const items = Array.isArray(activeCat.items) ? activeCat.items : [];
-      const totalSteps = items.length;
+      const vendorItems = Array.isArray(activeCat.vendorChecklist) ? activeCat.vendorChecklist : [];
+      const customerItems = Array.isArray(activeCat.customerChecklist) ? activeCat.customerChecklist : [];
+
+      const currentType = window._activeChecklistType || 'vendor';
+      const isVendorTab = currentType === 'vendor';
+      const currentItems = isVendorTab ? vendorItems : customerItems;
+      const totalSteps = currentItems.length;
 
       // Mobile simulator simulation state initialization
       if (!window._simChecklistDoneCategory || window._simChecklistDoneCategory !== window._activeChecklistCategoryKey) {
         window._simChecklistDoneCategory = window._activeChecklistCategoryKey;
-        // Default simulation to all completed to match user's screenshot (6/6)
-        window._simChecklistDone = items.map(it => it.task);
+        window._simChecklistDone = vendorItems.map(it => it.task);
+        window._simCustomerChecklistDone = customerItems.map(it => it.task);
       }
 
       container.innerHTML = `
@@ -8233,7 +8367,7 @@ window.loadActivityFeed = async function() {
                 </div>
                 <div>
                   <h1 style="font-size:22px; font-weight:800; color:#0f172a; margin:0;">Service Quality Checklists</h1>
-                  <p style="font-size:13px; color:#64748b; margin-top:2px;">Customize mandatory technician SOP checklists, add or remove tasks, and reorder steps. Live-synced to mobile apps.</p>
+                  <p style="font-size:13px; color:#64748b; margin-top:2px;">Dual fixed &amp; editable checklists per service: Technician SOP Execution &amp; Customer Review Verification.</p>
                 </div>
               </div>
             </div>
@@ -8241,15 +8375,15 @@ window.loadActivityFeed = async function() {
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               ${!isFromFirestore ? `
                 <button onclick="seedDefaultChecklists()" class="btn-primary-action" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:9px 16px; font-weight:700; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
-                  <i class="fa-solid fa-cloud-arrow-up"></i> Seed Checklists to Firestore
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Seed Standard Checklists to Firestore
                 </button>
               ` : `
                 <button onclick="seedDefaultChecklists(true)" class="btn-outline-action" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:9px 14px; font-weight:700; font-size:12px; color:#475569; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
                   <i class="fa-solid fa-rotate"></i> Restore Standard Checklists
                 </button>
               `}
-              <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}')" class="btn-primary-action" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:9px 18px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 2px 4px rgba(16,185,129,0.25);">
-                <i class="fa-solid fa-plus"></i> Add Checklist Task
+              <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}', '${currentType}')" class="btn-primary-action" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:9px 18px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 2px 4px rgba(16,185,129,0.25);">
+                <i class="fa-solid fa-plus"></i> Add ${isVendorTab ? 'Technician Step' : 'Customer Check'}
               </button>
               <button onclick="openAddChecklistCategoryModal()" class="btn-outline-action" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:9px 16px; font-weight:700; font-size:12.5px; color:#0f172a; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
                 <i class="fa-solid fa-folder-plus" style="color:#10b981;"></i> New Category
@@ -8262,15 +8396,37 @@ window.loadActivityFeed = async function() {
             ${catKeys.map(k => {
               const c = categories[k];
               const isActive = k === window._activeChecklistCategoryKey;
-              const itemCount = (c.items || []).length;
+              const vCount = (c.vendorChecklist || c.items || []).length;
+              const cCount = (c.customerChecklist || []).length;
               return `
                 <button onclick="switchChecklistCategory('${k}')" style="display:flex; align-items:center; gap:8px; padding:9px 16px; border-radius:10px; font-size:13px; font-weight:${isActive ? '800' : '600'}; background:${isActive ? (c.color || '#10b981') : '#f8fafc'}; color:${isActive ? '#ffffff' : '#475569'}; border:${isActive ? 'none' : '1px solid #e2e8f0'}; cursor:pointer; white-space:nowrap; transition:all 0.15s ease;">
                   <i class="${c.icon || 'fa-solid fa-list-check'}"></i>
                   <span>${c.categoryName || k.toUpperCase()}</span>
-                  <span style="font-size:11px; padding:2px 7px; border-radius:12px; background:${isActive ? 'rgba(255,255,255,0.28)' : '#e2e8f0'}; color:${isActive ? '#ffffff' : '#64748b'}; font-weight:700;">${itemCount}</span>
+                  <span style="font-size:11px; padding:2px 7px; border-radius:12px; background:${isActive ? 'rgba(255,255,255,0.28)' : '#e2e8f0'}; color:${isActive ? '#ffffff' : '#64748b'}; font-weight:700;">${vCount + cCount}</span>
                 </button>
               `;
             }).join('')}
+          </div>
+
+          <!-- ── DUAL CHECKLIST SELECTOR TABS (Vendor SOP vs Customer Verification) ── -->
+          <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="display:flex; background:#f1f5f9; padding:4px; border-radius:10px; gap:4px; border:1px solid #e2e8f0;">
+              <button onclick="switchChecklistType('vendor')" style="display:flex; align-items:center; gap:8px; padding:9px 18px; border-radius:8px; border:none; cursor:pointer; font-size:13px; font-weight:800; transition:all 0.15s ease; background:${isVendorTab ? '#10b981' : 'transparent'}; color:${isVendorTab ? '#ffffff' : '#475569'}; box-shadow:${isVendorTab ? '0 2px 4px rgba(16,185,129,0.25)' : 'none'};">
+                <i class="fa-solid fa-user-gear"></i>
+                <span>1. Vendor / Technician SOP</span>
+                <span style="font-size:11px; padding:2px 7px; border-radius:10px; background:${isVendorTab ? 'rgba(255,255,255,0.25)' : '#e2e8f0'}; color:${isVendorTab ? '#ffffff' : '#64748b'}; font-weight:800;">${vendorItems.length}</span>
+              </button>
+              <button onclick="switchChecklistType('customer')" style="display:flex; align-items:center; gap:8px; padding:9px 18px; border-radius:8px; border:none; cursor:pointer; font-size:13px; font-weight:800; transition:all 0.15s ease; background:${!isVendorTab ? '#10b981' : 'transparent'}; color:${!isVendorTab ? '#ffffff' : '#475569'}; box-shadow:${!isVendorTab ? '0 2px 4px rgba(16,185,129,0.25)' : 'none'};">
+                <i class="fa-solid fa-star"></i>
+                <span>2. Customer Review &amp; Rating Checklist</span>
+                <span style="font-size:11px; padding:2px 7px; border-radius:10px; background:${!isVendorTab ? 'rgba(255,255,255,0.25)' : '#e2e8f0'}; color:${!isVendorTab ? '#ffffff' : '#64748b'}; font-weight:800;">${customerItems.length}</span>
+              </button>
+            </div>
+
+            <div style="font-size:12.5px; color:#64748b; display:flex; align-items:center; gap:8px;">
+              <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+              <span>Editing: <strong style="color:#0f172a;">${isVendorTab ? 'Technician Execution Checkpoints' : 'Customer Quality Verification Checkpoints'}</strong></span>
+            </div>
           </div>
 
           <!-- Main Two-Column Layout -->
@@ -8289,9 +8445,11 @@ window.loadActivityFeed = async function() {
                       <span style="font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px; background:#f1f5f9; color:#475569; font-family:monospace;">key: ${activeCat.categoryKey}</span>
                     </div>
                     <div style="font-size:12px; color:#64748b; margin-top:4px;">
-                      <span>Matches services containing: <strong>${Array.isArray(activeCat.serviceTypes) ? activeCat.serviceTypes.join(', ') : (activeCat.serviceTypes || activeCat.categoryKey)}</strong></span>
+                      <span>Tech Steps: <strong>${vendorItems.length}</strong></span>
                       <span style="margin:0 6px;">•</span>
-                      <span>Total Checkpoints: <strong>${totalSteps}</strong></span>
+                      <span>Customer Checks: <strong>${customerItems.length}</strong></span>
+                      <span style="margin:0 6px;">•</span>
+                      <span>Matches: <strong>${Array.isArray(activeCat.serviceTypes) ? activeCat.serviceTypes.join(', ') : (activeCat.serviceTypes || activeCat.categoryKey)}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -8308,27 +8466,38 @@ window.loadActivityFeed = async function() {
                 </div>
               </div>
 
+              <!-- Context Help Banner -->
+              <div style="padding:12px 16px; border-radius:10px; border:1px solid ${isVendorTab ? '#bbf7d0' : '#fde68a'}; background:${isVendorTab ? '#f0fdf4' : '#fffbeb'}; display:flex; align-items:center; gap:10px;">
+                <i class="${isVendorTab ? 'fa-solid fa-user-gear' : 'fa-solid fa-circle-check'}" style="color:${isVendorTab ? '#16a34a' : '#d97706'}; font-size:16px;"></i>
+                <div style="font-size:12.5px; color:${isVendorTab ? '#14532d' : '#78350f'};">
+                  ${isVendorTab
+                    ? '<strong>Technician Execution SOP Checklist:</strong> Tasks vendors must complete and mark in the Vendor App before submitting service proofs.'
+                    : '<strong>Customer Verification Checklist:</strong> Checkpoints displayed to customers on the Rate & Review screen during Stage 2 to confirm work quality before bill payment.'
+                  }
+                </div>
+              </div>
+
               <!-- Checklist Items Container -->
               <div style="display:flex; flex-direction:column; gap:10px;">
-                ${items.length === 0 ? `
+                ${currentItems.length === 0 ? `
                   <div style="background:#ffffff; border:2px dashed #cbd5e1; border-radius:14px; padding:36px; text-align:center;">
                     <i class="fa-solid fa-clipboard-list" style="font-size:36px; color:#94a3b8;"></i>
-                    <h3 style="font-size:16px; font-weight:800; color:#0f172a; margin-top:10px;">No Checkpoints Configured</h3>
-                    <p style="font-size:13px; color:#64748b; max-width:400px; margin:6px auto 16px;">This service category does not have any checklist tasks yet. Add mandatory tasks for technicians to verify.</p>
-                    <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}')" class="btn-primary-action" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:9px 20px; font-weight:700; font-size:13px; cursor:pointer;">
-                      <i class="fa-solid fa-plus"></i> Add First Checklist Task
+                    <h3 style="font-size:16px; font-weight:800; color:#0f172a; margin-top:10px;">No ${isVendorTab ? 'Technician' : 'Customer'} Steps Configured</h3>
+                    <p style="font-size:13px; color:#64748b; max-width:400px; margin:6px auto 16px;">Add mandatory checkpoint tasks for ${isVendorTab ? 'technicians to execute on site' : 'customers to verify during review'}.</p>
+                    <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}', '${currentType}')" class="btn-primary-action" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:9px 20px; font-weight:700; font-size:13px; cursor:pointer;">
+                      <i class="fa-solid fa-plus"></i> Add First Checkpoint
                     </button>
                   </div>
-                ` : items.map((item, idx) => {
+                ` : currentItems.map((item, idx) => {
                   const isFirst = idx === 0;
-                  const isLast = idx === items.length - 1;
+                  const isLast = idx === currentItems.length - 1;
                   const stepNum = idx + 1;
                   return `
                     <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; box-shadow:0 1px 3px rgba(0,0,0,0.02); display:flex; align-items:flex-start; gap:14px; transition:box-shadow 0.15s ease;">
                       <!-- Step Badge & Check Icon -->
                       <div style="display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0;">
-                        <div style="width:36px; height:36px; border-radius:10px; background:#ecfdf5; border:1px solid #a7f3d0; display:flex; align-items:center; justify-content:center; color:#059669; font-size:16px;">
-                          <i class="fa-solid fa-circle-check"></i>
+                        <div style="width:36px; height:36px; border-radius:10px; background:${isVendorTab ? '#ecfdf5' : '#fffbeb'}; border:1px solid ${isVendorTab ? '#a7f3d0' : '#fde68a'}; display:flex; align-items:center; justify-content:center; color:${isVendorTab ? '#059669' : '#d97706'}; font-size:16px;">
+                          <i class="${isVendorTab ? 'fa-solid fa-circle-check' : 'fa-solid fa-star'}"></i>
                         </div>
                         <span style="font-size:11px; font-weight:800; color:#64748b;">Step ${stepNum}</span>
                       </div>
@@ -8339,7 +8508,7 @@ window.loadActivityFeed = async function() {
                           <h4 style="font-size:14.5px; font-weight:800; color:#0f172a; margin:0; line-height:1.4;">${item.task}</h4>
                           ${item.mandatory !== false ? `
                             <span style="font-size:10.5px; font-weight:800; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; padding:2px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;">
-                              <i class="fa-solid fa-lock" style="font-size:9px;"></i> Mandatory Gate
+                              <i class="fa-solid fa-lock" style="font-size:9px;"></i> Mandatory
                             </span>
                           ` : `
                             <span style="font-size:10.5px; font-weight:700; background:#f8fafc; color:#64748b; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px;">
@@ -8349,8 +8518,8 @@ window.loadActivityFeed = async function() {
                         </div>
 
                         ${item.standard ? `
-                          <div style="margin-top:6px; font-size:12.5px; color:#475569; background:#f8fafc; border-left:3px solid #10b981; padding:6px 10px; border-radius:4px; display:flex; align-items:center; gap:6px;">
-                            <i class="fa-solid fa-shield-halved" style="color:#10b981; font-size:11px;"></i>
+                          <div style="margin-top:6px; font-size:12.5px; color:#475569; background:#f8fafc; border-left:3px solid ${isVendorTab ? '#10b981' : '#f59e0b'}; padding:6px 10px; border-radius:4px; display:flex; align-items:center; gap:6px;">
+                            <i class="${isVendorTab ? 'fa-solid fa-shield-halved' : 'fa-solid fa-circle-info'}" style="color:${isVendorTab ? '#10b981' : '#f59e0b'}; font-size:11px;"></i>
                             <span><strong>Standard:</strong> ${item.standard}</span>
                           </div>
                         ` : ''}
@@ -8358,16 +8527,16 @@ window.loadActivityFeed = async function() {
 
                       <!-- Actions: Move Up/Down, Edit, Delete -->
                       <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                        <button onclick="moveChecklistItem('${activeCat.categoryKey}', '${item.id}', 'up')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:${isFirst ? 'not-allowed' : 'pointer'}; opacity:${isFirst ? '0.35' : '1'};" ${isFirst ? 'disabled' : ''} title="Move Up">
+                        <button onclick="moveChecklistItem('${activeCat.categoryKey}', '${item.id}', 'up', '${currentType}')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:${isFirst ? 'not-allowed' : 'pointer'}; opacity:${isFirst ? '0.35' : '1'};" ${isFirst ? 'disabled' : ''} title="Move Up">
                           <i class="fa-solid fa-arrow-up"></i>
                         </button>
-                        <button onclick="moveChecklistItem('${activeCat.categoryKey}', '${item.id}', 'down')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:${isLast ? 'not-allowed' : 'pointer'}; opacity:${isLast ? '0.35' : '1'};" ${isLast ? 'disabled' : ''} title="Move Down">
+                        <button onclick="moveChecklistItem('${activeCat.categoryKey}', '${item.id}', 'down', '${currentType}')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:${isLast ? 'not-allowed' : 'pointer'}; opacity:${isLast ? '0.35' : '1'};" ${isLast ? 'disabled' : ''} title="Move Down">
                           <i class="fa-solid fa-arrow-down"></i>
                         </button>
-                        <button onclick="openEditChecklistItemModal('${activeCat.categoryKey}', '${item.id}')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#0284c7; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer;" title="Edit Task">
+                        <button onclick="openEditChecklistItemModal('${activeCat.categoryKey}', '${item.id}', '${currentType}')" class="btn-sm-action" style="background:#f8fafc; border:1px solid #cbd5e1; color:#0284c7; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer;" title="Edit Step">
                           <i class="fa-solid fa-pen-to-square"></i>
                         </button>
-                        <button onclick="deleteChecklistItem('${activeCat.categoryKey}', '${item.id}')" class="btn-sm-action" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer;" title="Delete Task">
+                        <button onclick="deleteChecklistItem('${activeCat.categoryKey}', '${item.id}', '${currentType}')" class="btn-sm-action" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:6px; width:30px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; font-size:12px; cursor:pointer;" title="Delete Step">
                           <i class="fa-solid fa-trash-can"></i>
                         </button>
                       </div>
@@ -8378,8 +8547,8 @@ window.loadActivityFeed = async function() {
 
               <!-- Quick Add Task Footer Link -->
               <div style="display:flex; justify-content:center; margin-top:6px;">
-                <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}')" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 24px; font-size:13px; font-weight:700; color:#10b981; cursor:pointer; display:inline-flex; align-items:center; gap:8px; width:100%; justify-content:center;">
-                  <i class="fa-solid fa-plus-circle"></i> Add Another Checklist Checkpoint to ${activeCat.categoryName}
+                <button onclick="openAddChecklistItemModal('${activeCat.categoryKey}', '${currentType}')" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px 24px; font-size:13px; font-weight:700; color:#10b981; cursor:pointer; display:inline-flex; align-items:center; gap:8px; width:100%; justify-content:center;">
+                  <i class="fa-solid fa-plus-circle"></i> Add Another Step to ${activeCat.categoryName} (${isVendorTab ? 'Vendor' : 'Customer'})
                 </button>
               </div>
             </div>
@@ -8397,81 +8566,155 @@ window.loadActivityFeed = async function() {
                   </div>
                 </div>
 
-                <!-- Simulated Mobile Screen Content (Matching Screenshot) -->
+                <!-- Simulated Mobile Screen Content -->
                 <div style="background:#f8fafc; border-radius:24px; overflow:hidden; border:1px solid #1e293b; max-height:640px; display:flex; flex-direction:column;">
-                  <!-- Mobile Header -->
-                  <div style="background:#ffffff; padding:12px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;"></span>
-                      <span style="font-size:11.5px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">ACTIVE SERVICE</span>
-                    </div>
-                    <span style="background:#fee2e2; color:#dc2626; font-size:10px; font-weight:900; padding:2px 7px; border-radius:4px; letter-spacing:0.5px;">
-                      <i class="fa-solid fa-triangle-exclamation"></i> SOS
-                    </span>
-                  </div>
-
-                  <!-- Mobile Scrollable Body -->
-                  <div style="padding:12px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1;">
-                    <!-- Mini Service Card -->
-                    <div style="background:#0f172a; border-radius:12px; padding:12px; color:#fff;">
-                      <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <span style="background:rgba(255,255,255,0.12); color:#38bdf8; font-size:10px; font-weight:800; padding:2px 8px; border-radius:12px;">
-                          <i class="${activeCat.icon || 'fa-solid fa-wrench'}"></i> ${activeCat.categoryName.replace(' Service', '')}
-                        </span>
-                        <span style="font-size:11.5px; font-weight:800; color:#f8fafc;">₹399</span>
+                  ${isVendorTab ? `
+                    <!-- ── VENDOR APP SIMULATOR ── -->
+                    <div style="background:#ffffff; padding:12px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block;"></span>
+                        <span style="font-size:11.5px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">VENDOR APP • ACTIVE SERVICE</span>
                       </div>
-                      <div style="font-size:13.5px; font-weight:800; color:#f8fafc; margin-top:6px;">Standard Service Package</div>
-                      <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">Customer: Urban Helpers • Salem</div>
+                      <span style="background:#fee2e2; color:#dc2626; font-size:10px; font-weight:900; padding:2px 7px; border-radius:4px; letter-spacing:0.5px;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> SOS
+                      </span>
                     </div>
 
-                    <!-- Mini Audio Proof Card -->
-                    <div style="background:#ffffff; border:1px solid #fecdd3; border-radius:12px; padding:10px; background:#fff1f2;">
-                      <div style="display:flex; align-items:center; gap:6px; color:#9f1239; font-size:10.5px; font-weight:800;">
-                        <span style="width:7px; height:7px; border-radius:50%; background:#e11d48; display:inline-block; animation:pulse 1.5s infinite;"></span>
-                        <span>Automatic Voice Recording Active</span>
-                      </div>
-                      <div style="font-size:9.5px; color:#be123c; margin-top:2px;">Recording in background • Auto-saves upon completion</div>
-                    </div>
-
-                    <!-- Dynamic Service Checklist Card (Screenshot Replica) -->
-                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-                      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                        <div style="display:flex; align-items:center; gap:6px;">
-                          <i class="fa-solid fa-square-check" style="color:#0f172a; font-size:13px;"></i>
-                          <span style="font-size:11px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">
-                            SERVICE CHECKLIST (${window._simChecklistDone.length}/${items.length})
+                    <div style="padding:12px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1;">
+                      <!-- Mini Service Card -->
+                      <div style="background:#0f172a; border-radius:12px; padding:12px; color:#fff;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                          <span style="background:rgba(255,255,255,0.12); color:#38bdf8; font-size:10px; font-weight:800; padding:2px 8px; border-radius:12px;">
+                            <i class="${activeCat.icon || 'fa-solid fa-wrench'}"></i> ${activeCat.categoryName.replace(' Service', '')}
                           </span>
+                          <span style="font-size:11.5px; font-weight:800; color:#f8fafc;">₹399</span>
+                        </div>
+                        <div style="font-size:13.5px; font-weight:800; color:#f8fafc; margin-top:6px;">Standard Service Package</div>
+                        <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">Customer: Urban Helpers • Salem</div>
+                      </div>
+
+                      <!-- Mini Audio Proof Card -->
+                      <div style="background:#ffffff; border:1px solid #fecdd3; border-radius:12px; padding:10px; background:#fff1f2;">
+                        <div style="display:flex; align-items:center; gap:6px; color:#9f1239; font-size:10.5px; font-weight:800;">
+                          <span style="width:7px; height:7px; border-radius:50%; background:#e11d48; display:inline-block; animation:pulse 1.5s infinite;"></span>
+                          <span>Automatic Voice Recording Active</span>
+                        </div>
+                        <div style="font-size:9.5px; color:#be123c; margin-top:2px;">Recording in background • Auto-saves upon submission</div>
+                      </div>
+
+                      <!-- Dynamic Vendor Checklist Card -->
+                      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                          <div style="display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-square-check" style="color:#0f172a; font-size:13px;"></i>
+                            <span style="font-size:11px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">
+                              TECHNICIAN SOP (${window._simChecklistDone.length}/${vendorItems.length})
+                            </span>
+                          </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:7px;">
+                          ${vendorItems.map((item, idx) => {
+                            const isDone = window._simChecklistDone.includes(item.task);
+                            return `
+                              <div onclick="toggleSimChecklistItem('${item.task.replace(/'/g, "\\'")}')" style="display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:10px; background:${isDone ? '#f0fdf4' : '#ffffff'}; border:1px solid ${isDone ? '#bbf7d0' : '#e2e8f0'}; cursor:pointer; transition:all 0.15s ease;">
+                                <div style="width:18px; height:18px; border-radius:4px; background:${isDone ? '#10b981' : '#f8fafc'}; border:1.5px solid ${isDone ? '#10b981' : '#cbd5e1'}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; flex-shrink:0;">
+                                  ${isDone ? '<i class="fa-solid fa-check"></i>' : ''}
+                                </div>
+                                <span style="font-size:11.5px; font-weight:${isDone ? '700' : '600'}; color:${isDone ? '#166534' : '#1e293b'}; text-decoration:${isDone ? 'line-through' : 'none'}; opacity:${isDone ? '0.9' : '1'}; flex:1; line-height:1.35;">
+                                  ${item.task}
+                                </span>
+                              </div>
+                            `;
+                          }).join('')}
                         </div>
                       </div>
 
-                      <div style="display:flex; flex-direction:column; gap:7px;">
-                        ${items.map((item, idx) => {
-                          const isDone = window._simChecklistDone.includes(item.task);
-                          return `
-                            <div onclick="toggleSimChecklistItem('${item.task.replace(/'/g, "\\'")}')" style="display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:10px; background:${isDone ? '#f0fdf4' : '#ffffff'}; border:1px solid ${isDone ? '#bbf7d0' : '#e2e8f0'}; cursor:pointer; transition:all 0.15s ease;">
-                              <div style="width:18px; height:18px; border-radius:4px; background:${isDone ? '#10b981' : '#f8fafc'}; border:1.5px solid ${isDone ? '#10b981' : '#cbd5e1'}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; flex-shrink:0;">
-                                ${isDone ? '<i class="fa-solid fa-check"></i>' : ''}
-                              </div>
-                              <span style="font-size:11.5px; font-weight:${isDone ? '700' : '600'}; color:${isDone ? '#166534' : '#1e293b'}; text-decoration:${isDone ? 'line-through' : 'none'}; opacity:${isDone ? '0.9' : '1'}; flex:1; line-height:1.35;">
-                                ${item.task}
-                              </span>
-                            </div>
-                          `;
-                        }).join('')}
+                      <!-- Submit for Customer Review Button -->
+                      <div style="margin-top:4px;">
+                        <button style="width:100%; padding:10px; background:#064e3b; color:#ffffff; border:none; border-radius:10px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;">
+                          <i class="fa-solid fa-paper-plane"></i> Submit for Customer Review
+                        </button>
                       </div>
                     </div>
-
-                    <!-- Complete Button -->
-                    <div style="margin-top:4px;">
-                      <button style="width:100%; padding:10px; background:#064e3b; color:#ffffff; border:none; border-radius:10px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;">
-                        <i class="fa-solid fa-circle-check"></i> Complete & Finalize Service
-                      </button>
+                  ` : `
+                    <!-- ── CUSTOMER APP SIMULATOR ── -->
+                    <div style="background:#ffffff; padding:12px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+                      <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="width:8px; height:8px; border-radius:50%; background:#f59e0b; display:inline-block;"></span>
+                        <span style="font-size:11.5px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">CUSTOMER APP • RATE &amp; REVIEW</span>
+                      </div>
+                      <span style="background:#ecfdf5; color:#047857; font-size:10px; font-weight:800; padding:2px 7px; border-radius:4px;">
+                        Stage 2
+                      </span>
                     </div>
-                  </div>
+
+                    <div style="padding:12px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; flex:1;">
+                      <!-- Technician Summary Card -->
+                      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px;">
+                        <div style="width:38px; height:38px; border-radius:50%; background:#ecfdf5; display:flex; align-items:center; justify-content:center; color:#10b981; font-size:18px;">
+                          <i class="fa-solid fa-user-shield"></i>
+                        </div>
+                        <div style="flex:1;">
+                          <div style="font-size:12.5px; font-weight:800; color:#0f172a;">Manarishi (Service Partner)</div>
+                          <div style="font-size:11px; color:#64748b;">${activeCat.categoryName}</div>
+                        </div>
+                        <div style="background:#fef3c7; color:#b45309; padding:2px 8px; border-radius:6px; font-size:11.5px; font-weight:800;">
+                          5.0 ★
+                        </div>
+                      </div>
+
+                      <!-- 5-Star Rating Card -->
+                      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:12px; text-align:center;">
+                        <div style="font-size:11.5px; font-weight:800; color:#0f172a; margin-bottom:6px;">How was your service experience?</div>
+                        <div style="display:flex; justify-content:center; gap:8px;">
+                          ${[1, 2, 3, 4, 5].map(st => `
+                            <span onclick="setSimStars(${st})" style="font-size:22px; color:${st <= window._simStars ? '#f59e0b' : '#cbd5e1'}; cursor:pointer;">★</span>
+                          `).join('')}
+                        </div>
+                      </div>
+
+                      <!-- Customer Verification Checklist Card -->
+                      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                          <div style="display:flex; align-items:center; gap:6px;">
+                            <i class="fa-solid fa-star" style="color:#f59e0b; font-size:12px;"></i>
+                            <span style="font-size:11px; font-weight:900; letter-spacing:0.5px; color:#0f172a;">
+                              VERIFY WORK COMPLETED (${window._simCustomerChecklistDone.length}/${customerItems.length})
+                            </span>
+                          </div>
+                        </div>
+                        <div style="font-size:10px; color:#64748b; margin-bottom:8px;">Confirm the technician completed each verification checkpoint:</div>
+
+                        <div style="display:flex; flex-direction:column; gap:7px;">
+                          ${customerItems.map((item, idx) => {
+                            const isDone = window._simCustomerChecklistDone.includes(item.task);
+                            return `
+                              <div onclick="toggleSimCustomerChecklistItem('${item.task.replace(/'/g, "\\'")}')" style="display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:10px; background:${isDone ? '#f0fdf4' : '#ffffff'}; border:1px solid ${isDone ? '#bbf7d0' : '#e2e8f0'}; cursor:pointer; transition:all 0.15s ease;">
+                                <div style="width:18px; height:18px; border-radius:4px; background:${isDone ? '#10b981' : '#f8fafc'}; border:1.5px solid ${isDone ? '#10b981' : '#cbd5e1'}; display:flex; align-items:center; justify-content:center; color:#fff; font-size:11px; flex-shrink:0;">
+                                  ${isDone ? '<i class="fa-solid fa-check"></i>' : ''}
+                                </div>
+                                <span style="font-size:11.5px; font-weight:${isDone ? '700' : '600'}; color:${isDone ? '#166534' : '#1e293b'}; flex:1; line-height:1.35;">
+                                  ${item.task}
+                                </span>
+                              </div>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+
+                      <!-- Submit Review Button -->
+                      <div style="margin-top:4px;">
+                        <button style="width:100%; padding:10px; background:#10b981; color:#ffffff; border:none; border-radius:10px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px;">
+                          <i class="fa-solid fa-check"></i> Submit Review &amp; View Bill
+                        </button>
+                      </div>
+                    </div>
+                  `}
 
                   <!-- Footer Simulator Status -->
                   <div style="background:#0f172a; padding:8px 12px; text-align:center; color:#94a3b8; font-size:10.5px;">
-                    <i class="fa-solid fa-bolt" style="color:#10b981;"></i> Real-Time Mobile App Simulator
+                    <i class="fa-solid fa-bolt" style="color:#10b981;"></i> Real-Time Mobile App Simulator (${isVendorTab ? 'Vendor View' : 'Customer View'})
                   </div>
                 </div>
               </div>
@@ -8486,6 +8729,11 @@ window.loadActivityFeed = async function() {
       renderServices('checklists');
     };
 
+    window.setSimStars = function(stars) {
+      window._simStars = stars;
+      renderServices('checklists');
+    };
+
     window.toggleSimChecklistItem = function(task) {
       if (!window._simChecklistDone) window._simChecklistDone = [];
       const idx = window._simChecklistDone.indexOf(task);
@@ -8493,6 +8741,17 @@ window.loadActivityFeed = async function() {
         window._simChecklistDone.splice(idx, 1);
       } else {
         window._simChecklistDone.push(task);
+      }
+      renderServices('checklists');
+    };
+
+    window.toggleSimCustomerChecklistItem = function(task) {
+      if (!window._simCustomerChecklistDone) window._simCustomerChecklistDone = [];
+      const idx = window._simCustomerChecklistDone.indexOf(task);
+      if (idx > -1) {
+        window._simCustomerChecklistDone.splice(idx, 1);
+      } else {
+        window._simCustomerChecklistDone.push(task);
       }
       renderServices('checklists');
     };
@@ -8555,7 +8814,9 @@ window.loadActivityFeed = async function() {
         icon,
         order,
         color,
-        items: existingCat.items || [],
+        vendorChecklist: existingCat.vendorChecklist || existingCat.items || [],
+        customerChecklist: existingCat.customerChecklist || [],
+        items: existingCat.vendorChecklist || existingCat.items || [],
         updatedAt: serverTimestamp(),
       };
 
@@ -8585,13 +8846,28 @@ window.loadActivityFeed = async function() {
       }
     };
 
-    window.openAddChecklistItemModal = function(catKey) {
+    window.openAddChecklistItemModal = function(catKey, type = 'vendor') {
       const c = (window._allChecklistCategories || {})[catKey];
-      const items = c && Array.isArray(c.items) ? c.items : [];
+      const targetType = type || window._activeChecklistType || 'vendor';
+      const items = c && targetType === 'customer'
+        ? (c.customerChecklist || [])
+        : (c ? (c.vendorChecklist || c.items || []) : []);
+
       document.getElementById('chkItemCategoryKey').value = catKey;
       document.getElementById('chkItemIsEdit').value = '0';
       document.getElementById('chkItemId').value = '';
-      document.getElementById('chkItemModalTitle').innerHTML = `<i class="fa-solid fa-list-check" style="color:#10b981;"></i> Add Task to ${c ? c.categoryName : 'Checklist'}`;
+      document.getElementById('chkItemType').value = targetType;
+
+      const vRadio = document.getElementById('chkRoleVendor');
+      const cRadio = document.getElementById('chkRoleCustomer');
+      if (targetType === 'customer') {
+        if (cRadio) cRadio.checked = true;
+      } else {
+        if (vRadio) vRadio.checked = true;
+      }
+      onChecklistRoleChange(targetType);
+
+      document.getElementById('chkItemModalTitle').innerHTML = `<i class="fa-solid fa-list-check" style="color:#10b981;"></i> Add ${targetType === 'customer' ? 'Customer Check' : 'Technician Step'} (${c ? c.categoryName : 'Checklist'})`;
       document.getElementById('chkItemTask').value = '';
       document.getElementById('chkItemStandard').value = '';
       document.getElementById('chkItemOrder').value = items.length + 1;
@@ -8599,17 +8875,31 @@ window.loadActivityFeed = async function() {
       document.getElementById('chkItemModal').style.display = 'flex';
     };
 
-    window.openEditChecklistItemModal = function(catKey, itemId) {
+    window.openEditChecklistItemModal = function(catKey, itemId, type = 'vendor') {
       const c = (window._allChecklistCategories || {})[catKey];
       if (!c) return;
-      const items = Array.isArray(c.items) ? c.items : [];
+      const targetType = type || window._activeChecklistType || 'vendor';
+      const items = targetType === 'customer'
+        ? (c.customerChecklist || [])
+        : (c.vendorChecklist || c.items || []);
       const item = items.find(it => it.id === itemId);
       if (!item) return;
 
       document.getElementById('chkItemCategoryKey').value = catKey;
       document.getElementById('chkItemIsEdit').value = '1';
       document.getElementById('chkItemId').value = itemId;
-      document.getElementById('chkItemModalTitle').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:#10b981;"></i> Edit Checklist Task`;
+      document.getElementById('chkItemType').value = targetType;
+
+      const vRadio = document.getElementById('chkRoleVendor');
+      const cRadio = document.getElementById('chkRoleCustomer');
+      if (targetType === 'customer') {
+        if (cRadio) cRadio.checked = true;
+      } else {
+        if (vRadio) vRadio.checked = true;
+      }
+      onChecklistRoleChange(targetType);
+
+      document.getElementById('chkItemModalTitle').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:#10b981;"></i> Edit ${targetType === 'customer' ? 'Customer Check' : 'Technician Step'}`;
       document.getElementById('chkItemTask').value = item.task || '';
       document.getElementById('chkItemStandard').value = item.standard || '';
       document.getElementById('chkItemOrder').value = items.indexOf(item) + 1;
@@ -8626,6 +8916,7 @@ window.loadActivityFeed = async function() {
       const catKey = document.getElementById('chkItemCategoryKey').value;
       const isEdit = document.getElementById('chkItemIsEdit').value === '1';
       const itemId = document.getElementById('chkItemId').value;
+      const targetType = document.getElementById('chkItemType').value || 'vendor';
       const task = document.getElementById('chkItemTask').value.trim();
       const standard = document.getElementById('chkItemStandard').value.trim();
       const mandatory = document.getElementById('chkItemMandatory').checked;
@@ -8643,10 +8934,15 @@ window.loadActivityFeed = async function() {
         icon: 'fa-solid fa-list-check',
         color: '#10b981',
         order: 1,
+        vendorChecklist: [],
+        customerChecklist: [],
         items: []
       };
 
-      let items = Array.isArray(c.items) ? [...c.items] : [];
+      const isCust = targetType === 'customer';
+      let items = isCust
+        ? (Array.isArray(c.customerChecklist) ? [...c.customerChecklist] : [])
+        : (Array.isArray(c.vendorChecklist) ? [...c.vendorChecklist] : (Array.isArray(c.items) ? [...c.items] : []));
 
       if (isEdit && itemId) {
         const idx = items.findIndex(it => it.id === itemId);
@@ -8659,7 +8955,7 @@ window.loadActivityFeed = async function() {
           };
         }
       } else {
-        const newId = `${catKey}_${Date.now()}`;
+        const newId = `${catKey}_${isCust ? 'c' : 'v'}_${Date.now()}`;
         const newItem = {
           id: newId,
           task,
@@ -8672,50 +8968,64 @@ window.loadActivityFeed = async function() {
       // Update Firestore document
       try {
         const catRef = doc(db, 'service_checklists', catKey);
-        await setDoc(catRef, {
-          categoryKey: c.categoryKey || catKey,
-          categoryName: c.categoryName || catKey,
-          serviceTypes: c.serviceTypes || [catKey],
-          icon: c.icon || 'fa-solid fa-list-check',
-          color: c.color || '#10b981',
-          order: c.order || 1,
-          items: items,
+        const updateData = {
           updatedAt: serverTimestamp()
-        }, { merge: true });
+        };
 
+        if (isCust) {
+          updateData.customerChecklist = items;
+        } else {
+          updateData.vendorChecklist = items;
+          updateData.items = items; // backwards compatibility
+        }
+
+        await setDoc(catRef, updateData, { merge: true });
         closeChecklistItemModal();
-        alert(`✅ Checklist task saved! Technicians will immediately see this updated SOP step.`);
+        window._activeChecklistType = targetType;
+        alert(`✅ ${isCust ? 'Customer review checkpoint' : 'Technician SOP step'} saved successfully!`);
         renderServices('checklists');
       } catch (err) {
-        alert('Error saving checklist task: ' + err.message);
+        alert('Error saving checklist item: ' + err.message);
       }
     };
 
-    window.deleteChecklistItem = async function(catKey, itemId) {
+    window.deleteChecklistItem = async function(catKey, itemId, type = 'vendor') {
       const c = (window._allChecklistCategories || {})[catKey];
       if (!c) return;
-      let items = Array.isArray(c.items) ? [...c.items] : [];
+      const isCust = type === 'customer';
+      let items = isCust
+        ? (Array.isArray(c.customerChecklist) ? [...c.customerChecklist] : [])
+        : (Array.isArray(c.vendorChecklist) ? [...c.vendorChecklist] : (Array.isArray(c.items) ? [...c.items] : []));
       const item = items.find(it => it.id === itemId);
-      if (!confirm(`Are you sure you want to delete this checklist task:\n"${item ? item.task : itemId}"?`)) return;
+      if (!confirm(`Are you sure you want to delete this ${isCust ? 'customer check' : 'technician step'}:\n"${item ? item.task : itemId}"?`)) return;
 
       items = items.filter(it => it.id !== itemId);
 
       try {
-        await updateDoc(doc(db, 'service_checklists', catKey), {
-          items: items,
+        const updateData = {
           updatedAt: serverTimestamp()
-        });
-        alert('✅ Checklist task removed.');
+        };
+        if (isCust) {
+          updateData.customerChecklist = items;
+        } else {
+          updateData.vendorChecklist = items;
+          updateData.items = items;
+        }
+        await updateDoc(doc(db, 'service_checklists', catKey), updateData);
+        alert(`✅ ${isCust ? 'Customer checkpoint' : 'Technician task'} removed.`);
         renderServices('checklists');
       } catch (err) {
-        alert('Error deleting task: ' + err.message);
+        alert('Error deleting item: ' + err.message);
       }
     };
 
-    window.moveChecklistItem = async function(catKey, itemId, direction) {
+    window.moveChecklistItem = async function(catKey, itemId, direction, type = 'vendor') {
       const c = (window._allChecklistCategories || {})[catKey];
       if (!c) return;
-      let items = Array.isArray(c.items) ? [...c.items] : [];
+      const isCust = type === 'customer';
+      let items = isCust
+        ? (Array.isArray(c.customerChecklist) ? [...c.customerChecklist] : [])
+        : (Array.isArray(c.vendorChecklist) ? [...c.vendorChecklist] : (Array.isArray(c.items) ? [...c.items] : []));
       const idx = items.findIndex(it => it.id === itemId);
       if (idx === -1) return;
 
@@ -8732,18 +9042,24 @@ window.loadActivityFeed = async function() {
       }
 
       try {
-        await updateDoc(doc(db, 'service_checklists', catKey), {
-          items: items,
+        const updateData = {
           updatedAt: serverTimestamp()
-        });
+        };
+        if (isCust) {
+          updateData.customerChecklist = items;
+        } else {
+          updateData.vendorChecklist = items;
+          updateData.items = items;
+        }
+        await updateDoc(doc(db, 'service_checklists', catKey), updateData);
         renderServices('checklists');
       } catch (err) {
-        alert('Error reordering tasks: ' + err.message);
+        alert('Error reordering items: ' + err.message);
       }
     };
 
     window.seedDefaultChecklists = async function(force = false) {
-      if (force && !confirm('Restore default SOP checklists for RO, AC, Pest, Plumbing, Electrical, Cleaning, and General? Existing items will be reset to standard values.')) {
+      if (force && !confirm('Restore default SOP checklists for RO, AC, Pest, Plumbing, Electrical, Cleaning, and General? Both Vendor and Customer checklists will be reset to standard values.')) {
         return;
       }
 
@@ -8753,10 +9069,13 @@ window.loadActivityFeed = async function() {
           const cat = DEFAULT_SERVICE_CHECKLISTS[k];
           await setDoc(doc(db, 'service_checklists', k), {
             ...cat,
+            vendorChecklist: cat.vendorChecklist,
+            customerChecklist: cat.customerChecklist,
+            items: cat.vendorChecklist,
             updatedAt: serverTimestamp()
           }, { merge: true });
         }
-        alert('✅ Default quality checklists seeded to Firestore successfully! Technicians now have standardized SOPs.');
+        alert('✅ Standard Vendor & Customer quality checklists restored to Firestore successfully!');
         renderServices('checklists');
       } catch (err) {
         alert('Error seeding default checklists: ' + err.message);

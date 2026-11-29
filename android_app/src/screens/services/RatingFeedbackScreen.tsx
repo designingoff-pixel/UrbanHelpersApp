@@ -45,91 +45,88 @@ const COMPLAINT_REASONS = [
 
 const TIPS = ["No Tip", "₹50", "₹100", "₹200"];
 
-function getServiceChecklist(serviceName: string, categoryName: string, existingList?: string[]): string[] {
-  const text = `${serviceName} ${categoryName}`.toLowerCase();
+function getCustomerVerificationChecklist(serviceName: string, categoryName: string, customList?: string[]): string[] {
+  if (Array.isArray(customList) && customList.length > 0) {
+    return customList;
+  }
+  const text = `${serviceName || ''} ${categoryName || ''}`.toLowerCase();
 
-  // Priority 1: AC / Air Conditioner (Must match before generic cleaning)
+  // 1. AC Service
   if (text.includes("ac") || text.includes("air condition") || text.includes("cool")) {
     return [
-      "Inspect indoor/outdoor units & power diagnostics",
-      "Deep jet cleaning of filters & condenser coils",
-      "Check refrigerant gas pressure & leak detection",
-      "Measure air output temperature & voltage test",
-      "Capture Before & After service proof photos",
-      "Complete test run & handover to customer",
+      "Cooling airflow strength and cold air temperature verified",
+      "AC indoor and outdoor unit cleaned with water jet",
+      "No water dripping or leakage from indoor unit drain",
+      "AC operates quietly without unusual noise or vibration",
+      "Remote control functions and swing modes tested",
+      "Surrounding floor and wall areas protected and cleaned",
     ];
   }
 
-  // Priority 2: Water purifier / RO
-  if (text.includes("ro") || text.includes("water") || text.includes("purif")) {
+  // 2. RO Water Purifier
+  if (text.includes("ro") || text.includes("water") || text.includes("purif") || text.includes("filter")) {
     return [
-      "Test raw inlet TDS and check water pressure",
-      "Inspect pre-filter, sediment & activated carbon cartridges",
-      "Check RO membrane rejection rate & pump PSI",
-      "Sanitize storage tank & test output water purity",
-      "Capture Before & After service proof photos",
-      "Handover verified pure water sample to customer",
+      "Water taste, clarity & smell verified",
+      "Live TDS meter demonstration shown by technician",
+      "New sealed filter packs unboxed in front of customer",
+      "Zero leakage around purifier joints and taps",
+      "Old replaced filters & parts shown / disposed",
+      "Work area left clean and dry",
     ];
   }
 
-  // Priority 3: Pest control
+  // 3. Pest Control
   if (text.includes("pest") || text.includes("cockroach") || text.includes("termite") || text.includes("bedbug") || text.includes("insect")) {
     return [
-      "Identify infestation hotspots & entry gaps",
-      "Chemical dilution & safety preparation check",
-      "Targeted gel baiting & crack-and-crevice perimeter spray",
-      "Safety briefing on ventilation to customer",
-      "Capture Before & After treatment photos",
-      "Final handover & prevention recommendations",
+      "All requested rooms, kitchen & bathrooms treated",
+      "Pest safety precautions and ventilation instructions explained",
+      "No stains or damage caused to furniture or painted walls",
+      "Food items and utensils were properly covered before spray",
+      "Warranty card / follow-up treatment timeline provided",
     ];
   }
 
-  // Priority 4: Plumbing
+  // 4. Plumbing
   if (text.includes("plumb") || text.includes("pipe") || text.includes("drain") || text.includes("tap") || text.includes("leak") || text.includes("faucet")) {
     return [
-      "Inspect pipeline joints, valves & pressure test",
-      "Isolate main water line & disassemble faulty fittings",
-      "Replace worn washers, seals, cartridges or pipes",
-      "Re-pressurize system & verify zero leaks",
-      "Capture Before & After repair photos",
-      "Test water flow & cleanup work area",
+      "Leakage completely stopped under normal water pressure",
+      "Smooth water flow from taps, showers or flush",
+      "Replaced parts shown to customer with bill/packaging",
+      "No collateral damage to wall tiles or surrounding fixtures",
+      "Work area mopped dry and debris cleared",
     ];
   }
 
-  // Priority 5: Electrical / Appliance
+  // 5. Electrical
   if (text.includes("electr") || text.includes("wiring") || text.includes("switch") || text.includes("fan") || text.includes("appliance")) {
     return [
-      "Voltage & circuit continuity safety check",
-      "Inspect wiring insulation and terminal tightness",
-      "Replace or repair malfunctioning electrical components",
-      "Test load capacity and grounding safety",
-      "Capture Before & After service photos",
-      "Operational demonstration to customer",
+      "Appliance, light or switchboard working properly",
+      "No flickering, sparks or burning odor during load test",
+      "Switch plate, screws and wiring neatly aligned",
+      "Main power MCB restored safely after work",
+      "Old wiring scraps and burnt parts cleared from site",
     ];
   }
 
-  // Priority 6: Home Cleaning / Deep Cleaning / Maid
+  // 6. Home Cleaning
   if (text.includes("clean") || text.includes("maid") || text.includes("housekeep") || text.includes("mop") || text.includes("scrub")) {
     return [
-      "Inspect rooms, surfaces & high-touch areas",
-      "Dusting, vacuuming & deep scrubbing of floors",
-      "Kitchen counter, sink & appliance degreasing",
-      "Bathroom sanitation & tile descaling",
-      "Capture Before & After service proof photos",
-      "Final walkthrough & customer satisfaction review",
+      "Floors thoroughly swept, vacuumed and mopped",
+      "Kitchen surfaces, countertop and sink grease-free",
+      "Bathroom tiles, toilet bowl and taps disinfected and descaled",
+      "Mirrors, glass panels and window sills wiped clean",
+      "Dustbins emptied and trash bags placed appropriately",
+      "Personal belongings and furniture handled with care",
     ];
   }
 
-  if (existingList && existingList.length > 0) {
-    return existingList;
-  }
-
+  // 7. General Maintenance
   return [
-    "Quality of service executed to satisfaction",
-    "Professionalism & punctuality verified",
-    "Work area cleaned & sanitized post-service",
-    "Capture Before & After service proof photos",
-    "Final demonstration & invoice confirmed",
+    "Repaired item/fitting functions smoothly as expected",
+    "Work was executed as per discussion and agreed scope",
+    "All screws, hinges and fixtures securely anchored",
+    "Workplace thoroughly swept and cleaned",
+    "Technician demonstrated proper operation before departure",
   ];
 }
 
@@ -165,9 +162,13 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
           setBookingData(data);
           const svcName = data.subServiceName || data.serviceCategory || initialCategory;
           const category = data.serviceCategory || initialCategory;
-          const list = getServiceChecklist(svcName, category, data.checklist);
+          const list = getCustomerVerificationChecklist(
+            svcName,
+            category,
+            Array.isArray(data.customerChecklist) && data.customerChecklist.length > 0 ? data.customerChecklist : undefined
+          );
           setCustomerChecklist(list);
-          setCustomerChecklistDone(data.customerChecklistDone || data.checklistDone || list);
+          setCustomerChecklistDone(data.customerChecklistDone || list);
 
           if (data.beforePhoto && !data.beforePhoto.startsWith("subcollection:")) {
             setBeforePhoto(data.beforePhoto);

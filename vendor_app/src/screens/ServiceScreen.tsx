@@ -253,9 +253,12 @@ export default function ServiceScreen({ route, navigation }: any) {
       if (snapshot.empty) return;
       const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       const matched = findMatchingChecklistCategory(docs, job.serviceType, job.serviceName);
-      if (matched && Array.isArray(matched.items) && matched.items.length > 0) {
-        const tasks: string[] = matched.items
-          .map((it: any) => (typeof it === 'string' ? it : it.task))
+      const rawVendorItems = Array.isArray(matched?.vendorChecklist) && matched.vendorChecklist.length > 0
+        ? matched.vendorChecklist
+        : (Array.isArray(matched?.items) ? matched.items : []);
+      if (rawVendorItems.length > 0) {
+        const tasks: string[] = rawVendorItems
+          .map((it: any) => (typeof it === 'string' ? it : it.task || it.title || it.label))
           .filter(Boolean);
         if (tasks.length > 0) {
           setLiveChecklist(tasks);
