@@ -298,46 +298,6 @@ export default function HomeScreen({ navigation }: any) {
         </ImageBackground>
       </View>
 
-      {/* ── Online / Offline Availability Duty Bar ─────────────────────────── */}
-      <View style={[s.dutyCard, isOnline ? s.dutyCardOnline : s.dutyCardOffline]}>
-        <View style={s.dutyLeft}>
-          <View style={[s.dutyIconBox, { backgroundColor: isOnline ? '#D1FAE5' : '#E2E8F0' }]}>
-            <Ionicons
-              name={isOnline ? 'radio' : 'moon'}
-              size={18}
-              color={isOnline ? '#059669' : '#64748B'}
-            />
-          </View>
-          <View style={{ flex: 1, marginLeft: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={[s.dutyDotPulse, { backgroundColor: isOnline ? '#10B981' : '#94A3B8' }]} />
-              <Text style={[s.dutyTitle, { color: isOnline ? '#065F46' : '#334155' }]}>
-                {isOnline ? 'YOU ARE ONLINE' : 'YOU ARE OFFLINE'}
-              </Text>
-            </View>
-            <Text style={[s.dutySub, { color: isOnline ? '#047857' : '#64748B' }]}>
-              {isOnline
-                ? 'Available & ready to receive incoming job requests'
-                : 'Duty paused • You are not receiving new job requests'}
-            </Text>
-          </View>
-        </View>
-        <TouchableOpacity
-          style={[s.dutyToggleActionBtn, { backgroundColor: isOnline ? '#059669' : '#0F172A' }]}
-          onPress={() => handleToggleOnline()}
-          activeOpacity={0.85}
-        >
-          <Ionicons
-            name={isOnline ? 'power' : 'flash'}
-            size={13}
-            color="#FFFFFF"
-          />
-          <Text style={s.dutyToggleActionBtnText}>
-            {isOnline ? 'Go Offline' : 'Go Online'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
       {/* ── Cancellation Counter Card ─────────────────────────────────────── */}
       <View style={[s.cancelCard, { backgroundColor: cancelBgColor, borderColor: cancelBorderColor }]}>
         <View style={s.cancelCardTop}>
@@ -540,66 +500,6 @@ const s = StyleSheet.create({
     height: 7,
     borderRadius: 3.5,
   },
-  dutyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginHorizontal: 16,
-    marginTop: 12,
-    marginBottom: 6,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  dutyCardOnline: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  dutyCardOffline: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-  },
-  dutyLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  dutyIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dutyDotPulse: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  dutyTitle: {
-    fontSize: 12.5,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
-  dutySub: {
-    fontSize: 11,
-    marginTop: 2,
-    lineHeight: 15,
-  },
-  dutyToggleActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginLeft: 8,
-  },
-  dutyToggleActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
   goOnlineEmptyBtn: {
     borderRadius: 12,
     overflow: 'hidden',
@@ -795,7 +695,7 @@ const s = StyleSheet.create({
   // Cancellation counter card
   cancelCard: {
     marginHorizontal: 16,
-    marginTop: 10,
+    marginTop: 12,
     padding: 12,
     borderRadius: 14,
     borderWidth: 1,
