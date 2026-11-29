@@ -1470,7 +1470,7 @@
           <i class="fa-solid fa-bars"></i>
         </button>
         <div class="header-title-block">
-          <h1 class="greeting-title" id="topGreetingTitle">Urban Helpers</h1>
+          <h1 class="greeting-title" id="topGreetingTitle">Dashboard</h1>
           <div class="breadcrumb-text" id="headerBreadcrumb">Dashboard / Operations Overview</div>
         </div>
       </div>
@@ -3423,7 +3423,7 @@
         if (telNote) telNote.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#10b981;"></i> Connected to Firebase project: <strong>' + DEFAULT_FIREBASE_CONFIG.projectId + '</strong>';
 
         // Update header
-        setTxt('topGreetingTitle', 'Urban Helpers');
+        setTxt('topGreetingTitle', 'Dashboard');
         // top sub removed
 
         // Expose db globally
@@ -3514,12 +3514,17 @@
       let totalRev = 0;
       try {
         const ordSnap = await getDocs(collection(db, 'shop_orders'));
-        ordSnap.forEach(d => { totalRev += (d.data().totalCash || 0); });
-      } catch {}
+        ordSnap.forEach(d => {
+          const o = d.data();
+          totalRev += Number(o.totalCash || o.totalAmount || o.amount || 0);
+        });
+      } catch (err) {
+        console.warn('shop_orders revenue error:', err);
+      }
       if (_allBookings && _allBookings.length > 0) {
         _allBookings.forEach(b => {
-          if (b.status === 'completed') {
-            totalRev += (b.amount || b.price || b.totalAmount || 0);
+          if (String(b.status || '').toLowerCase() === 'completed') {
+            totalRev += Number(b.amount || b.totalPrice || b.price || b.totalAmount || 0);
           }
         });
       }
@@ -3547,15 +3552,15 @@
       const tb = document.getElementById('overviewRecentBookingsBody');
       if (!tb) return;
       if (!_allBookings || _allBookings.length === 0) {
-        tb.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:24px;"><i class="fa-solid fa-calendar-xmark"></i><div class="empty-state-title">No Bookings Yet</div><div class="empty-state-sub">Customer bookings will appear here in real time.</div></div></td></tr>';
+        tb.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:28px 16px;"><i class="fa-solid fa-calendar-xmark" style="font-size:24px; color:#94a3b8; margin-bottom:8px;"></i><div class="empty-state-title" style="font-size:14px; font-weight:700; color:#475569;">No Bookings Found</div><div class="empty-state-sub" style="font-size:12px; color:#64748b;">Customer service requests will appear here in real time.</div></div></td></tr>';
         return;
       }
-      const recent = _allBookings.slice(0, 6);
+      const recent = _allBookings.slice(0, 8);
       tb.innerHTML = recent.map(b => {
-        const cust = escapeHtml(b.customerName || b.userName || 'Customer');
-        const serv = escapeHtml(b.serviceName || b.categoryName || 'Service Booking');
-        const vend = escapeHtml(b.vendorName || (b.status === 'requested' ? 'Pending Partner' : '—'));
-        const amt = fmtInr(b.amount || b.price || b.totalAmount || 0);
+        const cust = escapeHtml(b.customerName || b.userName || b.name || 'Customer');
+        const serv = escapeHtml(b.subServiceName || b.serviceName || b.serviceCategory || b.categoryName || 'Service Booking');
+        const vend = escapeHtml(b.vendorName || (['requested', 'new_request'].includes(String(b.status || '').toLowerCase()) ? 'Pending Partner' : '—'));
+        const amt = fmtInr(b.amount || b.totalPrice || b.price || b.totalAmount || 0);
         let dateStr = 'Recent';
         try {
           if (b.createdAt) {
@@ -3563,19 +3568,20 @@
           }
         } catch (e) {}
 
+        const st = String(b.status || 'requested').toLowerCase();
         let badgeClass = 'badge-blue';
-        let statusLabel = (b.status || 'requested').toUpperCase();
-        if (b.status === 'completed') { badgeClass = 'badge-green'; statusLabel = 'COMPLETED'; }
-        else if (b.status === 'pending_customer_review' || b.reviewStatus === 'pending_customer_review') { badgeClass = 'badge-purple'; statusLabel = 'REVIEW PENDING'; }
-        else if (b.status === 'in_progress' || b.status === 'arrived' || b.status === 'en_route') { badgeClass = 'badge-yellow'; statusLabel = 'IN PROGRESS'; }
-        else if (b.status === 'accepted') { badgeClass = 'badge-green'; statusLabel = 'ACCEPTED'; }
-        else if (b.status === 'assigned') { badgeClass = 'badge-blue'; statusLabel = 'ASSIGNED'; }
-        else if (b.status === 'cancelled') { badgeClass = 'badge-red'; statusLabel = 'CANCELLED'; }
+        let statusLabel = st.toUpperCase();
+        if (st === 'completed') { badgeClass = 'badge-green'; statusLabel = 'COMPLETED'; }
+        else if (st === 'pending_customer_review' || b.reviewStatus === 'pending_customer_review' || st === 'service_ended') { badgeClass = 'badge-purple'; statusLabel = 'REVIEW PENDING'; }
+        else if (['in_progress', 'arrived', 'en_route', 'navigating', 'customer_verified'].includes(st)) { badgeClass = 'badge-yellow'; statusLabel = 'IN PROGRESS'; }
+        else if (st === 'accepted' || st === 'vendor_accepted') { badgeClass = 'badge-green'; statusLabel = 'ACCEPTED'; }
+        else if (st === 'assigned' || st === 'admin_assigned') { badgeClass = 'badge-blue'; statusLabel = 'ASSIGNED'; }
+        else if (st === 'cancelled') { badgeClass = 'badge-red'; statusLabel = 'CANCELLED'; }
         else { badgeClass = 'badge-yellow'; statusLabel = 'REQUESTED'; }
 
         return `
           <tr>
-            <td style="font-weight:700; color:#0f172a; font-family:monospace; font-size:12px;">#${escapeHtml((b.id || '').slice(0,8))}</td>
+            <td style="font-weight:700; color:#0f172a; font-family:monospace; font-size:12px;">#${escapeHtml((b.id || '').slice(0,8)).toUpperCase()}</td>
             <td>
               <div style="font-weight:700; color:#0f172a;">${cust}</div>
               <div style="font-size:11px; color:#64748b;">${dateStr}</div>
@@ -3602,13 +3608,14 @@
     window.renderOverviewPipeline = function() {
       const container = document.getElementById('overviewPipelineGrid');
       if (!container) return;
-      const requested = _allBookings.filter(b => b.status === 'requested').length;
-      const assigned = _allBookings.filter(b => b.status === 'assigned').length;
-      const accepted = _allBookings.filter(b => b.status === 'accepted').length;
-      const inProgress = _allBookings.filter(b => ['in_progress', 'arrived', 'en_route'].includes(b.status)).length;
-      const review = _allBookings.filter(b => b.status === 'pending_customer_review' || b.reviewStatus === 'pending_customer_review').length;
-      const completed = _allBookings.filter(b => b.status === 'completed').length;
-      const cancelled = _allBookings.filter(b => b.status === 'cancelled').length;
+      const bList = _allBookings || [];
+      const requested = bList.filter(b => ['requested', 'new_request', 'new'].includes(String(b.status || '').toLowerCase())).length;
+      const assigned = bList.filter(b => ['assigned', 'admin_assigned'].includes(String(b.status || '').toLowerCase())).length;
+      const accepted = bList.filter(b => ['accepted', 'vendor_accepted'].includes(String(b.status || '').toLowerCase())).length;
+      const inProgress = bList.filter(b => ['in_progress', 'arrived', 'en_route', 'navigating', 'customer_verified'].includes(String(b.status || '').toLowerCase())).length;
+      const review = bList.filter(b => ['pending_customer_review', 'service_ended'].includes(String(b.status || '').toLowerCase()) || b.reviewStatus === 'pending_customer_review').length;
+      const completed = bList.filter(b => String(b.status || '').toLowerCase() === 'completed').length;
+      const cancelled = bList.filter(b => String(b.status || '').toLowerCase() === 'cancelled').length;
 
       container.innerHTML = `
         <div class="pipeline-item" onclick="navigateTo('bookings'); setBookingsFilter('requested');">
@@ -3645,31 +3652,46 @@
     window.renderOverviewCategories = async function() {
       const container = document.getElementById('overviewCategoriesList');
       if (!container) return;
-      await enrichServiceCategories();
-      if (!SERVICE_CATEGORIES || SERVICE_CATEGORIES.length === 0) {
-        container.innerHTML = '<div style="font-size:12px; color:#64748b; padding:12px;">No categories configured</div>';
-        return;
-      }
-      const topCats = SERVICE_CATEGORIES.slice(0, 5);
-      container.innerHTML = topCats.map(c => {
-        const bookingCount = (_allBookings || []).filter(b => (b.category || b.categoryName || '').toLowerCase().includes(c.name.toLowerCase()) || (b.serviceName || '').toLowerCase().includes(c.name.toLowerCase())).length;
-        return `
-          <div class="category-compact-item" onclick="navigateToSub('services', 'categories')">
-            <div class="cat-compact-left">
-              <div class="cat-compact-icon" style="background:#f0fdf4; color:#0f8a5f;">
-                <i class="fa-solid ${escapeHtml(c.icon || 'fa-sparkles')}"></i>
+      try {
+        await enrichServiceCategories();
+        if (!SERVICE_CATEGORIES || SERVICE_CATEGORIES.length === 0) {
+          container.innerHTML = '<div style="font-size:12px; color:#64748b; padding:16px; text-align:center;">No categories configured</div>';
+          return;
+        }
+        const topCats = SERVICE_CATEGORIES.slice(0, 6);
+        container.innerHTML = topCats.map(c => {
+          const catName = (c.name || '').toLowerCase();
+          const bookingCount = (_allBookings || []).filter(b => {
+            const bCat = (b.serviceCategory || b.category || b.categoryName || '').toLowerCase();
+            const bServ = (b.subServiceName || b.serviceName || '').toLowerCase();
+            return bCat.includes(catName.split(' ')[0]) || bServ.includes(catName.split(' ')[0]);
+          }).length;
+          return `
+            <div class="category-compact-item" onclick="navigateToSub('services', 'categories')">
+              <div class="cat-compact-left">
+                <div class="cat-compact-icon" style="background:#f0fdf4; color:#0f8a5f;">
+                  <i class="fa-solid ${escapeHtml(c.icon || 'fa-sparkles')}"></i>
+                </div>
+                <div>
+                  <div style="font-weight:700; font-size:13px; color:#0f172a;">${escapeHtml(c.name)}</div>
+                  <div style="font-size:11px; color:#64748b;">${escapeHtml(c.tagline || (c.subServices?.length ? c.subServices.length + ' sub-services' : 'Active Category'))}</div>
+                </div>
               </div>
-              <div>
-                <div style="font-weight:700; font-size:13px; color:#0f172a;">${escapeHtml(c.name)}</div>
-                <div style="font-size:11px; color:#64748b;">${escapeHtml(c.tagline || (c.subServices?.length ? c.subServices.length + ' sub-services' : 'Active Category'))}</div>
+              <div style="text-align:right;">
+                <span class="status-badge badge-green" style="font-size:10px; padding:2px 8px;">${bookingCount} Bookings</span>
               </div>
             </div>
-            <div style="text-align:right;">
-              <span class="status-badge badge-green" style="font-size:10px; padding:2px 8px;">${bookingCount} Bookings</span>
-            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.warn('Failed to render overview categories:', err);
+        container.innerHTML = `
+          <div style="padding:16px; text-align:center;">
+            <div style="font-size:12px; color:#dc2626; font-weight:600; margin-bottom:6px;">Could not load categories</div>
+            <button class="btn-sm-action" onclick="renderOverviewCategories()" style="padding:4px 10px; font-size:11px;"><i class="fa-solid fa-arrows-rotate"></i> Retry</button>
           </div>
         `;
-      }).join('');
+      }
     };
 
     // ─────────────────────────────────────────────
@@ -3746,9 +3768,9 @@
 
     window.updateBreadcrumb = function(main, sub) {
       const el = document.getElementById('headerBreadcrumb');
-      if (el) el.textContent = `${main} / ${sub}`;
+      if (el) el.textContent = sub ? `${main} / ${sub}` : main;
       const titleEl = document.getElementById('topGreetingTitle');
-      if (titleEl) titleEl.textContent = `Urban Helpers • ${main}`;
+      if (titleEl) titleEl.textContent = main;
     };
 
     window.toggleNavSubmenu = function(submenuId, navItem) {
@@ -5581,9 +5603,18 @@ window.loadActivityFeed = async function() {
     // SAFETY (from bookings collection)
     // ─────────────────────────────────────────────
     async function ensureBookings() {
-      if (_allBookings.length > 0) return;
-      const snap = await getDocs2('bookings', [orderBy('createdAt', 'desc'), limit(100)]);
-      _allBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (_allBookings && _allBookings.length > 0) return;
+      try {
+        const snap = await getDocs(collection(db, 'bookings'));
+        _allBookings = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _allBookings.sort((a, b) => {
+          const aT = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+          const bT = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+          return bT - aT;
+        });
+      } catch (err) {
+        console.warn('ensureBookings error:', err);
+      }
     }
 
     window.renderSafety = async function(subKey = 'all') {
@@ -10009,10 +10040,17 @@ window.loadActivityFeed = async function() {
       const t = document.getElementById('sec-' + sec);
       if (t) t.style.display = 'block';
       _currentSection = sec;
+      const sectionNameMap = {
+        services: 'Services',
+        safety: 'Health & Safety',
+        health: 'Health & Safety',
+        revenue: 'Finance & Shop'
+      };
+      const tgt = document.getElementById('topGreetingTitle');
+      if (tgt) tgt.textContent = sectionNameMap[sec] || 'Services';
+
       if (sec === 'services') {
         _currentServicesSubKey = subKey;
-        // top title stays Urban Helpers
-        // top sub removed
         renderServices(subKey);
       }
       if (sec === 'safety') renderSafety(subKey);
@@ -10042,9 +10080,27 @@ window.loadActivityFeed = async function() {
       const t = document.getElementById('sec-' + sec);
       if (t) t.style.display = 'block';
 
+      const sectionNameMap = {
+        overview: 'Dashboard',
+        services: 'Services',
+        users: 'Customers',
+        vendors: 'Vendors',
+        safety: 'Health & Safety',
+        health: 'Health & Safety',
+        revenue: 'Finance & Shop',
+        shop: 'Finance & Shop',
+        orders: 'Finance & Shop',
+        resolution: 'Management',
+        analytics: 'Management',
+        ai: 'Management',
+        settings: 'Settings'
+      };
+      const curTitle = sectionNameMap[sec] || 'Dashboard';
+      const tgt = document.getElementById('topGreetingTitle');
+      if (tgt) tgt.textContent = curTitle;
+
       if (sec === 'services') {
         _currentServicesSubKey = 'bookings';
-        const tgt = document.getElementById('topGreetingTitle'); if (tgt) tgt.textContent = 'Urban Helpers';
         // activate bookings subitem in sidebar
         const sub = document.getElementById('servicesSubmenu');
         if (sub) {
@@ -10057,8 +10113,6 @@ window.loadActivityFeed = async function() {
         return;
       }
 
-      // top title stays Urban Helpers
-      // top sub removed
       if (sec === 'shop') renderAdminProducts();
       if (sec === 'orders') { _allOrders = []; renderOrders(); }
       if (sec === 'users') renderUsers();

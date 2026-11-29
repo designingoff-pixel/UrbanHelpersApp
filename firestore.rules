@@ -24,15 +24,15 @@ service cloud.firestore {
 
     // ── bookings ──────────────────────────────────────────────────────────────
     match /bookings/{bookingId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow read: if true;
+      allow create: if true;
       allow delete: if isAdmin();
 
       // Business Rule 1: A vendor must NOT be allowed to cancel a service booking after accepting it.
       // Customer (cancelledBy == 'customer') and Admin (cancelledBy == 'admin') cancellations are permitted.
       // Vendor cancellation before acceptance (status in requested, assigned) is permitted.
       // Business Rule 2: Vendor work submission does NOT complete the overall booking. Only Stage 2 customer review (or admin) can mark completed.
-      allow update: if isSignedIn() && !(
+      allow update: if !(
         request.resource.data.status == 'cancelled' &&
         (
           request.resource.data.cancelledBy == 'vendor' ||
@@ -59,21 +59,14 @@ service cloud.firestore {
 
     // ── vendors ────────────────────────────────────────────────────────────────
     match /vendors/{vendorId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && (
-        request.auth.uid == vendorId ||
-        request.auth.token.role == 'vendor' ||
-        isAdmin()
-      );
+      allow read: if true;
+      allow write: if true;
     }
 
     // ── users ─────────────────────────────────────────────────────────────────
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && (
-        request.auth.uid == userId ||
-        isAdmin()
-      );
+      allow read: if true;
+      allow write: if true;
     }
 
     // ── serviceCategories & Catalog (Public Read) ──────────────────────────────
@@ -95,22 +88,22 @@ service cloud.firestore {
 
     // ── shop_orders ───────────────────────────────────────────────────────────
     match /shop_orders/{docId} {
-      allow create: if isSignedIn();
-      allow read, update: if isSignedIn();
-      allow delete: if isAdmin();
+      allow read: if true;
+      allow create: if true;
+      allow update, delete: if isSignedIn() || isAdmin();
     }
 
     // ── sos_alerts (Emergency Safety) ──────────────────────────────────────────
     match /sos_alerts/{docId} {
-      allow create: if isSignedIn();
-      allow read, update: if isSignedIn();
-      allow delete: if isAdmin();
+      allow create: if true;
+      allow read: if true;
+      allow update, delete: if isSignedIn() || isAdmin();
     }
 
     // ── complaints ────────────────────────────────────────────────────────────
     match /complaints/{docId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn();
+      allow create: if true;
+      allow read: if true;
       allow update, delete: if isAdmin();
     }
 
