@@ -58,6 +58,8 @@ const STATUS_COLORS: Record<BookingStatus, string> = {
   en_route: "#38bdf8",
   arrived: "#f59e0b",
   in_progress: "#22c55e",
+  pending_customer_review: "#f59e0b",
+  customer_review_submitted: "#38bdf8",
   service_ended: "#f59e0b",
   completed: "#6366f1",
   cancelled: "#ef4444",
@@ -70,6 +72,8 @@ const STATUS_LABELS: Record<BookingStatus, string> = {
   en_route: "En route",
   arrived: "Arrived",
   in_progress: "In progress",
+  pending_customer_review: "Review Required",
+  customer_review_submitted: "Review Submitted",
   service_ended: "Review Required",
   completed: "Completed",
   cancelled: "Cancelled",
@@ -91,6 +95,8 @@ function isCancellable(booking: Booking): boolean {
     (booking.status as any) === "en_route" ||
     (booking.status as any) === "arrived" ||
     (booking.status as any) === "in_progress" ||
+    (booking.status as any) === "pending_customer_review" ||
+    (booking.status as any) === "customer_review_submitted" ||
     (booking.status as any) === "service_ended" ||
     (booking.status as any) === "completed" ||
     (booking.status as any) === "cancelled" ||
@@ -122,6 +128,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
   const openCancelModal = (booking: Booking) => {
     if (
       booking.status === "in_progress" ||
+      booking.status === "pending_customer_review" ||
       booking.status === "service_ended" ||
       (booking as any).startedAt ||
       (booking as any).otpVerified
@@ -400,7 +407,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
                           <Text style={s.cancelBtnText}>Cancel</Text>
                         </Pressable>
                       )}
-                      {(booking.status === "service_ended" || (booking.status === "completed" && !booking.rated)) && (
+                      {(booking.status === "pending_customer_review" || booking.status === "service_ended" || (booking.status === "completed" && !booking.rated)) && (
                         <Pressable
                           style={[s.billBtn, { backgroundColor: "rgba(245,158,11,0.18)", borderColor: "#f59e0b", borderWidth: 1 }]}
                           onPress={() =>
@@ -412,7 +419,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
                           }
                         >
                           <Ionicons name="star" size={13} color="#f59e0b" />
-                          <Text style={[s.billBtnText, { color: "#f59e0b" }]}>Rate &amp; End</Text>
+                          <Text style={[s.billBtnText, { color: "#f59e0b" }]}>Review &amp; Verify</Text>
                         </Pressable>
                       )}
                       {booking.status !== "completed" && booking.status !== "cancelled" ? (

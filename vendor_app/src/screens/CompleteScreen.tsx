@@ -126,14 +126,32 @@ export default function CompleteScreen({ route, navigation }: any) {
               <View style={[s.confettiDot, { top: -4, left: -4, backgroundColor: '#F59E0B' }]} />
             </View>
 
-            <Text style={s.heroTitleLine1}>Service</Text>
-            <Text style={s.heroTitleLine2}>Completed!</Text>
+            <Text style={s.heroTitleLine1}>Work Submitted</Text>
+            <Text style={s.heroTitleLine2}>For Review!</Text>
+
+            {/* Status Pill Badge */}
+            <View style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              backgroundColor: '#FEF3C7',
+              borderColor: '#FDE68A',
+              borderWidth: 1,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 20,
+              alignSelf: 'flex-start',
+              marginVertical: 4,
+            }}>
+              <Ionicons name="time" size={13} color="#D97706" />
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>Pending Customer Review ⏳</Text>
+            </View>
 
             {/* Cute smile curve accent */}
             <View style={s.smileAccent} />
 
             <Text style={s.heroSub}>
-              Great job! Your earnings and verified job proof have been recorded.
+              Great job! Your work proof photos, audio, and completed checklist have been securely submitted. Awaiting customer verification.
             </Text>
           </View>
 

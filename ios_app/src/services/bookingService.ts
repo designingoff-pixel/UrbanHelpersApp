@@ -19,6 +19,9 @@ export type BookingStatus =
   | "en_route"
   | "arrived"
   | "in_progress"
+  | "pending_customer_review"
+  | "customer_review_submitted"
+  | "service_ended"
   | "completed"
   | "cancelled";
 
@@ -56,6 +59,8 @@ export interface CreateBookingInput {
   customerId:      string;
   customerName:    string;
   customerPhone:   string; // ← added customer phone
+  customerPhoto?:  string | null;
+  customerAvatar?: string | null;
   serviceCategory: string;
   subServiceName:  string;
   address:         string;

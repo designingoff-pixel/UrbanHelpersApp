@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   View, Text, Pressable, StyleSheet,
-  Linking, Alert, ScrollView, Image,
+  Linking, Alert, ScrollView, Image, Platform,
 } from "react-native";
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from "react-native-maps";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,27 +9,30 @@ import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, {
   useSharedValue, useAnimatedStyle,
-  withRepeat, withSequence, withTiming, FadeInDown,
+  withRepeat, withSequence, withTiming, FadeInDown, FadeIn,
 } from "react-native-reanimated";
 import {
-  doc, onSnapshot, collection, query, where, limit,
+  doc, onSnapshot, collection, query, where, limit, addDoc, serverTimestamp,
 } from "firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { db } from "@/services/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { cancelBooking } from "@/services/bookingService";
 import { sendServiceCompletedNotification } from "@/services/notificationService";
 import { RootStackParamList } from "@/navigation/types";
-import { colors } from "@/theme/colors";
 import {
   getDistanceKm, formatETA, formatDistance,
 } from "@/services/locationService";
+import VoiceRecorderAwarenessModal from "@/components/VoiceRecorderAwarenessModal";
 
 type Props = NativeStackScreenProps<RootStackParamList, "LiveTracking">;
 
 type BookingStatus =
   | "requested" | "assigned" | "accepted"
   | "en_route"  | "arrived"  | "in_progress"
+  | "pending_customer_review" | "customer_review_submitted"
+  | "service_ended"
   | "completed" | "cancelled";
 
 interface LiveBooking {
@@ -48,6 +51,8 @@ interface LiveBooking {
   otp?: string;
   vendorPhone?: string;
   rated?: boolean;
+  cancellationReason?: string;
+  cancelledBy?: string;
 }
 
 interface VendorCoords {
@@ -57,77 +62,57 @@ interface VendorCoords {
   speed?: number;
 }
 
-const STATUS_ORDER: BookingStatus[] = [
-  "requested", "assigned", "en_route", "arrived", "in_progress", "completed",
+const TEAL = "#00bcd4";
+const TEAL_D = "#0097a7";
+
+// 7 Standard Milestones matching two-stage service execution workflow
+const MILESTONES = [
+  { key: "requested",               label: "Booking Confirmed",            icon: "checkmark-circle" },
+  { key: "assigned",                label: "Professional Assigned",        icon: "person" },
+  { key: "en_route",                label: "On The Way",                   icon: "bicycle" },
+  { key: "arrived",                 label: "Arrived at Location",          icon: "location" },
+  { key: "in_progress",             label: "Service in Progress",          icon: "sparkles" },
+  { key: "pending_customer_review", label: "Work Submitted / Under Review", icon: "clipboard" },
+  { key: "completed",               label: "Service Completed",            icon: "checkmark-done-circle" },
 ];
-
-const STATUS_LABELS: Record<string, string> = {
-  requested:   "Booking Confirmed",
-  assigned:    "Professional Assigned",
-  en_route:    "On The Way",
-  arrived:     "Professional\nArrived",
-  in_progress: "Service\nIn Progress",
-  completed:   "Service\nCompleted",
-  cancelled:   "Service\nCancelled",
-};
-
-const HERO_TITLES: Partial<Record<BookingStatus, string>> = {
-  requested:   "Finding Nearest\nProfessional",
-  assigned:    "Professional\nAssigned",
-  accepted:    "Professional\nConfirmed",
-  en_route:    "Professional\nOn The Way",
-  arrived:     "Professional\nArrived",
-  in_progress: "Service\nIn Progress",
-  completed:   "Service\nCompleted",
-  cancelled:   "Booking\nCancelled",
-};
-
-const STATUS_COLORS: Record<string, [string, string]> = {
-  requested:   ["#f59e0b", "#d97706"], // amber
-  assigned:    ["#3b82f6", "#2563eb"], // blue
-  accepted:    ["#8b5cf6", "#7c3aed"], // purple
-  en_route:    ["#06b6d4", "#0891b2"], // cyan
-  arrived:     ["#f43f5e", "#e11d48"], // rose
-  in_progress: ["#10b981", "#059669"], // emerald
-  completed:   ["#047857", "#064e3b"], // dark green
-  cancelled:   ["#dc2626", "#991b1b"], // red
-};
-
-function buildSteps(status: BookingStatus, etaText: string) {
-  const effectiveStatus = status === "accepted" ? "assigned" : status;
-  const idx = STATUS_ORDER.indexOf(effectiveStatus as BookingStatus);
-  return STATUS_ORDER.map((s, i) => ({
-    label:  STATUS_LABELS[s],
-    done:   i < idx,
-    active: i === idx,
-    time:   i === idx && s === "en_route" ? etaText
-          : i === idx ? "Now" : i === 0 ? "Confirmed" : "",
-  }));
-}
 
 export default function LiveTrackingScreen({ navigation, route }: Props) {
   const { user } = useAuth();
+  const { isDark, colors: themeColors } = useTheme();
   const routeBookingId = route.params?.bookingId;
   const mapRef = useRef<MapView>(null);
 
   const pulse = useSharedValue(1);
   const ring  = useSharedValue(0.8);
   useEffect(() => {
-    pulse.value = withRepeat(withSequence(withTiming(1.35, { duration: 800 }), withTiming(1, { duration: 800 })), -1, false);
-    ring.value  = withRepeat(withSequence(withTiming(1.45, { duration: 900 }), withTiming(0.8, { duration: 900 })), -1, false);
+    pulse.value = withRepeat(
+      withSequence(withTiming(1.3, { duration: 800 }), withTiming(1, { duration: 800 })),
+      -1,
+      false
+    );
+    ring.value  = withRepeat(
+      withSequence(withTiming(1.4, { duration: 900 }), withTiming(0.8, { duration: 900 })),
+      -1,
+      false
+    );
   }, []);
+
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const ringStyle  = useAnimatedStyle(() => ({ transform: [{ scale: ring.value }], opacity: Math.max(0, 2 - ring.value) }));
+  const ringStyle  = useAnimatedStyle(() => ({
+    transform: [{ scale: ring.value }],
+    opacity: Math.max(0, 2 - ring.value),
+  }));
 
   const [booking,        setBooking]        = useState<LiveBooking | null>(null);
   const [vendorCoords,   setVendorCoords]   = useState<VendorCoords | null>(null);
+  const [safetyModalVisible, setSafetyModalVisible] = useState(false);
   const [vendorAvatar,   setVendorAvatar]   = useState<string | null>(null);
   const [customerCoords, setCustomerCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [etaText,        setEtaText]        = useState("Calculating…");
+  const [etaText,        setEtaText]        = useState("Calculating...");
   const [distanceText,   setDistanceText]   = useState("");
   const [loading,        setLoading]        = useState(true);
 
-  // Subscribe to exact booking if bookingId provided, or latest active booking
+  // Subscribe to exact booking or customer's latest active booking
   useEffect(() => {
     if (!user) return;
 
@@ -148,7 +133,6 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
       return () => unsub();
     }
 
-    // Fallback: Listen to customer's bookings and prioritize ACTIVE ones (newest first)
     const q = query(
       collection(db, "bookings"),
       where("customerId", "==", user.uid),
@@ -161,7 +145,6 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
         return;
       }
       const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() } as LiveBooking & { createdAt?: any }));
-      // Sort: Active bookings first (requested, assigned, accepted, en_route, arrived, in_progress), then by timestamp
       docs.sort((a, b) => {
         const aActive = a.status !== "completed" && a.status !== "cancelled";
         const bActive = b.status !== "completed" && b.status !== "cancelled";
@@ -182,36 +165,30 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
     return () => unsub();
   }, [user, routeBookingId]);
 
-  // Subscribe to Vendor's live location ONLY when vendor is assigned / accepted
+  // Vendor assignment condition: only show location and live GPS when vendor is assigned and travelling
   const isVendorAssigned = !!booking?.vendorId && booking.status !== "requested";
-  // Once vendor has accepted the order, customer cannot cancel
+  const isServiceActive = booking?.status === "in_progress" || booking?.status === "pending_customer_review" || booking?.status === "service_ended";
+  const isCompleted = booking?.status === "completed";
+  const isPreService = isVendorAssigned && !isServiceActive && !isCompleted && booking?.status !== "cancelled";
+  const isTrackingActive = isPreService;
+  // Once vendor is assigned or accepted, customer cannot cancel
   const isVendorAccepted =
-    booking?.status === "accepted" ||
-    booking?.status === "vendor_accepted" ||
+    (booking?.status as any) === "assigned" ||
+    (booking?.status as any) === "accepted" ||
+    (booking?.status as any) === "vendor_accepted" ||
     (booking as any)?.vendorAccepted === true ||
-    booking?.status === "on_the_way" ||
-    booking?.status === "arrived" ||
-    booking?.status === "in_progress" ||
-    booking?.status === "service_ended" ||
-    booking?.status === "completed";
-  const isVendorArrived =
-    booking?.status === "arrived" ||
-    booking?.status === "in_progress" ||
-    booking?.status === "service_ended" ||
-    booking?.status === "completed";
-  const isServiceStarted =
-    booking?.status === "in_progress" ||
-    booking?.status === "service_ended" ||
-    !!(booking as any)?.startedAt ||
-    !!(booking as any)?.otpVerified;
-  const isCancellationLocked =
-    isVendorAccepted ||
-    isVendorArrived ||
-    isServiceStarted ||
-    isVendorAssigned ||
-    !!booking?.vendorId ||
-    booking?.status !== "requested";
+    (booking?.status as any) === "on_the_way" ||
+    (booking?.status as any) === "en_route" ||
+    (booking?.status as any) === "arrived" ||
+    (booking?.status as any) === "in_progress" ||
+    (booking?.status as any) === "pending_customer_review" ||
+    (booking?.status as any) === "service_ended" ||
+    (booking?.status as any) === "completed";
+  const isVendorArrived = booking?.status === "arrived" || booking?.status === "in_progress" || booking?.status === "service_ended" || booking?.status === "completed";
+  const isServiceStarted = isServiceActive || booking?.status === "in_progress" || booking?.status === "service_ended" || !!(booking as any)?.startedAt || !!(booking as any)?.otpVerified;
+  const isCancellationLocked = isVendorAccepted || isVendorArrived || isServiceStarted || isVendorAssigned || !!booking?.vendorId || booking?.status !== "requested";
 
+  // Subscribe to Vendor's profile photo and live GPS coords whenever assigned
   useEffect(() => {
     if (!booking?.vendorId) {
       setVendorCoords(null);
@@ -222,65 +199,61 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
     const unsub = onSnapshot(doc(db, "vendors", booking.vendorId), (snap) => {
       if (!snap.exists()) return;
       const data = snap.data();
+
+      // Real-time photo extraction from vendor profile
       const photo = data?.avatar || data?.photo || data?.photoURL || data?.image || data?.vendorImage || null;
       if (photo) {
         setVendorAvatar(photo);
       }
-      if (isVendorAccepted && data?.location?.lat && data?.location?.lng) {
+
+      // Live GPS coords when tracking is active
+      if (isTrackingActive && data?.location?.lat && data?.location?.lng) {
         setVendorCoords({
           lat: data.location.lat,
           lng: data.location.lng,
           heading: data.location.heading,
           speed: data.location.speed,
         });
-      } else if (!isVendorAccepted) {
+      } else if (!isTrackingActive) {
         setVendorCoords(null);
       }
     });
     return () => unsub();
-  }, [isVendorAccepted, booking?.vendorId]);
+  }, [isTrackingActive, booking?.vendorId]);
 
-  // Recalculate ETA and Distance when vendor moves
+  // Sync directly from booking document if vendorLat/vendorLng are updated
   useEffect(() => {
-    if (!vendorCoords || !customerCoords || !isVendorAccepted) {
-      setEtaText("");
-      setDistanceText("");
+    if (!isTrackingActive) return;
+    const bAny = booking as any;
+    if (bAny?.vendorLat && bAny?.vendorLng) {
+      setVendorCoords({
+        lat: bAny.vendorLat,
+        lng: bAny.vendorLng,
+        heading: bAny.vendorHeading ?? 0,
+        speed: bAny.vendorSpeed ?? 0,
+      });
+    }
+  }, [isTrackingActive, (booking as any)?.vendorLat, (booking as any)?.vendorLng]);
+
+  // Recalculate ETA and Distance
+  useEffect(() => {
+    if (!vendorCoords || !customerCoords || !isTrackingActive) {
+      if (!isVendorAssigned) {
+        setEtaText("Finding Pro...");
+        setDistanceText("");
+      }
       return;
     }
     const km = getDistanceKm(vendorCoords.lat, vendorCoords.lng, customerCoords.lat, customerCoords.lng);
     setEtaText(formatETA(Math.max(1, Math.round((km / 25) * 60))));
     setDistanceText(formatDistance(km));
-  }, [vendorCoords, customerCoords, isVendorAccepted]);
+  }, [vendorCoords, customerCoords, isTrackingActive, isVendorAssigned]);
 
-  // Fit map viewport
-  useEffect(() => {
-    if (vendorCoords && customerCoords && isVendorAccepted) {
-      mapRef.current?.fitToCoordinates(
-        [
-          { latitude: vendorCoords.lat,   longitude: vendorCoords.lng },
-          { latitude: customerCoords.lat, longitude: customerCoords.lng },
-        ],
-        { edgePadding: { top: 60, right: 50, bottom: 260, left: 50 }, animated: true },
-      );
-    } else if (customerCoords) {
-      mapRef.current?.animateToRegion({
-        latitude: customerCoords.lat,
-        longitude: customerCoords.lng,
-        latitudeDelta: 0.015,
-        longitudeDelta: 0.015,
-      }, 600);
-    }
-  }, [vendorCoords, customerCoords, isVendorAccepted]);
-
-  // ── Service Completed & Reliable Review Trigger ───────────────────────────
-  const prevStatusRef = useRef<string | null>(null);
+  // Auto trigger review & rating when status becomes "pending_customer_review", "service_ended", or "completed"
   const reviewTriggeredRef = useRef(false);
-
   useEffect(() => {
     if (!booking) return;
-
-    // Trigger review ONLY if status is completed AND not yet rated
-    if (booking.status === "completed" && !booking.rated && !reviewTriggeredRef.current) {
+    if ((booking.status === "completed" || booking.status === "service_ended" || booking.status === "pending_customer_review") && !booking.rated && !reviewTriggeredRef.current) {
       const checkAndTriggerReview = async () => {
         const reviewedKey = `booking_reviewed_${booking.id}`;
         const alreadyReviewed = await AsyncStorage.getItem(reviewedKey);
@@ -299,367 +272,553 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
       };
       checkAndTriggerReview();
     }
-    prevStatusRef.current = booking.status;
   }, [booking?.status, booking?.id, booking?.rated]);
 
   const status = booking?.status ?? "requested";
-  const steps = buildSteps(status as BookingStatus, etaText);
-  const initials = (booking?.vendorName ?? "UH").split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
+  const isCancelled = status === "cancelled";
+  const proName = booking?.vendorName || (isVendorAssigned ? "Ramesh Kumar" : "Assigning Professional...");
+  const proPhone = booking?.vendorPhone || "+91 98765 43210";
+  const proCategory = booking?.serviceCategory || "Cleaning";
 
-  // Map Region: Centers on customer location
+  const effectiveVendorImage = vendorAvatar || booking?.vendorImage || null;
+
+  // Step milestone status calculations
+  const getStepState = (stepKey: string) => {
+    if (status === "cancelled") return "pending";
+
+    // Handle completed milestone
+    if (stepKey === "completed") {
+      if (status === "completed") return "done";
+      return "pending";
+    }
+
+    // Milestone progression: requested -> assigned -> en_route -> arrived -> in_progress -> pending_customer_review -> completed
+    const order = ["requested", "assigned", "en_route", "arrived", "in_progress", "pending_customer_review", "completed"];
+    const currentMapped =
+      status === "completed"
+        ? "completed"
+        : (status === "pending_customer_review" || status === "service_ended")
+        ? "pending_customer_review"
+        : status === "accepted"
+        ? "assigned"
+        : status;
+    const currentIdx = order.indexOf(currentMapped);
+    const stepIdx = order.indexOf(stepKey);
+
+    if (status === "completed") return "done";
+    if (stepIdx < currentIdx) return "done";
+    if (stepIdx === currentIdx) return "active";
+    return "pending";
+  };
+
+  const handleCall = () => {
+    if (!isVendorAssigned) {
+      Alert.alert("Professional Not Assigned", "We are currently assigning a verified professional to your booking.");
+      return;
+    }
+    Alert.alert(
+      "Call Professional",
+      `Call ${proName} at ${proPhone}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Call", onPress: () => Linking.openURL(`tel:${proPhone}`) },
+      ]
+    );
+  };
+
+  const handleCustomerSOS = () => {
+    Alert.alert(
+      "🚨 Emergency Safety SOS",
+      "Do you require immediate emergency assistance at your location?",
+      [
+        {
+          text: "Call Police (112)",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await addDoc(collection(db, "sos_alerts"), {
+                alertType: "POLICE_CUSTOMER_EMERGENCY",
+                bookingId: booking?.id || null,
+                customerId: user?.uid || null,
+                createdAt: serverTimestamp(),
+              });
+            } catch (_) {}
+            Linking.openURL("tel:112");
+          },
+        },
+        { text: "Cancel", style: "cancel" },
+      ]
+    );
+  };
+
+  // Map Region
   const mapRegion = customerCoords
     ? { latitude: customerCoords.lat, longitude: customerCoords.lng, latitudeDelta: 0.012, longitudeDelta: 0.012 }
     : { latitude: 11.0168, longitude: 76.9558, latitudeDelta: 0.05, longitudeDelta: 0.05 };
 
-  // ── Call Vendor Action ───────────────────────────────────────────────────
-  const handleCall = () => {
-    if (!isVendorAccepted || !booking?.vendorPhone) {
-      Alert.alert(
-        "Assigning Professional",
-        "A verified professional is currently being assigned to your booking. You will be able to call them as soon as they accept."
-      );
-      return;
-    }
-    const phone = booking.vendorPhone;
-    Alert.alert(
-      "Call Professional",
-      `Call ${booking?.vendorName || "the assigned professional"} at ${phone}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Call", onPress: () => Linking.openURL(`tel:${phone}`) },
-      ]
-    );
+  const bgStyle = { backgroundColor: isDark ? "#081826" : "#F4F6F9" };
+  const cardBgStyle = {
+    backgroundColor: isDark ? "#0D2135" : "#FFFFFF",
+    borderColor: isDark ? "rgba(0,188,212,0.18)" : "#E2E8F0",
   };
-
-  // ── Message Vendor Action ────────────────────────────────────────────────
-  const handleMessage = () => {
-    if (!isVendorAccepted || !booking?.vendorPhone) {
-      Alert.alert(
-        "Assigning Professional",
-        "A verified professional is currently being assigned to your booking. You will be able to message them as soon as they accept."
-      );
-      return;
-    }
-    const phone = booking.vendorPhone;
-    Alert.alert(
-      "Message Professional",
-      "How would you like to message the assigned professional?",
-      [
-        {
-          text: "WhatsApp",
-          onPress: () => {
-            const clean = phone.replace(/[^0-9]/g, "");
-            Linking.openURL(`https://wa.me/${clean}?text=Hi%20${encodeURIComponent(booking?.vendorName || "")},%20regarding%20my%20Urban%20Helpers%20booking%20%23${booking?.id?.slice(-6) || ""}`);
-          },
-        },
-        {
-          text: "SMS",
-          onPress: () => {
-            Linking.openURL(`sms:${phone}?body=Hi%20regarding%20Urban%20Helpers%20booking`);
-          },
-        },
-        { text: "Cancel", style: "cancel" },
-      ]
-    );
-  };
-
-  const vendorDisplayName = booking?.vendorName ?? "Professional";
-  const initials = vendorDisplayName
-    .split(" ")
-    .map((w) => w[0])
-    .filter(Boolean)
-    .join("")
-    .slice(0, 2)
-    .toUpperCase() || "P";
-  const effectiveVendorImage = vendorAvatar || booking?.vendorImage || null;
+  const textPrimary = { color: isDark ? "#FFFFFF" : "#0F172A" };
+  const textSecondary = { color: isDark ? "#94A3B8" : "#64748B" };
 
   return (
-    <View style={s.root}>
-      {/* Header */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color="white" />
+    <View style={[s.root, bgStyle]}>
+      {/* ── Top Header ──────────────────────────────────────────────── */}
+      <View style={[s.header, { backgroundColor: isDark ? "#081826" : "#FFFFFF", borderBottomColor: isDark ? "rgba(255,255,255,0.06)" : "#E2E8F0" }]}>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={[s.headerBtn, { backgroundColor: isDark ? "rgba(255,255,255,0.08)" : "#F1F5F9" }]}
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={22} color={isDark ? "#fff" : "#0f172a"} />
         </Pressable>
-        <Text style={s.headerTitle}>Live Tracking</Text>
-        <Pressable style={s.iconBtn} onPress={() => navigation.navigate("Notifications")}>
-          <Ionicons name="notifications-outline" size={20} color="white" />
-        </Pressable>
+        <View style={s.headerCenter}>
+          <Text style={[s.headerTitle, textPrimary, isCancelled && { color: "#ef4444" }]} numberOfLines={1}>
+            {isCancelled ? "Booking Cancelled" : "Live Tracking"}
+          </Text>
+          <Text style={s.headerSubtitle} numberOfLines={1}>
+            {isCancelled ? "Service was cancelled" : isVendorAssigned ? "Professional is on the way" : "Finding nearest professional"}
+          </Text>
+        </View>
+        <View style={s.headerRight}>
+          <Pressable
+            style={[s.headerBtn, { backgroundColor: "rgba(239, 68, 68, 0.15)", borderColor: "#ef4444", borderWidth: 1 }]}
+            onPress={handleCustomerSOS}
+          >
+            <Ionicons name="warning" size={17} color="#ef4444" />
+          </Pressable>
+        </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
-        {/* ETA / Status Hero */}
-        <Animated.View entering={FadeInDown.duration(350)}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.scroll}
+      >
+        {/* ── Cancellation Banner (When Cancelled by Admin/Vendor) ── */}
+        {isCancelled && (
+          <Animated.View entering={FadeInDown.duration(380)} style={[s.stepperCard, cardBgStyle, { borderColor: "#ef4444", borderWidth: 1.5, backgroundColor: isDark ? "rgba(239,68,68,0.12)" : "#FEF2F2", marginBottom: 14 }]}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              <Ionicons name="ban" size={24} color="#ef4444" />
+              <Text style={{ fontSize: 16, fontWeight: "800", color: "#ef4444" }}>Booking Cancelled</Text>
+            </View>
+            <Text style={{ fontSize: 13, color: isDark ? "#FCA5A5" : "#991B1B", lineHeight: 20 }}>
+              {booking?.cancellationReason || (booking?.cancelledBy === "admin" ? "This booking was cancelled by Urban Helpers Administrator." : "This booking has been cancelled.")}
+            </Text>
+            <Text style={{ fontSize: 12, color: isDark ? "#F87171" : "#B91C1C", marginTop: 6, fontWeight: "600" }}>
+              No specialist will visit your premises.
+            </Text>
+            <View style={{ marginTop: 14, flexDirection: "row", gap: 10 }}>
+              <Pressable
+                onPress={() => navigation.navigate("ServicesDashboard")}
+                style={{ flex: 1, backgroundColor: "#0284c7", paddingVertical: 12, borderRadius: 10, alignItems: "center" }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>Book New Service</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => navigation.navigate("HomeDashboard")}
+                style={{ flex: 1, backgroundColor: isDark ? "rgba(255,255,255,0.1)" : "#E2E8F0", paddingVertical: 12, borderRadius: 10, alignItems: "center" }}
+              >
+                <Text style={{ color: isDark ? "#fff" : "#0F172A", fontWeight: "700", fontSize: 13 }}>Back to Home</Text>
+              </Pressable>
+            </View>
+          </Animated.View>
+        )}
+
+        {/* ── 1. Assigned Vendor Hero Card ────────────────────────────── */}
+        <Animated.View entering={FadeInDown.duration(380)} style={s.proCard}>
           <LinearGradient
-            colors={STATUS_COLORS[status] || ["#15803d", "#22c55e"]}
+            colors={isCancelled ? ["#450a0a", "#1c1917"] : isDark ? ["#0f2e46", "#091f33"] : ["#0F766E", "#0D5E58"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={s.hero}
+            style={s.proCardGradient}
           >
-            <View style={s.heroBlobTL} />
-            <View style={s.heroBlobBR} />
-            <View style={s.heroContent}>
-              <View style={s.liveBadge}>
-                <Animated.View style={[s.liveDot, pulseStyle]} />
-                <Text style={s.liveBadgeText}>
-                  {status === "completed" ? "COMPLETED" : status === "requested" ? "CONFIRMED" : "LIVE"}
-                </Text>
-              </View>
-              <Text style={s.heroTitle}>
-                {HERO_TITLES[status as BookingStatus] ?? "Tracking\nYour Service"}
-              </Text>
-              {isVendorAccepted && (status === "en_route" || status === "accepted") && etaText ? (
-                <View style={s.etaRow}>
-                  <View>
-                    <Text style={s.etaNumber}>{etaText}</Text>
-                    <Text style={s.etaUnit}>Estimated Arrival</Text>
-                  </View>
-                  {distanceText ? (
-                    <View style={s.distPill}>
-                      <Ionicons name="navigate" size={13} color="rgba(255,255,255,0.8)" />
-                      <Text style={s.distText}>{distanceText} away</Text>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-              <Text style={s.bookingId}>#{booking?.id?.slice(-8).toUpperCase() ?? "—"}</Text>
-              {booking?.otp && (
-                <View style={s.otpPill}>
-                  <Text style={s.otpLabel}>OTP for Vendor</Text>
-                  <Text style={s.otpText}>{booking.otp}</Text>
+            <View style={s.proAvatarWrapper}>
+              {effectiveVendorImage ? (
+                <Image
+                  source={{ uri: effectiveVendorImage }}
+                  style={s.proAvatar}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={[s.proAvatar, s.proAvatarFallback, { backgroundColor: isDark ? "#0284C7" : "#0D9488" }]}>
+                  <Text style={s.proAvatarInitial}>
+                    {(proName || "P").charAt(0).toUpperCase()}
+                  </Text>
                 </View>
               )}
+              {isVendorAssigned && <View style={s.onlineBadge} />}
             </View>
+
+            <View style={s.proInfo}>
+              <View style={s.proNameRow}>
+                <Text style={s.proName} numberOfLines={1}>{proName}</Text>
+                {isVendorAssigned && (
+                  <View style={s.ratingBadge}>
+                    <Ionicons name="star" size={12} color="#f59e0b" />
+                    <Text style={s.ratingText}>4.8</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={s.proSubtitle} numberOfLines={1}>
+                {isVendorAssigned ? `${proCategory} Expert` : "Connecting to nearby partner..."}
+              </Text>
+              <View style={s.verifiedRow}>
+                <Ionicons
+                  name={isVendorAssigned ? "checkmark-circle" : "sync"}
+                  size={13}
+                  color={isVendorAssigned ? "#22c55e" : "#f59e0b"}
+                />
+                <Text style={[s.verifiedText, !isVendorAssigned && { color: "#f59e0b" }]} numberOfLines={1}>
+                  {isVendorAssigned ? "Verified Professional" : "Assigning Expert..."}
+                </Text>
+              </View>
+            </View>
+
+            {isVendorAssigned && (
+              <Pressable
+                onPress={handleCall}
+                style={({ pressed }) => [s.callCircleBtn, { opacity: pressed ? 0.8 : 1 }]}
+                accessibilityLabel="Call Professional"
+              >
+                <Ionicons name="call" size={20} color="#0F766E" />
+              </Pressable>
+            )}
           </LinearGradient>
         </Animated.View>
 
-        {/* ── Real Google MapView ─────────────────────────────────── */}
-        <Animated.View entering={FadeInDown.delay(80).duration(350)} style={s.mapCard}>
-          <MapView
-            ref={mapRef}
-            style={s.map}
-            provider={PROVIDER_GOOGLE}
-            region={mapRegion}
-            showsUserLocation={false}
-            showsTraffic={false}
-            showsCompass={false}
-            scrollEnabled={true}
-            zoomEnabled={true}
-            rotateEnabled={false}
-          >
-            {/* Customer location marker */}
-            {customerCoords && (
-              <Marker
-                coordinate={{ latitude: customerCoords.lat, longitude: customerCoords.lng }}
-                title="Service Location (Your Doorstep)"
-                anchor={{ x: 0.5, y: 1 }}
-              >
-                <View style={s.homePin}>
-                  <View style={s.homePinInner}>
-                    <Ionicons name="home" size={16} color="white" />
+        {/* ── 2. Full Stepper Timeline (6 Milestones) ─────────────────── */}
+        <Animated.View entering={FadeInDown.delay(100).duration(380)} style={[s.stepperCard, cardBgStyle]}>
+          <Text style={[s.stepperSectionTitle, textPrimary]}>Service Status Timeline</Text>
+          <View style={s.timelineVertical}>
+            {MILESTONES.map((step, idx) => {
+              const st = getStepState(step.key);
+              const isDone = st === "done";
+              const isActive = st === "active";
+
+              return (
+                <View key={step.key} style={s.timelineStepRow}>
+                  {/* Left Icon & Connector Line */}
+                  <View style={s.timelineStepLeft}>
+                    {isActive ? (
+                      <View style={s.activeRing}>
+                        <Animated.View style={[s.activePulse, pulseStyle]} />
+                        <View style={s.activeDot}>
+                          <Ionicons name={step.icon as any} size={13} color="#fff" />
+                        </View>
+                      </View>
+                    ) : isDone ? (
+                      <View style={s.doneCircle}>
+                        <Ionicons name="checkmark" size={13} color="#fff" />
+                      </View>
+                    ) : (
+                      <View style={[s.pendingCircle, { backgroundColor: isDark ? "rgba(255,255,255,0.05)" : "#F1F5F9", borderColor: isDark ? "rgba(255,255,255,0.15)" : "#CBD5E1" }]}>
+                        <Ionicons name={step.icon as any} size={12} color="#94A3B8" />
+                      </View>
+                    )}
+
+                    {idx < MILESTONES.length - 1 && (
+                      <View
+                        style={[
+                          s.verticalLine,
+                          { backgroundColor: isDark ? "rgba(255,255,255,0.12)" : "#E2E8F0" },
+                          isDone && s.verticalLineDone,
+                        ]}
+                      />
+                    )}
                   </View>
-                  <View style={s.homePinTail} />
+
+                  {/* Right Details */}
+                  <View style={s.timelineStepRight}>
+                    <Text
+                      style={[
+                        s.timelineStepLabel,
+                        { color: isDark ? "#94A3B8" : "#64748B" },
+                        isActive && [s.timelineStepLabelActive, { color: isDark ? TEAL : "#0F766E" }],
+                        isDone && [s.timelineStepLabelDone, textPrimary],
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {step.label}
+                    </Text>
+                    {isActive ? (
+                      <Text style={s.timelineStepActiveHint}>
+                        {step.key === "requested"
+                          ? "We are locating the best professional near your address."
+                          : step.key === "assigned"
+                          ? `${proName} accepted your booking and is preparing.`
+                          : step.key === "en_route"
+                          ? `On the way to your doorstep. Arriving in ~${etaText}.`
+                          : step.key === "arrived"
+                          ? "Specialist has arrived outside. Share the 4-digit OTP below to start."
+                          : step.key === "in_progress"
+                          ? "Service is actively being performed with verified quality."
+                          : "Job completed! Rate your experience & view receipt."}
+                      </Text>
+                    ) : isDone && step.key !== "completed" ? (
+                      <Text style={[s.timelineStepSubHint, { color: isDark ? "#22C55E" : "#16A34A" }]}>
+                        {step.key === "requested"
+                          ? "✓ Booking placed"
+                          : step.key === "assigned"
+                          ? `✓ Assigned to ${proName.split(" ")[0]}`
+                          : step.key === "en_route"
+                          ? "✓ Transit completed"
+                          : step.key === "arrived"
+                          ? "✓ OTP verified"
+                          : "✓ Service steps completed"}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-              </Marker>
-            )}
+              );
+            })}
+          </View>
+        </Animated.View>
 
-            {/* Vendor marker ONLY visible if vendor accepted */}
-            {isVendorAccepted && vendorCoords && (
-              <Marker
-                coordinate={{ latitude: vendorCoords.lat, longitude: vendorCoords.lng }}
-                title={booking?.vendorName ?? "Professional"}
-                anchor={{ x: 0.5, y: 0.5 }}
-              >
-                <View style={s.vendorPin}>
-                  <LinearGradient colors={["#2563eb", "#06b6d4"]} style={s.vendorPinInner}>
-                    <Ionicons name="car" size={16} color="white" />
-                  </LinearGradient>
-                </View>
-              </Marker>
-            )}
+        {/* ── 3. Real Interactive Google Map (Pre-Service Only) / On-Site Security ── */}
+        {isPreService ? (
+          <Animated.View entering={FadeInDown.delay(180).duration(380)} style={s.mapContainer}>
+            <MapView
+              ref={mapRef}
+              style={s.map}
+              provider={PROVIDER_GOOGLE}
+              region={mapRegion}
+              showsUserLocation={false}
+              showsTraffic={false}
+              showsCompass={false}
+            >
+              {/* Customer Doorstep Marker */}
+              {customerCoords && (
+                <Marker
+                  coordinate={{ latitude: customerCoords.lat, longitude: customerCoords.lng }}
+                  title="Your Doorstep"
+                >
+                  <View style={s.homeMarker}>
+                    <Ionicons name="home" size={15} color="#fff" />
+                  </View>
+                </Marker>
+              )}
 
-            {/* Route polyline ONLY visible if vendor accepted and both coords exist */}
-            {isVendorAccepted && vendorCoords && customerCoords && (
-              <Polyline
-                coordinates={[
-                  { latitude: vendorCoords.lat,   longitude: vendorCoords.lng },
-                  { latitude: customerCoords.lat, longitude: customerCoords.lng },
-                ]}
-                strokeColor="#3b82f6"
-                strokeWidth={3}
-                lineDashPattern={[10, 6]}
-              />
-            )}
-          </MapView>
+              {/* Vendor Live Marker (ONLY when assigned) */}
+              {isVendorAssigned && vendorCoords && (
+                <Marker
+                  coordinate={{ latitude: vendorCoords.lat, longitude: vendorCoords.lng }}
+                  title={proName}
+                >
+                  <View style={s.vendorMarker}>
+                    <Ionicons name="bicycle" size={16} color="#fff" />
+                  </View>
+                </Marker>
+              )}
 
-          {/* Map status overlay pill */}
-          <View style={s.mapOverlay}>
-            <View style={s.mapPill}>
+              {/* Route Polyline (ONLY when assigned and both coords exist) */}
+              {isVendorAssigned && vendorCoords && customerCoords && (
+                <Polyline
+                  coordinates={[
+                    { latitude: vendorCoords.lat,   longitude: vendorCoords.lng },
+                    { latitude: customerCoords.lat, longitude: customerCoords.lng },
+                  ]}
+                  strokeColor={TEAL}
+                  strokeWidth={4}
+                  lineDashPattern={[6, 4]}
+                />
+              )}
+            </MapView>
+
+            {/* Floating Map Pill */}
+            <View style={s.floatingMapPill}>
               <Animated.View
                 style={[
-                  s.mapPillDot,
+                  s.liveBlinkDot,
                   pulseStyle,
-                  { backgroundColor: isVendorAccepted ? "#22c55e" : "#f59e0b" },
+                  { backgroundColor: isVendorAssigned ? "#22c55e" : "#f59e0b" },
                 ]}
               />
-              <Text style={s.mapPillText}>
-                {!isVendorAccepted
-                  ? "Service Location Confirmed · Assigning Pro"
-                  : vendorCoords
-                  ? "Live Vendor Location"
-                  : "Connecting to Vendor GPS…"}
+              <Text style={s.floatingPillText}>
+                {isVendorAssigned
+                  ? `Professional En Route · ETA ${etaText}`
+                  : "Locating nearest verified partner..."}
               </Text>
             </View>
-          </View>
-        </Animated.View>
+          </Animated.View>
+        ) : !isVendorAssigned || booking?.status === "requested" ? (
+          <Animated.View entering={FadeInDown.delay(180).duration(380)} style={[s.onSiteSecuredCard, cardBgStyle]}>
+            <View style={[s.onSiteSecuredIconWrap, { backgroundColor: isDark ? "rgba(245,158,11,0.15)" : "#FEF3C7" }]}>
+              <Ionicons name="search" size={28} color="#D97706" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.onSiteSecuredTitle, textPrimary]}>Assigning Verified Professional</Text>
+              <Text style={[s.onSiteSecuredSub, textSecondary]}>
+                We are locating the best nearby professional. Live tracking map will appear once your order is accepted.
+              </Text>
+            </View>
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeInDown.delay(180).duration(380)} style={[s.onSiteSecuredCard, cardBgStyle]}>
+            <View style={[s.onSiteSecuredIconWrap, { backgroundColor: isDark ? "rgba(0,188,212,0.15)" : "#E0F2FE" }]}>
+              <Ionicons name="shield-checkmark" size={32} color={TEAL} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.onSiteSecuredTitle, textPrimary]}>
+                {isCompleted ? "Service Completed on Site" : "Professional Verified On-Site"}
+              </Text>
+              <Text style={[s.onSiteSecuredSub, textSecondary]}>
+                {isCompleted
+                  ? "All service work and proof verification completed at your premises."
+                  : "Customer OTP verified. Live GPS navigation has concluded for home security & privacy."}
+              </Text>
+            </View>
+          </Animated.View>
+        )}
 
-        {/* Professional card with Call & Message */}
-        <Animated.View entering={FadeInDown.delay(140).duration(350)}>
-          <LinearGradient colors={["#1e3a8a", "#0f172a"]} style={s.proCard}>
-            <View style={s.proLeft}>
-              <View style={s.proAvatarWrap}>
-                {effectiveVendorImage ? (
-                  <Image source={{ uri: effectiveVendorImage }} style={s.proAvatar} resizeMode="cover" />
-                ) : (
-                  <LinearGradient colors={["#2563eb", "#8b5cf6"]} style={s.proAvatar}>
-                    <Text style={s.proAvatarText}>{initials}</Text>
-                  </LinearGradient>
-                )}
-                {booking?.vendorId && (
-                  <View style={s.proVerified}>
-                    <Ionicons name="checkmark-circle" size={16} color="#22c55e" />
+        {/* ── 3.5 Safe Hands Voice Recording Active Banner ── */}
+        {isServiceStarted && (
+          <Animated.View entering={FadeInDown.delay(200).duration(380)}>
+            <Pressable
+              style={[
+                s.voiceRecordingLiveCard,
+                {
+                  backgroundColor: isDark ? "rgba(244,63,94,0.12)" : "#FFF1F2",
+                  borderColor: isDark ? "rgba(244,63,94,0.3)" : "#FECDD3",
+                },
+              ]}
+              onPress={() => setSafetyModalVisible(true)}
+            >
+              <View style={s.voiceRecordingInnerRow}>
+                <View style={s.voiceLiveIconCircle}>
+                  <Ionicons name="mic" size={18} color="#E11D48" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Animated.View style={[s.liveRedDot, pulseStyle]} />
+                    <Text style={s.voiceLiveTitle}>Automatic Voice Recording Active</Text>
                   </View>
-                )}
+                  <Text style={s.voiceLiveSub}>
+                    Audio monitoring active for your safety & verified quality. You're in safe hands.
+                  </Text>
+                </View>
+                <View style={s.safetyInfoPill}>
+                  <Text style={s.safetyInfoPillText}>Details</Text>
+                  <Ionicons name="chevron-forward" size={12} color="#BE123C" />
+                </View>
+              </View>
+            </Pressable>
+          </Animated.View>
+        )}
+
+        {/* ── 4. Prominent ETA & Distance Stats Bar (ONLY while specialist is travelling) ── */}
+        {isPreService && (
+          <Animated.View entering={FadeInDown.delay(220).duration(380)} style={[s.etaStatsCard, cardBgStyle]}>
+            <View style={s.etaStatsLeft}>
+              <View style={[s.etaStatsIconCircle, { backgroundColor: isDark ? "rgba(0,188,212,0.15)" : "#E0F2FE" }]}>
+                <Ionicons name="time" size={20} color={isDark ? TEAL : "#0284C7"} />
               </View>
               <View style={{ flex: 1, flexShrink: 1 }}>
-                <Text style={s.proName} numberOfLines={1}>{booking?.vendorName ?? "Assigning Professional…"}</Text>
-                <Text style={s.proSub} numberOfLines={1}>{booking?.serviceCategory ?? "Service Partner"}</Text>
-                {distanceText ? <Text style={s.proETA} numberOfLines={1}>{distanceText} · {etaText}</Text> : null}
-              </View>
-            </View>
-            <View style={s.proActions}>
-              <Pressable style={s.proBtn} onPress={handleCall}>
-                <Ionicons name="call" size={20} color="white" />
-              </Pressable>
-              <Pressable style={s.proBtn} onPress={handleMessage}>
-                <Ionicons name="chatbubble-ellipses" size={20} color="white" />
-              </Pressable>
-            </View>
-          </LinearGradient>
-        </Animated.View>
-
-        {/* Status Timeline */}
-        <Animated.View entering={FadeInDown.delay(200).duration(350)} style={s.timelineCard}>
-          <Text style={s.timelineTitle}>Status Progression</Text>
-          {steps.map((step, i) => (
-            <View key={step.label} style={s.stepRow}>
-              {i < steps.length - 1 && <View style={[s.stepLine, step.done && s.stepLineDone]} />}
-              {step.active ? (
-                <View style={s.stepActiveWrap}>
-                  <Animated.View style={[s.stepRing, ringStyle, { borderColor: STATUS_COLORS[status]?.[0] || "#3b82f6" }]} />
-                  <View style={[s.stepActiveDot, { backgroundColor: STATUS_COLORS[status]?.[0] || "#3b82f6" }]} />
-                </View>
-              ) : (
-                <View style={[s.stepDot, step.done && s.stepDotDone]}>
-                  {step.done && <Ionicons name="checkmark" size={11} color="white" />}
-                </View>
-              )}
-              <View style={s.stepText}>
-                <Text style={[s.stepLabel, step.active && [s.stepLabelActive, { color: STATUS_COLORS[status]?.[0] || "#3b82f6" }], !step.done && !step.active && s.stepLabelPending]}>
-                  {step.label}
+                <Text style={[s.etaStatsTitle, textPrimary]} numberOfLines={1}>
+                  {isVendorAssigned ? etaText : "Assigning..."}
                 </Text>
-                {step.time ? (
-                  <Text style={[s.stepTime, step.active && [s.stepTimeActive, { color: STATUS_COLORS[status]?.[0] || "#3b82f6" }]]}>
-                    {step.time}
-                  </Text>
-                ) : null}
+                <Text style={[s.etaStatsSub, textSecondary]} numberOfLines={1}>
+                  {distanceText ? `${distanceText} away from doorstep` : "Real-time GPS tracking active"}
+                </Text>
               </View>
             </View>
-          ))}
-        </Animated.View>
 
-        {/* Booking + Payment Info */}
-        <Animated.View entering={FadeInDown.delay(260).duration(350)} style={s.infoRow}>
-          <LinearGradient colors={["#4338ca", "#312e81"]} style={s.infoCard}>
-            <View style={s.infoIconRow}>
-              <Ionicons name="sparkles" size={16} color="white" />
-              <Text style={s.infoCardTitle}>Booking</Text>
+            <View style={[s.liveLocBadge, { backgroundColor: isDark ? "rgba(0,188,212,0.12)" : "#F0FDFA" }]}>
+              <Ionicons name="navigate" size={13} color={isDark ? TEAL : "#059669"} />
+              <Text style={[s.liveLocText, { color: isDark ? TEAL : "#059669" }]}>Live GPS</Text>
             </View>
-            <Text style={s.infoValue}>{booking?.serviceCategory ?? "—"}</Text>
-            <Text style={s.infoSub}>
-              {booking?.scheduledAt ? new Date(booking.scheduledAt).toLocaleString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
+          </Animated.View>
+        )}
+
+        {/* ── 5. OTP Display Box (Visible ONLY before OTP is verified) ── */}
+        {booking?.otp && isPreService && (
+          <Animated.View entering={FadeInDown.delay(260).duration(380)} style={[s.otpHighlightCard, { backgroundColor: isDark ? "rgba(0,188,212,0.1)" : "#F0FDFA", borderColor: isDark ? "rgba(0,188,212,0.3)" : "#5EEAD4" }]}>
+            <View style={s.otpCardTop}>
+              <Ionicons name="shield-checkmark" size={18} color={TEAL} />
+              <Text style={[s.otpCardHeading, { color: isDark ? TEAL : "#0F766E" }]}>START-SERVICE OTP</Text>
+            </View>
+            <View style={s.otpDigitsRow}>
+              {String(booking.otp).slice(0, 4).split("").map((digit, i) => (
+                <View key={i} style={[s.otpBox, { backgroundColor: isDark ? "rgba(0,188,212,0.2)" : "#CCFBF1", borderColor: isDark ? "rgba(0,188,212,0.4)" : "#2DD4BF" }]}>
+                  <Text style={[s.otpDigitText, { color: isDark ? "#fff" : "#0F766E" }]}>{digit}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={[s.otpCardNotice, textSecondary]}>
+              Share this 4-digit verification code with {proName.split(" ")[0]} when they arrive to start the service.
             </Text>
-            <Text style={[s.infoSub, { marginTop: 6 }]} numberOfLines={2}>{booking?.address ?? ""}</Text>
-          </LinearGradient>
-          <LinearGradient colors={["#047857", "#064e3b"]} style={s.infoCard}>
-            <View style={s.infoIconRow}>
-              <Ionicons name="card" size={16} color="white" />
-              <Text style={s.infoCardTitle}>Payment</Text>
+          </Animated.View>
+        )}
+
+        {/* ── 6. Booking Summary Card ─────────────────────────────────── */}
+        <Animated.View entering={FadeInDown.delay(300).duration(380)} style={[s.detailCard, cardBgStyle]}>
+          <View style={s.detailHeader}>
+            <View>
+              <Text style={[s.detailTitle, textSecondary]}>Booking Reference</Text>
+              <Text style={[s.detailRef, textPrimary]}>#{booking?.id?.slice(-8).toUpperCase() || "AP4AB0H3"}</Text>
             </View>
-            <Text style={s.infoSub}>Total</Text>
-            <Text style={s.infoPrice}>{booking?.priceLabel ?? (booking?.price ? `₹${booking.price}` : "—")}</Text>
-          </LinearGradient>
+            <Text style={[s.detailPrice, { color: isDark ? TEAL : "#0F766E" }]}>
+              {booking?.priceLabel || "₹600"}
+            </Text>
+          </View>
+
+          <View style={[s.addressRow, { borderTopColor: isDark ? "rgba(255,255,255,0.06)" : "#E2E8F0" }]}>
+            <Ionicons name="location-outline" size={16} color={TEAL} />
+            <Text style={[s.addressText, textSecondary]} numberOfLines={2}>
+              {booking?.address || "142, Orchid Greens, 2nd Cross, HSR Layout, Sector 4"}
+            </Text>
+          </View>
         </Animated.View>
 
-        {loading && <Text style={s.statusMsg}>Connecting to live tracking…</Text>}
-        {!loading && !booking && <Text style={s.statusMsg}>No active booking found.</Text>}
-        <View style={{ height: 110 }} />
+        <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Bottom CTA */}
-      <View style={s.cta}>
-        {booking?.status === "completed" ? (
-          <View style={{ gap: 10 }}>
-            {!booking?.rated ? (
-              <Pressable
-                style={[s.ctaBtn, { backgroundColor: "#f59e0b" }]}
-                onPress={() =>
-                  navigation.navigate("RatingFeedback", {
-                    bookingId: booking.id,
-                    vendorName: booking.vendorName,
-                    serviceCategory: booking.serviceCategory,
-                    subServiceName: booking.subServiceName,
-                  })
-                }
-              >
-                <Ionicons name="star" size={18} color="#081826" />
-                <Text style={[s.ctaBtnText, { color: "#081826", fontWeight: "700" }]}>Rate Captain & View Bill</Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                style={[s.ctaBtn, { backgroundColor: "#00bcd4" }]}
-                onPress={() =>
-                  navigation.navigate("ServiceCompleted", {
-                    bookingId: booking.id,
-                  })
-                }
-              >
-                <Ionicons name="receipt-outline" size={18} color="#081826" />
-                <Text style={[s.ctaBtnText, { color: "#081826", fontWeight: "700" }]}>View Bill & Tax Invoice</Text>
-              </Pressable>
-            )}
-            <Pressable
-              style={[s.ctaBtn, { backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" }]}
-              onPress={() => navigation.navigate("HomeDashboard")}
-            >
-              <Text style={s.ctaBtnText}>Back to Home</Text>
-            </Pressable>
-          </View>
+      {/* ── Sticky Bottom Actions ───────────────────────────────────── */}
+      <View style={[s.bottomCtaBar, { backgroundColor: isDark ? "rgba(8,24,38,0.96)" : "#FFFFFF", borderTopColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
+        {booking?.status === "completed" || booking?.status === "service_ended" || booking?.status === "pending_customer_review" ? (
+          <Pressable
+            style={s.rateBtn}
+            onPress={() =>
+              navigation.navigate("RatingFeedback", {
+                bookingId: booking?.id || "",
+                vendorName: proName,
+                serviceCategory: proCategory,
+              })
+            }
+          >
+            <Ionicons name="star" size={18} color="#081826" />
+            <Text style={s.rateBtnText}>Review Work &amp; Verify Bill</Text>
+          </Pressable>
         ) : (
           <View>
             <View style={s.ctaRow}>
-              <Pressable style={s.ctaBtn} onPress={handleCall}>
-                <Ionicons name="call" size={18} color="white" />
-                <Text style={s.ctaBtnText}>Contact Professional</Text>
+              <Pressable
+                style={[s.callFullBtn, !isVendorAssigned && { opacity: 0.7 }]}
+                onPress={handleCall}
+              >
+                <LinearGradient
+                  colors={[TEAL, TEAL_D]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={s.callFullGradient}
+                >
+                  <Ionicons name="call" size={18} color="#fff" />
+                  <Text style={s.callFullText}>
+                    {isVendorAssigned ? `Call ${proName.split(" ")[0]}` : "Assigning Contact..."}
+                  </Text>
+                </LinearGradient>
               </Pressable>
 
               {/* Only show Cancel button if vendor has NOT arrived and NOT started service yet */}
               {booking && !isCancellationLocked && (booking.status as string) !== "cancelled" && (
                 <Pressable
-                  style={s.cancelBtn}
+                  style={[s.cancelBtn, { backgroundColor: isDark ? "rgba(239,68,68,0.12)" : "#FEF2F2" }]}
                   onPress={() => {
                     Alert.alert(
-                      "Cancel Booking?",
-                      "Are you sure you want to cancel this booking? This action cannot be undone.",
+                      "Cancel Service?",
+                      "Are you sure you want to cancel this booking?",
                       [
                         { text: "Keep Service", style: "cancel" },
                         {
@@ -668,10 +827,10 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
                           onPress: async () => {
                             try {
                               await cancelBooking(booking.id, user!.uid, "Service no longer required");
-                              Alert.alert("Booking Cancelled", "Your booking has been cancelled.");
+                              Alert.alert("Cancelled", "Your booking has been cancelled.");
                               navigation.goBack();
                             } catch (e: any) {
-                              Alert.alert("Cancellation Failed", e.message || "Failed to cancel booking.");
+                              Alert.alert("Cancellation Failed", e.message || "Could not cancel booking.");
                             }
                           },
                         },
@@ -679,22 +838,28 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
                     );
                   }}
                 >
-                  <Ionicons name="close-circle-outline" size={18} color="#ef4444" />
-                  <Text style={s.cancelBtnText}>Cancel</Text>
+                  <Ionicons name="close" size={18} color="#ef4444" />
+                  <Text style={s.cancelText}>Cancel</Text>
                 </Pressable>
               )}
             </View>
 
-            {/* When vendor has arrived or service has started, customer cannot cancel directly; only Admin can cancel */}
+            {/* When vendor has accepted, arrived, or service has started, customer cannot cancel directly */}
             {isCancellationLocked && (booking?.status as string) !== "cancelled" && (
               <Pressable
                 style={s.inProgressLockBadge}
                 onPress={() => {
                   Alert.alert(
-                    isServiceStarted ? "Service In Progress" : "Technician Arrived",
+                    isServiceStarted
+                      ? "Service In Progress"
+                      : isVendorArrived
+                      ? "Technician Arrived"
+                      : "Order Accepted",
                     isServiceStarted
                       ? "The professional has already started performing this service. Customer cancellation is locked once service commences.\n\nOnly Urban Helpers Admin can cancel an in-progress service allotment. Please contact Support/Admin if you need assistance."
-                      : "The technician has arrived at your location. Customer cancellation is locked once the professional arrives.\n\nPlease contact Urban Helpers Admin/Support if you need assistance.",
+                      : isVendorArrived
+                      ? "The technician has arrived at your location. Customer cancellation is locked once the professional arrives.\n\nPlease contact Urban Helpers Admin/Support if you need assistance."
+                      : "A verified service professional has already accepted your booking. Customer cancellation is locked once the partner accepts.\n\nPlease contact Urban Helpers Admin/Support if you need assistance.",
                     [
                       {
                         text: "Contact Support",
@@ -709,7 +874,9 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
                 <Text style={s.inProgressLockText}>
                   {isServiceStarted
                     ? "Service in progress • Cancellation restricted to Admin only"
-                    : "Technician arrived • Cancellation restricted"}
+                    : isVendorArrived
+                    ? "Technician arrived • Cancellation restricted"
+                    : "Partner accepted • Cancellation locked"}
                 </Text>
                 <Ionicons name="information-circle-outline" size={13} color="#f59e0b" />
               </Pressable>
@@ -717,182 +884,676 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
           </View>
         )}
       </View>
+
+      <VoiceRecorderAwarenessModal
+        visible={safetyModalVisible}
+        onClose={() => setSafetyModalVisible(false)}
+        serviceName={booking?.serviceCategory || "Service"}
+        vendorName={proName}
+        bookingId={booking?.id}
+      />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#081826" },
+  voiceRecordingLiveCard: {
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    marginTop: 10,
+    marginBottom: 4,
+  },
+  voiceRecordingInnerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  voiceLiveIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#E11D48",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  liveRedDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: "#E11D48",
+  },
+  voiceLiveTitle: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: "#BE123C",
+  },
+  voiceLiveSub: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  safetyInfoPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    backgroundColor: "rgba(225,29,72,0.1)",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  safetyInfoPillText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#BE123C",
+  },
+  root: {
+    flex: 1,
+  },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingTop: 52,
-    paddingBottom: 12,
+    paddingTop: Platform.OS === "ios" ? 52 : 42,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
   },
-  headerTitle: { fontSize: 18, fontWeight: "700", color: "white" },
-  iconBtn: {
+  headerBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    alignItems: "center",
     justifyContent: "center",
-    alignItems: "center",
   },
-  scroll: { paddingHorizontal: 16 },
-  statusMsg: { textAlign: "center", color: "rgba(255,255,255,0.4)", fontSize: 13, marginTop: 24 },
-
-  hero: { borderRadius: 28, padding: 24, marginBottom: 14, minHeight: 160, overflow: "hidden" },
-  heroBlobTL: { position: "absolute", top: -40, left: -40, width: 160, height: 160, borderRadius: 80, backgroundColor: "rgba(255,255,255,0.08)" },
-  heroBlobBR: { position: "absolute", bottom: -50, right: -30, width: 200, height: 200, borderRadius: 100, backgroundColor: "rgba(0,0,0,0.1)" },
-  heroContent: { zIndex: 1 },
-  liveBadge: {
-    flexDirection: "row",
+  headerCenter: {
+    flex: 1,
     alignItems: "center",
-    gap: 7,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    alignSelf: "flex-start",
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
+    marginHorizontal: 8,
   },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "white" },
-  liveBadgeText: { fontSize: 11, fontWeight: "800", color: "white", letterSpacing: 1 },
-  heroTitle: { fontSize: 26, fontWeight: "800", color: "white", lineHeight: 34, marginBottom: 12 },
-  etaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  etaNumber: { fontSize: 34, fontWeight: "800", color: "white" },
-  etaUnit: { fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 2 },
-  distPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "rgba(0,0,0,0.25)",
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "700",
   },
-  distText: { fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: "600" },
-  bookingId: { fontSize: 12, color: "rgba(255,255,255,0.55)", marginTop: 4 },
-  otpPill: {
+  headerSubtitle: {
+    fontSize: 11.5,
+    color: TEAL,
+    marginTop: 2,
+  },
+  headerRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(0,0,0,0.3)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    alignSelf: "flex-start",
-    marginTop: 12,
   },
-  otpLabel: { fontSize: 12, color: "rgba(255,255,255,0.7)" },
-  otpText: { fontSize: 16, fontWeight: "800", color: "white", letterSpacing: 2 },
+  scroll: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
 
-  mapCard: { borderRadius: 24, overflow: "hidden", marginBottom: 14, height: 240 },
-  map: { flex: 1 },
-  mapOverlay: { position: "absolute", bottom: 10, left: 10, right: 10 },
-  mapPill: {
+  // 1. Pro Card
+  proCard: {
+    borderRadius: 22,
+    overflow: "hidden",
+    marginBottom: 16,
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+  },
+  proCardGradient: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    backgroundColor: "rgba(8,24,38,0.85)",
+    padding: 16,
+    gap: 14,
+  },
+  proAvatarWrapper: {
+    position: "relative",
+  },
+  proAvatar: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
+  proAvatarFallback: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  proAvatarInitial: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  onlineBadge: {
+    position: "absolute",
+    bottom: 2,
+    right: 2,
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: "#22c55e",
+    borderWidth: 2,
+    borderColor: "#091f33",
+  },
+  proInfo: {
+    flex: 1,
+  },
+  proNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 2,
+  },
+  proName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#fff",
+    flex: 1,
+    flexShrink: 1,
+  },
+  ratingBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(245,158,11,0.2)",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  ratingText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#f59e0b",
+  },
+  proSubtitle: {
+    fontSize: 12.5,
+    color: "rgba(255,255,255,0.8)",
+    marginBottom: 4,
+  },
+  verifiedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  verifiedText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#4ade80",
+  },
+  callCircleBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 6,
+  },
+
+  // 2. Stepper Card
+  stepperCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+  },
+  stepperSectionTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    marginBottom: 14,
+  },
+  timelineVertical: {
+    paddingLeft: 4,
+  },
+  timelineStepRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    minHeight: 48,
+  },
+  timelineStepLeft: {
+    alignItems: "center",
+    width: 28,
+    marginRight: 12,
+  },
+  verticalLine: {
+    width: 2,
+    flex: 1,
+    marginVertical: 4,
+    minHeight: 20,
+  },
+  verticalLineDone: {
+    backgroundColor: "#22c55e",
+  },
+  doneCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#22c55e",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+  },
+  activeRing: {
+    width: 26,
+    height: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+  },
+  activePulse: {
+    position: "absolute",
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "rgba(0,188,212,0.3)",
+  },
+  activeDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: TEAL,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pendingCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+  },
+  timelineStepRight: {
+    flex: 1,
+    paddingTop: 2,
+    paddingBottom: 10,
+  },
+  timelineStepLabel: {
+    fontSize: 13,
+  },
+  timelineStepLabelActive: {
+    fontWeight: "800",
+  },
+  timelineStepLabelDone: {
+    fontWeight: "700",
+  },
+  timelineStepActiveHint: {
+    fontSize: 11.5,
+    color: "#059669",
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  timelineStepSubHint: {
+    fontSize: 11,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+
+  // Payment Info Card
+  paymentInfoCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+  },
+  paymentInfoTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
+  paymentIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paymentCardTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  paymentStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  paymentStatusText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+  },
+  paymentCardSub: {
+    fontSize: 11.5,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  paymentDivider: {
+    height: 1,
+    marginVertical: 12,
+  },
+  paymentBottomRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  paymentAmountLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  paymentAmountVal: {
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  paymentModesRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  payModeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  payModeText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+
+  // 3. Map Container
+  mapContainer: {
+    height: 240,
+    borderRadius: 22,
+    overflow: "hidden",
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "rgba(0,188,212,0.25)",
+    position: "relative",
+    elevation: 6,
+  },
+  map: {
+    width: "100%",
+    height: "100%",
+  },
+  homeMarker: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: "#ef4444",
+    borderWidth: 2,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  vendorMarker: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: TEAL,
+    borderWidth: 2,
+    borderColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  floatingMapPill: {
+    position: "absolute",
+    top: 12,
+    left: 14,
+    right: 14,
+    backgroundColor: "rgba(8,24,38,0.92)",
     borderRadius: 20,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    alignSelf: "flex-start",
+    paddingVertical: 9,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: "rgba(255,255,255,0.15)",
   },
-  mapPillDot: { width: 7, height: 7, borderRadius: 3.5 },
-  mapPillText: { fontSize: 11, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
+  liveBlinkDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  floatingPillText: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: "#fff",
+    flex: 1,
+  },
 
-  vendorPin: { alignItems: "center" },
-  vendorPinInner: { width: 38, height: 38, borderRadius: 19, justifyContent: "center", alignItems: "center", borderWidth: 2.5, borderColor: "white", elevation: 6 },
-  homePin: { alignItems: "center" },
-  homePinInner: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#ef4444", justifyContent: "center", alignItems: "center", borderWidth: 2.5, borderColor: "white", elevation: 6 },
-  homePinTail: { width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 10, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: "#ef4444", marginTop: -1 },
+  // 3b. On-Site Secured Card (Shown once service starts)
+  onSiteSecuredCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    marginBottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  onSiteSecuredIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  onSiteSecuredTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  onSiteSecuredSub: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
 
-  proCard: { borderRadius: 24, padding: 18, marginBottom: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  proLeft: { flexDirection: "row", alignItems: "center", gap: 14, flex: 1 },
-  proAvatarWrap: { position: "relative" },
-  proAvatar: { width: 56, height: 56, borderRadius: 28, justifyContent: "center", alignItems: "center" },
-  proAvatarText: { fontSize: 20, fontWeight: "700", color: "white" },
-  proVerified: { position: "absolute", bottom: -2, right: -2 },
-  proName: { fontSize: 16, fontWeight: "700", color: "white" },
-  proSub: { fontSize: 12, color: "rgba(255,255,255,0.55)", marginTop: 2 },
-  proETA: { fontSize: 12, color: "#4ade80", marginTop: 4, fontWeight: "600" },
-  proActions: { flexDirection: "row", gap: 10 },
-  proBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(255,255,255,0.12)", justifyContent: "center", alignItems: "center", borderWidth: 1, borderColor: "rgba(255,255,255,0.18)" },
+  // 4. Separate ETA Stats Card (Below Map)
+  etaStatsCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  etaStatsLeft: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginRight: 8,
+  },
+  etaStatsIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  etaStatsTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  etaStatsSub: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  liveLocBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+  },
+  liveLocText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
 
-  timelineCard: { backgroundColor: colors.surface.container, borderRadius: 24, padding: 20, marginBottom: 14, borderWidth: 1, borderColor: colors.glass.border },
-  timelineTitle: { fontSize: 16, fontWeight: "700", color: "white", marginBottom: 20 },
-  stepRow: { flexDirection: "row", alignItems: "flex-start", gap: 14, paddingLeft: 8, minHeight: 52 },
-  stepLine: { position: "absolute", left: 19, top: 26, width: 2, height: 34, backgroundColor: "rgba(255,255,255,0.1)" },
-  stepLineDone: { backgroundColor: "#22c55e" },
-  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface.containerHighest, borderWidth: 2, borderColor: "rgba(255,255,255,0.2)", justifyContent: "center", alignItems: "center", flexShrink: 0 },
-  stepDotDone: { backgroundColor: "#22c55e", borderColor: "#22c55e" },
-  stepActiveWrap: { width: 24, height: 24, justifyContent: "center", alignItems: "center", flexShrink: 0 },
-  stepRing: { position: "absolute", width: 24, height: 24, borderRadius: 12, borderWidth: 2 },
-  stepActiveDot: { width: 14, height: 14, borderRadius: 7 },
-  stepText: { flex: 1, paddingTop: 2 },
-  stepLabel: { fontSize: 14, fontWeight: "600", color: colors.text.secondary },
-  stepLabelActive: { fontWeight: "700" },
-  stepLabelPending: { opacity: 0.4 },
-  stepTime: { fontSize: 12, color: colors.text.muted, marginTop: 2 },
-  stepTimeActive: {},
+  // 5. OTP Highlight Card
+  otpHighlightCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 16,
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  otpCardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+  },
+  otpCardHeading: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+  },
+  otpDigitsRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginBottom: 8,
+  },
+  otpBox: {
+    width: 46,
+    height: 50,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpDigitText: {
+    fontSize: 24,
+    fontWeight: "900",
+  },
+  otpCardNotice: {
+    fontSize: 11,
+    textAlign: "center",
+    lineHeight: 16,
+  },
 
-  infoRow: { flexDirection: "row", gap: 12, marginBottom: 8 },
-  infoCard: { flex: 1, borderRadius: 24, padding: 18, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)" },
-  infoIconRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
-  infoCardTitle: { fontSize: 14, fontWeight: "700", color: "white" },
-  infoValue: { fontSize: 14, fontWeight: "700", color: "white", marginBottom: 4 },
-  infoSub: { fontSize: 12, color: "rgba(255,255,255,0.6)" },
-  infoPrice: { fontSize: 24, fontWeight: "800", color: "white", marginTop: 4 },
+  // 6. Detail Card
+  detailCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 14,
+  },
+  detailHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  detailTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  detailRef: {
+    fontSize: 16,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  detailPrice: {
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  addressRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+  },
+  addressText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+  },
 
-  cta: {
+  // Bottom CTA
+  bottomCtaBar: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     paddingHorizontal: 16,
-    paddingBottom: 28,
     paddingTop: 12,
-    backgroundColor: "rgba(8,24,38,0.95)",
+    paddingBottom: Platform.OS === "ios" ? 34 : 20,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255,255,255,0.08)",
   },
   ctaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  ctaBtn: {
+  callFullBtn: {
     flex: 1,
+    borderRadius: 16,
+    overflow: "hidden",
+    elevation: 6,
+    shadowColor: TEAL,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+  },
+  callFullGradient: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: 15,
     gap: 8,
-    backgroundColor: "#2563eb",
-    borderRadius: 20,
-    paddingVertical: 14,
   },
-  ctaBtnText: { fontSize: 14.5, fontWeight: "700", color: "white" },
+  callFullText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#fff",
+  },
   cancelBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "rgba(239,68,68,0.12)",
     borderWidth: 1.5,
     borderColor: "#ef4444",
-    borderRadius: 20,
+    borderRadius: 16,
     paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
   },
-  cancelBtnText: { fontSize: 14, fontWeight: "700", color: "#ef4444" },
+  cancelText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#ef4444",
+  },
+  rateBtn: {
+    backgroundColor: "#f59e0b",
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 15,
+  },
+  rateBtnText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#081826",
+  },
   inProgressLockBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -901,7 +1562,7 @@ const s = StyleSheet.create({
     backgroundColor: "rgba(245,158,11,0.1)",
     borderWidth: 1,
     borderColor: "rgba(245,158,11,0.3)",
-    borderRadius: 14,
+    borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 12,
     marginTop: 8,

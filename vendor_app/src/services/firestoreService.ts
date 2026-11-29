@@ -24,6 +24,8 @@ export type BookingStatus =
   | "en_route"
   | "arrived"
   | "in_progress"
+  | "pending_customer_review"
+  | "customer_review_submitted"
   | "service_ended"
   | "completed"
   | "cancelled";
@@ -599,7 +601,7 @@ export async function updateBookingStatus(
     const curSnap = await getDoc(doc(db, "bookings", bookingId));
     if (curSnap.exists()) {
       const curData = curSnap.data();
-      const nonCancellable = ["accepted", "en_route", "arrived", "in_progress", "service_ended", "completed"];
+      const nonCancellable = ["accepted", "en_route", "arrived", "in_progress", "pending_customer_review", "service_ended", "completed"];
       if (nonCancellable.includes(curData.status)) {
         throw new Error(
           `Vendors are strictly prohibited from cancelling a service booking after accepting it. Status: ${curData.status}`
@@ -608,14 +610,25 @@ export async function updateBookingStatus(
     }
   }
 
+  // Prevent vendor from directly marking overall booking as completed
+  if (status === "completed") {
+    throw new Error(
+      "Vendors cannot mark a booking as Completed. The customer must review and verify the service work first."
+    );
+  }
+
   const update: Record<string, any> = {
     status,
     [`${status}At`]: serverTimestamp(),
   };
 
-  if (status === "completed" || status === "service_ended") {
+  if (status === "pending_customer_review" || status === "service_ended") {
+    update.status = "pending_customer_review";
+    update.reviewStatus = "pending_customer_review";
+    update.vendorSubmitted = true;
+    update.evidenceLocked = true;
+    update.checklistLocked = true;
     update.serviceEndedAt = serverTimestamp();
-    update.paymentStatus = "paid";
   }
 
   await updateDoc(doc(db, "bookings", bookingId), update);
@@ -660,10 +673,10 @@ export async function updateBookingStatus(
             bookingId,
             screen: "ServiceInProgress",
           }).catch(() => {});
-        } else if (status === "completed" || status === "service_ended") {
+        } else if (status === "pending_customer_review" || status === "service_ended") {
           sendPushToCustomer(customerId, {
-            title: "Service Completed! ✨",
-            body: `Your ${serviceName} is complete. Tap here to rate ${vendorName}.`,
+            title: "Work Submitted for Review! 📋",
+            body: `${vendorName} has finished work on your ${serviceName} and submitted verification photos. Tap here to review & verify.`,
             bookingId,
             screen: "RatingFeedback",
           }).catch(() => {});
@@ -675,7 +688,7 @@ export async function updateBookingStatus(
   }
 
   // When ending/completing a job, update the vendor document in Firestore for Admin Web visibility
-  if ((status === "completed" || status === "service_ended") && vendorId) {
+  if (((status as any) === "completed" || status === "service_ended") && vendorId) {
     try {
       const vRef = doc(db, "vendors", vendorId);
       const vSnap = await getDoc(vRef);

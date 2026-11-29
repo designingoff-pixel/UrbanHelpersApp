@@ -4435,6 +4435,9 @@
           f === 'active' ? (!isDoneOrCancelled) :
           f === 'unassigned' ? isUnassigned :
           f === 'rejected' ? isRejected :
+          f === 'pending_customer_review' ? (b.status === 'pending_customer_review' || b.status === 'service_ended' || b.reviewStatus === 'pending_customer_review') :
+          f === 'customer_review_submitted' ? (b.status === 'customer_review_submitted' || b.reviewStatus === 'customer_review_submitted') :
+          f === 'complaint_reported' ? (b.hasComplaint === true || b.status === 'complaint_reported' || Boolean(b.complaintReason)) :
           b.status === f;
 
         const matchesQuery = !q ||
@@ -4467,8 +4470,11 @@
         en_route: 'badge-blue',
         arrived: 'badge-blue',
         in_progress: 'badge-purple',
+        pending_customer_review: 'badge-yellow',
+        customer_review_submitted: 'badge-blue',
         completed: 'badge-green',
-        cancelled: 'badge-red'
+        cancelled: 'badge-red',
+        complaint_reported: 'badge-red'
       };
 
       container.innerHTML = `
@@ -4602,17 +4608,20 @@
       const activeNowCount = _allBookings.filter(b => ['en_route', 'arrived', 'in_progress'].includes(b.status)).length;
 
       // Pipeline counters
-      const pipeRequested  = _allBookings.filter(b => b.status === 'requested').length;
-      const pipeAssigned   = _allBookings.filter(b => b.status === 'assigned').length;
-      const pipeAccepted   = _allBookings.filter(b => b.status === 'accepted').length;
-      const pipeEnRoute    = _allBookings.filter(b => b.status === 'en_route').length;
-      const pipeArrived    = _allBookings.filter(b => b.status === 'arrived').length;
-      const pipeStarted    = _allBookings.filter(b => b.status === 'in_progress').length;
-      const pipeCompleted  = _allBookings.filter(b => b.status === 'completed').length;
-      const pipeCancelled  = _allBookings.filter(b => b.status === 'cancelled').length;
+      const pipeRequested        = _allBookings.filter(b => b.status === 'requested').length;
+      const pipeAssigned         = _allBookings.filter(b => b.status === 'assigned').length;
+      const pipeAccepted         = _allBookings.filter(b => b.status === 'accepted').length;
+      const pipeEnRoute          = _allBookings.filter(b => b.status === 'en_route').length;
+      const pipeArrived          = _allBookings.filter(b => b.status === 'arrived').length;
+      const pipeStarted          = _allBookings.filter(b => b.status === 'in_progress').length;
+      const pipePendingReview    = _allBookings.filter(b => b.status === 'pending_customer_review' || b.status === 'service_ended' || b.reviewStatus === 'pending_customer_review').length;
+      const pipeReviewSubmitted  = _allBookings.filter(b => b.status === 'customer_review_submitted' || b.reviewStatus === 'customer_review_submitted').length;
+      const pipeCompleted        = _allBookings.filter(b => b.status === 'completed').length;
+      const pipeCancelled        = _allBookings.filter(b => b.status === 'cancelled').length;
+      const pipeComplaints       = _allBookings.filter(b => b.hasComplaint || b.complaintReason || b.status === 'complaint_reported').length;
 
       // Percentage for progress bar
-      const progressPct = totalBookings > 0 ? Math.min(100, Math.round(((pipeCompleted + pipeStarted + pipeArrived + pipeEnRoute) / totalBookings) * 100)) : 0;
+      const progressPct = totalBookings > 0 ? Math.min(100, Math.round(((pipeCompleted + pipeReviewSubmitted + pipePendingReview + pipeStarted + pipeArrived + pipeEnRoute) / totalBookings) * 100)) : 0;
 
       updateBookingsKpisAndBadges();
 
@@ -4752,12 +4761,24 @@
 
               <div style="display:flex; flex-direction:column; min-width:95px;">
                 <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeStarted}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Service started</span>
+                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">In progress</span>
+              </div>
+              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
+
+              <div style="display:flex; flex-direction:column; min-width:95px;">
+                <span style="font-size:22px; font-weight:900; color:#d97706;">${pipePendingReview}</span>
+                <span style="font-size:12px; font-weight:700; color:#b45309; margin-top:3px;">Pending review</span>
+              </div>
+              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
+
+              <div style="display:flex; flex-direction:column; min-width:95px;">
+                <span style="font-size:22px; font-weight:900; color:#0284c7;">${pipeReviewSubmitted}</span>
+                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Review done</span>
               </div>
               <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
 
               <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeCompleted}</span>
+                <span style="font-size:22px; font-weight:900; color:#10b981;">${pipeCompleted}</span>
                 <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Completed</span>
               </div>
               <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
@@ -4803,7 +4824,14 @@
                 <button class="cat-pill-btn ${_currentBookingsFilter==='assigned'?'active':''}" onclick="setBookingsFilter('assigned', this)">Assigned</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='en_route'?'active':''}" onclick="setBookingsFilter('en_route', this)">En route</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='in_progress'?'active':''}" onclick="setBookingsFilter('in_progress', this)">In progress</button>
+                <button class="cat-pill-btn ${_currentBookingsFilter==='pending_customer_review'?'active':''}" onclick="setBookingsFilter('pending_customer_review', this)" style="${pipePendingReview > 0 ? 'border-color:#fde68a; color:#b45309; font-weight:800;' : ''}">
+                  <i class="fa-solid fa-clock-rotate-left" style="color:#d97706;"></i> Pending Review ${pipePendingReview > 0 ? `<span style="background:#d97706; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;">${pipePendingReview}</span>` : ''}
+                </button>
+                <button class="cat-pill-btn ${_currentBookingsFilter==='customer_review_submitted'?'active':''}" onclick="setBookingsFilter('customer_review_submitted', this)">Review Submitted</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='completed'?'active':''}" onclick="setBookingsFilter('completed', this)">Completed</button>
+                <button class="cat-pill-btn ${_currentBookingsFilter==='complaint_reported'?'active':''}" onclick="setBookingsFilter('complaint_reported', this)" style="${pipeComplaints > 0 ? 'border-color:#fecaca; color:#dc2626; font-weight:800;' : ''}">
+                  <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> Complaints ${pipeComplaints > 0 ? `<span style="background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;" class="badge-pulse">${pipeComplaints}</span>` : ''}
+                </button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='cancelled'?'active':''}" onclick="setBookingsFilter('cancelled', this)">Cancelled</button>
               </div>
 
@@ -7683,13 +7711,20 @@
         en_route: 'badge-blue',
         arrived: 'badge-blue',
         in_progress: 'badge-purple',
+        pending_customer_review: 'badge-yellow',
+        customer_review_submitted: 'badge-blue',
         completed: 'badge-green',
-        cancelled: 'badge-red'
+        cancelled: 'badge-red',
+        complaint_reported: 'badge-red'
       };
 
       title.textContent = 'Booking #' + b.id.slice(-8).toUpperCase();
       badge.className = 'status-badge ' + (statusMap[b.status] || 'badge-blue');
-      badge.textContent = (b.status || 'REQUESTED').toUpperCase();
+      let badgeLabel = (b.status || 'REQUESTED').toUpperCase();
+      if (b.status === 'pending_customer_review') badgeLabel = 'PENDING CUSTOMER REVIEW ⏳';
+      else if (b.status === 'customer_review_submitted') badgeLabel = 'CUSTOMER REVIEW SUBMITTED ✓';
+      else if (b.status === 'completed') badgeLabel = 'COMPLETED ✓';
+      badge.textContent = badgeLabel;
       sub.textContent = (b.serviceCategory || 'Service') + ' • ' + (b.subServiceName || 'Standard Package') + ' • Scheduled: ' + (b.scheduledAt || 'Immediate');
 
       // Update Cancel Button state: Only completed bookings cannot be cancelled by admin
@@ -7815,8 +7850,50 @@
       }
       const isSubcollectionAfter = (afterPhotoSrc && typeof afterPhotoSrc === 'string' && (afterPhotoSrc.startsWith('subcollection:') || afterPhotoSrc === 'photo_proof_captured')) || (!afterPhotoSrc && b.hasPhotoProof);
 
+      const hasComplaint = Boolean(b.hasComplaint || b.complaintReason || b.status === 'complaint_reported');
+      const complaintHtml = hasComplaint ? (
+        '<div style="background:#fef2f2; border:1.5px solid #fecaca; border-radius:14px; padding:14px 16px; display:flex; align-items:flex-start; gap:12px; box-shadow:0 2px 8px rgba(220,38,38,0.12);">' +
+          '<div style="width:34px; height:34px; border-radius:50%; background:#fee2e2; display:flex; align-items:center; justify-content:center; color:#dc2626; font-size:16px; flex-shrink:0;">' +
+            '<i class="fa-solid fa-triangle-exclamation"></i>' +
+          '</div>' +
+          '<div style="flex:1;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">' +
+              '<strong style="font-size:13px; color:#991b1b; text-transform:uppercase; letter-spacing:0.5px;">CUSTOMER SERVICE COMPLAINT REPORTED</strong>' +
+              '<span style="font-size:10.5px; font-weight:800; background:#dc2626; color:#fff; padding:2px 8px; border-radius:8px;">' + (b.complaintStatus || 'OPEN_INVESTIGATION') + '</span>' +
+            '</div>' +
+            '<div style="font-size:13px; font-weight:700; color:#b91c1c; margin-top:3px;">Issue: "' + (b.complaintReason || 'Service quality dispute') + '"</div>' +
+            (b.complaintNotes ? ('<div style="font-size:12px; color:#7f1d1d; margin-top:5px; background:#fff; padding:8px 12px; border-radius:8px; border:1px solid #fed7aa;">Customer Notes: <em>' + b.complaintNotes + '</em></div>') : '') +
+          '</div>' +
+        '</div>'
+      ) : '';
+
+      const stageHtml = (
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:12px; padding:10px 14px;">' +
+          '<div style="display:flex; align-items:center; gap:8px;">' +
+            '<i class="fa-solid fa-circle-check" style="color:' + ((b.vendorSubmitted || b.status === 'pending_customer_review' || b.status === 'completed') ? '#10b981' : '#94a3b8') + '; font-size:16px;"></i>' +
+            '<div>' +
+              '<div style="font-size:11px; font-weight:800; color:#475569;">STAGE 1: VENDOR SUBMISSION</div>' +
+              '<div style="font-size:12px; font-weight:700; color:' + ((b.vendorSubmitted || b.status === 'pending_customer_review' || b.status === 'completed') ? '#15803d' : '#64748b') + ';">' +
+                ((b.vendorSubmitted || b.status === 'pending_customer_review' || b.status === 'completed') ? '✓ Work & Proofs Submitted' : 'In Progress') +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex; align-items:center; gap:8px; border-left:1px solid #cbd5e1; padding-left:12px;">' +
+            '<i class="fa-solid fa-circle-check" style="color:' + ((b.status === 'completed' || b.reviewStatus === 'customer_review_submitted' || b.rated) ? '#10b981' : '#94a3b8') + '; font-size:16px;"></i>' +
+            '<div>' +
+              '<div style="font-size:11px; font-weight:800; color:#475569;">STAGE 2: CUSTOMER REVIEW</div>' +
+              '<div style="font-size:12px; font-weight:700; color:' + ((b.status === 'completed' || b.reviewStatus === 'customer_review_submitted' || b.rated) ? '#15803d' : (b.status === 'pending_customer_review' ? '#d97706' : '#64748b')) + ';">' +
+                ((b.status === 'completed' || b.reviewStatus === 'customer_review_submitted' || b.rated) ? '✓ Verified & Completed' : (b.status === 'pending_customer_review' ? '⏳ Awaiting Customer Review' : 'Pending Stage 1')) +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+
       body.innerHTML = [
         '<div style="display:flex; flex-direction:column; gap:16px;">',
+          complaintHtml,
+          stageHtml,
 
           '<!-- 1. Customer & Tech Info Row -->',
           '<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px;">',

@@ -345,16 +345,16 @@ exports.onBookingUpdated = functions.firestore
       }
     }
 
-    // 5. Service Ended / Completed ("service_ended" / "completed")
+    // 5. Stage 1: Vendor Work Submitted for Customer Review ("pending_customer_review" / "service_ended")
     if (
-      (newStatus === "service_ended" || newStatus === "completed") &&
-      prevStatus !== "service_ended" &&
-      prevStatus !== "completed"
+      (newStatus === "pending_customer_review" || newStatus === "service_ended") &&
+      prevStatus !== "pending_customer_review" &&
+      prevStatus !== "service_ended"
     ) {
       if (customerId) {
         await notifyCustomer(customerId, {
-          title: "Service Completed! ✨",
-          body: `Your ${serviceName} is complete. Tap here to rate ${vendorName}.`,
+          title: "Work Submitted for Review! 📋",
+          body: `${vendorName} has finished work on your ${serviceName} and submitted verification photos. Tap here to review & verify.`,
           bookingId,
           screen: "RatingFeedback",
           channelId: "services",
@@ -364,6 +364,38 @@ exports.onBookingUpdated = functions.firestore
             categoryId: after.serviceCategory,
             subServiceId: after.subServiceName,
             vendorName,
+          },
+        });
+      }
+    }
+
+    // 6. Stage 2: Customer Review Submitted & Service Completed ("completed")
+    if (newStatus === "completed" && prevStatus !== "completed") {
+      // Notify Vendor that service is verified and approved
+      if (after.vendorId) {
+        await notifyVendor(after.vendorId, {
+          title: "Service Approved & Completed! 🌟",
+          body: `Customer has verified your work for ${serviceName}. Your earnings have been credited.`,
+          bookingId,
+          screen: "Complete",
+          channelId: "urgent-orders",
+          data: { bookingId, type: "service_completed" },
+        });
+      }
+
+      // Notify Customer with receipt
+      if (customerId) {
+        await notifyCustomer(customerId, {
+          title: "Service Completed! ✨",
+          body: `Thank you for reviewing your ${serviceName}. Your receipt is ready.`,
+          bookingId,
+          screen: "ServiceCompleted",
+          channelId: "services",
+          data: {
+            bookingId,
+            screen: "ServiceCompleted",
+            categoryId: after.serviceCategory,
+            subServiceId: after.subServiceName,
           },
         });
       }

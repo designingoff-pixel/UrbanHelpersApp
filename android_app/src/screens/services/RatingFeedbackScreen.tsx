@@ -8,6 +8,9 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Image,
+  Modal,
+  Dimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -144,6 +147,9 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
   const [selectedComplaintReason, setSelectedComplaintReason] = useState(COMPLAINT_REASONS[0]);
   const [customerChecklist, setCustomerChecklist] = useState<string[]>([]);
   const [customerChecklistDone, setCustomerChecklistDone] = useState<string[]>([]);
+  const [beforePhoto, setBeforePhoto] = useState<string | null>(null);
+  const [afterPhoto, setAfterPhoto] = useState<string | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Live countdown timer for forceful end (10 minutes = 600 seconds)
@@ -162,6 +168,38 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
           const list = getServiceChecklist(svcName, category, data.checklist);
           setCustomerChecklist(list);
           setCustomerChecklistDone(data.customerChecklistDone || data.checklistDone || list);
+
+          if (data.beforePhoto && !data.beforePhoto.startsWith("subcollection:")) {
+            setBeforePhoto(data.beforePhoto);
+          }
+          if (data.afterPhoto && !data.afterPhoto.startsWith("subcollection:")) {
+            setAfterPhoto(data.afterPhoto);
+          }
+
+          // Fallback check in evidence subcollections
+          if (!data.beforePhoto || data.beforePhoto.startsWith("subcollection:")) {
+            getDoc(doc(db, "bookings", bookingId, "evidence", "beforePhoto"))
+              .then((s) => {
+                if (s.exists() && s.data().beforePhoto) setBeforePhoto((p) => p || s.data().beforePhoto);
+              })
+              .catch(() => {});
+          }
+          if (!data.afterPhoto || data.afterPhoto.startsWith("subcollection:")) {
+            getDoc(doc(db, "bookings", bookingId, "evidence", "afterPhoto"))
+              .then((s) => {
+                if (s.exists() && s.data().afterPhoto) setAfterPhoto((p) => p || s.data().afterPhoto);
+              })
+              .catch(() => {});
+          }
+          getDoc(doc(db, "bookings", bookingId, "evidence", "photos"))
+            .then((s) => {
+              if (s.exists()) {
+                const d = s.data();
+                if (d.beforePhoto) setBeforePhoto((p) => p || d.beforePhoto);
+                if (d.afterPhoto) setAfterPhoto((p) => p || d.afterPhoto);
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch((e) => console.log("[RatingFeedback] error fetching booking:", e));
@@ -298,25 +336,44 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
       });
 
       // 2. Officially end and complete the service upon customer feedback
-      await updateDoc(doc(db, "bookings", bookingId), {
+      const hasComplaintFiled = isComplaint || stars <= 2;
+      const complaintText = isComplaint ? selectedComplaintReason : "Low Rating (≤2 Stars)";
+
+      const bookingUpdatePayload: Record<string, any> = {
         status: "completed",
+        reviewStatus: "customer_review_submitted",
         completedAt: serverTimestamp(),
+        customerReviewedAt: serverTimestamp(),
         forcefullyEnded: false,
         endedBy: "customer_feedback",
         customerChecklistDone,
         customerChecklist,
-        customerReviewedAt: serverTimestamp(),
-      });
+        paymentStatus: "paid",
+        rated: true,
+        rating: stars,
+        hasComplaint: hasComplaintFiled,
+      };
 
-      // 3. Update vendor completed stats
+      if (hasComplaintFiled) {
+        bookingUpdatePayload.complaintReason = complaintText;
+        bookingUpdatePayload.complaintStatus = "OPEN_INVESTIGATION";
+        bookingUpdatePayload.complaintNotes = review.trim() || "Quality dissatisfaction";
+      }
+
+      await updateDoc(doc(db, "bookings", bookingId), bookingUpdatePayload);
+
+      // 3. Update vendor completed stats & earnings upon official completion
       if (vendorId) {
         try {
           const vRef = doc(db, "vendors", vendorId);
           const vSnap = await getDoc(vRef);
           if (vSnap.exists()) {
             const vData = vSnap.data();
+            const earned = bookingData?.vendorEarnings || Math.round((bookingData?.price || 399) * 0.8);
             await updateDoc(vRef, {
               completedJobs: (vData.completedJobs || 0) + 1,
+              totalEarnings: (vData.totalEarnings || 0) + earned,
+              todayEarnings: (vData.todayEarnings || 0) + earned,
               lastCompletedAt: serverTimestamp(),
             });
           }
@@ -441,6 +498,123 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
             <Text style={s.serviceSub}>{serviceName}</Text>
           </View>
         </Animated.View>
+
+        {/* ── 1. Work Verification Proof Photos Card ────────────────────────── */}
+        <Animated.View entering={FadeInDown.delay(65).duration(380)} style={s.card}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Ionicons name="camera" size={20} color="#00bcd4" />
+              <Text style={[s.cardTitle, { marginBottom: 0 }]}>Work Verification Proof Photos</Text>
+            </View>
+            <View style={{ backgroundColor: "rgba(0,188,212,0.15)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: "#00bcd4" }}>
+                {(beforePhoto ? 1 : 0) + (afterPhoto ? 1 : 0)}/2 Photos
+              </Text>
+            </View>
+          </View>
+          <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 12 }}>
+            Inspect photos captured by the technician on site before and after service:
+          </Text>
+
+          <View style={s.photosRow}>
+            {/* Before Photo */}
+            <Pressable
+              style={s.photoThumbWrap}
+              onPress={() => beforePhoto && setPreviewPhoto({ url: beforePhoto, title: "Before Service Proof Photo" })}
+            >
+              {beforePhoto ? (
+                <>
+                  <Image source={{ uri: beforePhoto }} style={s.photoThumbImg} resizeMode="cover" />
+                  <View style={s.photoTag}>
+                    <Text style={s.photoTagText}>BEFORE</Text>
+                  </View>
+                  <View style={s.zoomTag}>
+                    <Ionicons name="expand" size={13} color="#fff" />
+                  </View>
+                </>
+              ) : (
+                <View style={s.photoPlaceholder}>
+                  <Ionicons name="image-outline" size={26} color="rgba(255,255,255,0.3)" />
+                  <Text style={s.photoPlaceholderText}>Before Photo</Text>
+                </View>
+              )}
+            </Pressable>
+
+            {/* After Photo */}
+            <Pressable
+              style={s.photoThumbWrap}
+              onPress={() => afterPhoto && setPreviewPhoto({ url: afterPhoto, title: "After Service Proof Photo" })}
+            >
+              {afterPhoto ? (
+                <>
+                  <Image source={{ uri: afterPhoto }} style={s.photoThumbImg} resizeMode="cover" />
+                  <View style={[s.photoTag, { backgroundColor: "rgba(16,185,129,0.85)" }]}>
+                    <Text style={s.photoTagText}>AFTER</Text>
+                  </View>
+                  <View style={s.zoomTag}>
+                    <Ionicons name="expand" size={13} color="#fff" />
+                  </View>
+                </>
+              ) : (
+                <View style={s.photoPlaceholder}>
+                  <Ionicons name="checkmark-done" size={26} color="rgba(16,185,129,0.4)" />
+                  <Text style={s.photoPlaceholderText}>After Photo</Text>
+                </View>
+              )}
+            </Pressable>
+          </View>
+        </Animated.View>
+
+        {/* ── 2. Technician Completed Checklist Card ────────────────────────── */}
+        {((bookingData?.checklist && bookingData.checklist.length > 0) || customerChecklist.length > 0) && (
+          <Animated.View entering={FadeInDown.delay(75).duration(380)} style={s.card}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="shield-checkmark" size={20} color="#10b981" />
+                <Text style={[s.cardTitle, { marginBottom: 0 }]}>Technician Completed Checklist</Text>
+              </View>
+              <View style={{ backgroundColor: "rgba(16,185,129,0.15)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 }}>
+                <Text style={{ fontSize: 11, fontWeight: "800", color: "#10b981" }}>
+                  {(bookingData?.checklistDone?.length || customerChecklist.length)} Completed
+                </Text>
+              </View>
+            </View>
+            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", marginBottom: 12 }}>
+              Verified standard operating procedures recorded by technician:
+            </Text>
+
+            <View style={{ gap: 6 }}>
+              {((bookingData?.checklist && bookingData.checklist.length > 0) ? bookingData.checklist : customerChecklist).map((item: string, idx: number) => {
+                const label = typeof item === "string" ? item : (item as any)?.label || `Task ${idx + 1}`;
+                const isMarked = Array.isArray(bookingData?.checklistDone)
+                  ? bookingData.checklistDone.includes(label)
+                  : true; // Default true if vendor submitted
+                return (
+                  <View
+                    key={idx}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      backgroundColor: "rgba(16,185,129,0.08)",
+                      borderWidth: 1,
+                      borderColor: "rgba(16,185,129,0.25)",
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      borderRadius: 10,
+                    }}
+                  >
+                    <Ionicons name="checkmark-circle" size={17} color="#10b981" />
+                    <Text style={{ flex: 1, fontSize: 12.5, color: "#d1fae5", fontWeight: "600" }}>{label}</Text>
+                    <Text style={{ fontSize: 10, fontWeight: "800", color: "#34d399", backgroundColor: "rgba(16,185,129,0.2)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                      ✓ Tech Done
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </Animated.View>
+        )}
 
         {/* Stars Rating */}
         <Animated.View entering={FadeInDown.delay(80).duration(380)} style={s.card}>
@@ -649,6 +823,25 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
           )}
         </Pressable>
       </View>
+
+      {/* Full Photo Preview Modal */}
+      <Modal visible={!!previewPhoto} transparent animationType="fade">
+        <View style={s.modalBackdrop}>
+          <View style={s.modalHeader}>
+            <Text style={s.modalTitle} numberOfLines={1}>{previewPhoto?.title || "Verification Photo"}</Text>
+            <Pressable onPress={() => setPreviewPhoto(null)} style={s.modalCloseBtn}>
+              <Ionicons name="close" size={22} color="#fff" />
+            </Pressable>
+          </View>
+          {previewPhoto?.url && (
+            <Image
+              source={{ uri: previewPhoto.url }}
+              style={s.modalFullImage}
+              resizeMode="contain"
+            />
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -942,5 +1135,77 @@ const s = StyleSheet.create({
     color: "#f59e0b",
     fontVariant: ["tabular-nums"],
     letterSpacing: 1,
+  },
+
+  // Photos & Preview Modal
+  photosRow: { flexDirection: "row", gap: 12, marginTop: 4 },
+  photoThumbWrap: {
+    flex: 1,
+    height: 145,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: "#091724",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    position: "relative",
+  },
+  photoThumbImg: { width: "100%", height: "100%" },
+  photoPlaceholder: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    gap: 4,
+  },
+  photoPlaceholderText: { fontSize: 11, color: "rgba(255,255,255,0.4)", fontWeight: "600" },
+  photoTag: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    backgroundColor: "rgba(0,0,0,0.72)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  photoTagText: { fontSize: 10, fontWeight: "800", color: "#fff" },
+  zoomTag: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  modalHeader: {
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+    paddingHorizontal: 8,
+  },
+  modalTitle: { fontSize: 16, fontWeight: "700", color: "#fff", flex: 1 },
+  modalCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalFullImage: {
+    width: Dimensions.get("window").width - 32,
+    height: Dimensions.get("window").height * 0.7,
+    borderRadius: 16,
   },
 });

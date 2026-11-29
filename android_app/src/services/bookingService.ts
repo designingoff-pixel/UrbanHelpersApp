@@ -19,6 +19,8 @@ export type BookingStatus =
   | "en_route"
   | "arrived"
   | "in_progress"
+  | "pending_customer_review"
+  | "customer_review_submitted"
   | "service_ended"
   | "completed"
   | "cancelled";

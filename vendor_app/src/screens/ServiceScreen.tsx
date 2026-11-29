@@ -714,6 +714,14 @@ export default function ServiceScreen({ route, navigation }: any) {
   const handleConfirmComplete = async () => {
     if (isFinishing) return;
 
+    // Prevent duplicate submissions
+    if (job.status === 'pending_customer_review' || job.status === 'completed' || (job as any).vendorSubmitted) {
+      Alert.alert('Already Submitted', 'This service work has already been submitted for customer review.');
+      setCompleteModalVisible(false);
+      navigation.navigate('Complete', { jobId: job.jobId });
+      return;
+    }
+
     const currentBefore = beforePhoto || job.beforePhoto || null;
     const currentAfter = afterPhoto || job.afterPhoto || null;
     const currentChecklistItems = (liveChecklist && liveChecklist.length > 0)
@@ -723,19 +731,19 @@ export default function ServiceScreen({ route, navigation }: any) {
           : getDynamicChecklist(job.serviceType, job.serviceName));
 
     if (!currentBefore) {
-      Alert.alert('Missing Before Photo', 'Please capture the Before Work proof photo before finalizing.');
+      Alert.alert('Missing Before Photo', 'Please capture the Before Work proof photo before submitting for customer review.');
       return;
     }
 
     if (!currentAfter) {
-      Alert.alert('Missing After Photo', 'Please capture the After Work proof photo before finalizing.');
+      Alert.alert('Missing After Photo', 'Please capture the After Work proof photo before submitting for customer review.');
       return;
     }
 
     if (job.checklistDone.length < currentChecklistItems.length) {
       Alert.alert(
         'Incomplete Checklist',
-        `Please complete all ${currentChecklistItems.length} steps in the service checklist (${job.checklistDone.length}/${currentChecklistItems.length} completed).`
+        `Please complete all ${currentChecklistItems.length} mandatory steps in the service checklist (${job.checklistDone.length}/${currentChecklistItems.length} completed).`
       );
       return;
     }
@@ -768,7 +776,7 @@ export default function ServiceScreen({ route, navigation }: any) {
       if (!beforeUploaded?.url || !afterUploaded?.url) {
         Alert.alert(
           'Missing Service Photos',
-          'Please ensure both Before and After photos are attached before finalizing.'
+          'Please ensure both Before and After photos are attached before submitting.'
         );
         setIsFinishing(false);
         return;
@@ -866,13 +874,18 @@ export default function ServiceScreen({ route, navigation }: any) {
       job.beforePhoto = cleanBefore;
       job.afterPhoto = cleanAfter;
 
-      // Persist evidence to Firestore with safe fields (never undefined, always lightweight)
+      // Persist evidence to Firestore: Stage 1 = Pending Customer Review
+      // Lock evidence and checklist to prevent unauthorized tampering
       const updateData: Record<string, any> = {
-        status: 'service_ended',
+        status: 'pending_customer_review',
+        reviewStatus: 'pending_customer_review',
+        vendorSubmitted: true,
+        vendorSubmittedAt: serverTimestamp(),
         serviceEndedAt: serverTimestamp(),
-        paymentStatus: 'paid',
+        evidenceLocked: true,
+        checklistLocked: true,
         checklistDone: job.checklistDone || [],
-        checklist: checklistItems || [],
+        checklist: currentChecklistItems || [],
         hasAudioProof: !!(cleanAudio || audioStoragePath),
         hasPhotoProof: !!(cleanBefore || cleanAfter),
       };
@@ -889,18 +902,18 @@ export default function ServiceScreen({ route, navigation }: any) {
 
       await updateDoc(doc(db, 'bookings', job.jobId), updateData);
 
-      // Also trigger stats update in firestoreService
-      await updateBookingStatus(job.jobId, 'service_ended', store.vendorId || undefined, job.vendorEarnings).catch(err => {
-        console.warn('[handleConfirmComplete] updateBookingStatus stats warning:', err);
+      // Trigger status update in firestoreService (without setting 'completed')
+      await updateBookingStatus(job.jobId, 'pending_customer_review' as any, store.vendorId || undefined, job.vendorEarnings).catch(err => {
+        console.warn('[handleConfirmComplete] updateBookingStatus warning:', err);
       });
 
       setCompleteModalVisible(false);
       navigation.navigate('Complete', { jobId: job.jobId });
     } catch (err: any) {
-      console.error('[handleConfirmComplete] Service finalization failed:', err?.message || err);
+      console.error('[handleConfirmComplete] Service submission failed:', err?.message || err);
       Alert.alert(
-        'Unable to Finalize Service',
-        'Unable to finalize the service because some evidence could not be saved. ' + (err?.message || 'Please retry.')
+        'Unable to Submit for Review',
+        'Unable to submit service work because some evidence could not be saved. ' + (err?.message || 'Please retry.')
       );
     } finally {
       setIsFinishing(false);
@@ -1233,8 +1246,8 @@ export default function ServiceScreen({ route, navigation }: any) {
             />
             <Text style={styles.completeBtnText}>
               {isAllProofsReady
-                ? "Complete & Finalize Service"
-                : `Complete & Finalize Service (${proofsCompletedCount}/4 Proofs Ready)`}
+                ? "Submit for Customer Review"
+                : `Submit for Customer Review (${proofsCompletedCount}/4 Proofs Ready)`}
             </Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -1250,12 +1263,12 @@ export default function ServiceScreen({ route, navigation }: any) {
               color={isAllProofsReady ? "#10B981" : "#EF4444"}
             />
             <Text style={styles.confirmTitle}>
-              {isAllProofsReady ? "Complete Service?" : "Mandatory Proofs Missing"}
+              {isAllProofsReady ? "Submit Work for Review?" : "Mandatory Proofs Missing"}
             </Text>
             <Text style={styles.confirmSub}>
               {isAllProofsReady
-                ? "All required verification photos, voice recording, and checklist steps are recorded. Ready to finalize service."
-                : "Without recording all verification photos, voice proof, and completing all checklist steps, the service cannot be ended."}
+                ? "All required before/after verification photos, voice recording proof, and checklist steps are recorded. Ready to submit to customer for review."
+                : "Without recording all verification photos, voice proof, and completing all mandatory checklist steps, the service work cannot be submitted."}
             </Text>
 
             {/* Proofs Status Breakdown */}
@@ -1327,7 +1340,7 @@ export default function ServiceScreen({ route, navigation }: any) {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={[styles.confirmBtnText, !isAllProofsReady && styles.confirmBtnTextDisabled]}>
-                    {isAllProofsReady ? "Yes, Complete" : "Requirements Pending"}
+                    {isAllProofsReady ? "Submit for Review" : "Requirements Pending"}
                   </Text>
                 )}
               </TouchableOpacity>

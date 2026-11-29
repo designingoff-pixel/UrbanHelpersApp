@@ -58,6 +58,9 @@ const STATUS_COLORS: Record<BookingStatus, string> = {
   en_route: "#38bdf8",
   arrived: "#f59e0b",
   in_progress: "#22c55e",
+  pending_customer_review: "#f59e0b",
+  customer_review_submitted: "#38bdf8",
+  service_ended: "#f59e0b",
   completed: "#6366f1",
   cancelled: "#ef4444",
 };
@@ -69,6 +72,9 @@ const STATUS_LABELS: Record<BookingStatus, string> = {
   en_route: "En route",
   arrived: "Arrived",
   in_progress: "In progress",
+  pending_customer_review: "Review Required",
+  customer_review_submitted: "Review Submitted",
+  service_ended: "Review Required",
   completed: "Completed",
   cancelled: "Cancelled",
 };
@@ -81,17 +87,19 @@ const CANCELLABLE_STATUSES = new Set<BookingStatus>([
 function isCancellable(booking: Booking): boolean {
   if (
     !!booking.vendorId ||
-    booking.status === "assigned" ||
-    booking.status === "accepted" ||
-    booking.status === "vendor_accepted" ||
+    (booking.status as any) === "assigned" ||
+    (booking.status as any) === "accepted" ||
+    (booking.status as any) === "vendor_accepted" ||
     (booking as any).vendorAccepted === true ||
-    booking.status === "on_the_way" ||
-    (booking.status as string) === "en_route" ||
-    booking.status === "arrived" ||
-    booking.status === "in_progress" ||
-    booking.status === "service_ended" ||
-    booking.status === "completed" ||
-    booking.status === "cancelled" ||
+    (booking.status as any) === "on_the_way" ||
+    (booking.status as any) === "en_route" ||
+    (booking.status as any) === "arrived" ||
+    (booking.status as any) === "in_progress" ||
+    (booking.status as any) === "pending_customer_review" ||
+    (booking.status as any) === "customer_review_submitted" ||
+    (booking.status as any) === "service_ended" ||
+    (booking.status as any) === "completed" ||
+    (booking.status as any) === "cancelled" ||
     (booking as any).startedAt ||
     (booking as any).otpVerified
   ) {
@@ -120,6 +128,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
   const openCancelModal = (booking: Booking) => {
     if (
       booking.status === "in_progress" ||
+      booking.status === "pending_customer_review" ||
       booking.status === "service_ended" ||
       (booking as any).startedAt ||
       (booking as any).otpVerified
@@ -398,7 +407,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
                           <Text style={s.cancelBtnText}>Cancel</Text>
                         </Pressable>
                       )}
-                      {booking.status === "completed" && !booking.rated && (
+                      {(booking.status === "pending_customer_review" || booking.status === "service_ended" || (booking.status === "completed" && !booking.rated)) && (
                         <Pressable
                           style={[s.billBtn, { backgroundColor: "rgba(245,158,11,0.18)", borderColor: "#f59e0b", borderWidth: 1 }]}
                           onPress={() =>
@@ -406,25 +415,39 @@ export default function MyBookingsScreen({ navigation }: Props) {
                               bookingId: booking.id,
                               vendorName: booking.vendorName,
                               serviceCategory: booking.serviceCategory,
-                              subServiceName: booking.subServiceName,
                             })
                           }
                         >
                           <Ionicons name="star" size={13} color="#f59e0b" />
-                          <Text style={[s.billBtnText, { color: "#f59e0b" }]}>Rate</Text>
+                          <Text style={[s.billBtnText, { color: "#f59e0b" }]}>Review &amp; Verify</Text>
                         </Pressable>
                       )}
-                      <Pressable
-                        style={s.billBtn}
-                        onPress={() =>
-                          navigation.navigate("ServiceCompleted", {
-                            bookingId: booking.id,
-                          })
-                        }
-                      >
-                        <Ionicons name="document-text-outline" size={13} color="#ffffff" />
-                        <Text style={s.billBtnText}>View Bill</Text>
-                      </Pressable>
+                      {booking.status !== "completed" && booking.status !== "cancelled" ? (
+                        <Pressable
+                          style={[s.billBtn, { backgroundColor: "#00bcd4", borderColor: "#00bcd4" }]}
+                          onPress={() =>
+                            navigation.navigate("LiveTracking", {
+                              bookingId: booking.id,
+                              categoryId: category?.id,
+                            })
+                          }
+                        >
+                          <Ionicons name="navigate-circle-outline" size={14} color="#ffffff" />
+                          <Text style={[s.billBtnText, { color: "#ffffff", fontWeight: "700" }]}>Track Order</Text>
+                        </Pressable>
+                      ) : (
+                        <Pressable
+                          style={s.billBtn}
+                          onPress={() =>
+                            navigation.navigate("ServiceCompleted", {
+                              bookingId: booking.id,
+                            })
+                          }
+                        >
+                          <Ionicons name="document-text-outline" size={13} color="#ffffff" />
+                          <Text style={s.billBtnText}>View Receipt</Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 </View>
@@ -646,11 +669,6 @@ export default function MyBookingsScreen({ navigation }: Props) {
                   <Text style={s.totalTitle}>Total Paid</Text>
                   <Text style={s.totalAmount}>{selectedInvoiceBooking?.priceLabel || "₹573"}</Text>
                 </View>
-              </View>
-
-              <View style={s.paymentSuccessRow}>
-                <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-                <Text style={s.paymentSuccessText}>Verified & Paid Online via UPI/Card</Text>
               </View>
             </ScrollView>
 

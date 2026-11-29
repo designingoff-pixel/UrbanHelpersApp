@@ -31,6 +31,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "LiveTracking">;
 type BookingStatus =
   | "requested" | "assigned" | "accepted"
   | "en_route"  | "arrived"  | "in_progress"
+  | "pending_customer_review" | "customer_review_submitted"
   | "service_ended"
   | "completed" | "cancelled";
 
@@ -64,14 +65,15 @@ interface VendorCoords {
 const TEAL = "#00bcd4";
 const TEAL_D = "#0097a7";
 
-// 6 Standard Milestones matching service execution workflow
+// 7 Standard Milestones matching two-stage service execution workflow
 const MILESTONES = [
-  { key: "requested",   label: "Booking Confirmed",      icon: "checkmark-circle" },
-  { key: "assigned",    label: "Professional Assigned",  icon: "person" },
-  { key: "en_route",    label: "On The Way",             icon: "bicycle" },
-  { key: "arrived",     label: "Arrived at Location",    icon: "location" },
-  { key: "in_progress", label: "Service in Progress",    icon: "sparkles" },
-  { key: "completed",   label: "Service Completed",      icon: "checkmark-done-circle" },
+  { key: "requested",               label: "Booking Confirmed",            icon: "checkmark-circle" },
+  { key: "assigned",                label: "Professional Assigned",        icon: "person" },
+  { key: "en_route",                label: "On The Way",                   icon: "bicycle" },
+  { key: "arrived",                 label: "Arrived at Location",          icon: "location" },
+  { key: "in_progress",             label: "Service in Progress",          icon: "sparkles" },
+  { key: "pending_customer_review", label: "Work Submitted / Under Review", icon: "clipboard" },
+  { key: "completed",               label: "Service Completed",            icon: "checkmark-done-circle" },
 ];
 
 export default function LiveTrackingScreen({ navigation, route }: Props) {
@@ -165,7 +167,7 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
 
   // Vendor assignment condition: only show location and live GPS when vendor is assigned and travelling
   const isVendorAssigned = !!booking?.vendorId && booking.status !== "requested";
-  const isServiceActive = booking?.status === "in_progress" || booking?.status === "service_ended";
+  const isServiceActive = booking?.status === "in_progress" || booking?.status === "pending_customer_review" || booking?.status === "service_ended";
   const isCompleted = booking?.status === "completed";
   const isPreService = isVendorAssigned && !isServiceActive && !isCompleted && booking?.status !== "cancelled";
   const isTrackingActive = isPreService;
@@ -179,6 +181,7 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
     (booking?.status as any) === "en_route" ||
     (booking?.status as any) === "arrived" ||
     (booking?.status as any) === "in_progress" ||
+    (booking?.status as any) === "pending_customer_review" ||
     (booking?.status as any) === "service_ended" ||
     (booking?.status as any) === "completed";
   const isVendorArrived = booking?.status === "arrived" || booking?.status === "in_progress" || booking?.status === "service_ended" || booking?.status === "completed";
@@ -246,11 +249,11 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
     setDistanceText(formatDistance(km));
   }, [vendorCoords, customerCoords, isTrackingActive, isVendorAssigned]);
 
-  // Auto trigger review & rating when status becomes "completed" or "service_ended"
+  // Auto trigger review & rating when status becomes "pending_customer_review", "service_ended", or "completed"
   const reviewTriggeredRef = useRef(false);
   useEffect(() => {
     if (!booking) return;
-    if ((booking.status === "completed" || booking.status === "service_ended") && !booking.rated && !reviewTriggeredRef.current) {
+    if ((booking.status === "completed" || booking.status === "service_ended" || booking.status === "pending_customer_review") && !booking.rated && !reviewTriggeredRef.current) {
       const checkAndTriggerReview = async () => {
         const reviewedKey = `booking_reviewed_${booking.id}`;
         const alreadyReviewed = await AsyncStorage.getItem(reviewedKey);
@@ -289,13 +292,13 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
       return "pending";
     }
 
-    // Milestone progression: requested -> assigned -> en_route -> arrived -> in_progress -> completed
-    const order = ["requested", "assigned", "en_route", "arrived", "in_progress", "completed"];
+    // Milestone progression: requested -> assigned -> en_route -> arrived -> in_progress -> pending_customer_review -> completed
+    const order = ["requested", "assigned", "en_route", "arrived", "in_progress", "pending_customer_review", "completed"];
     const currentMapped =
       status === "completed"
         ? "completed"
-        : status === "service_ended"
-        ? "in_progress"
+        : (status === "pending_customer_review" || status === "service_ended")
+        ? "pending_customer_review"
         : status === "accepted"
         ? "assigned"
         : status;
@@ -774,7 +777,7 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
 
       {/* ── Sticky Bottom Actions ───────────────────────────────────── */}
       <View style={[s.bottomCtaBar, { backgroundColor: isDark ? "rgba(8,24,38,0.96)" : "#FFFFFF", borderTopColor: isDark ? "rgba(255,255,255,0.08)" : "#E2E8F0" }]}>
-        {booking?.status === "completed" || booking?.status === "service_ended" ? (
+        {booking?.status === "completed" || booking?.status === "service_ended" || booking?.status === "pending_customer_review" ? (
           <Pressable
             style={s.rateBtn}
             onPress={() =>
@@ -786,7 +789,7 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
             }
           >
             <Ionicons name="star" size={18} color="#081826" />
-            <Text style={s.rateBtnText}>Rate Professional &amp; View Bill</Text>
+            <Text style={s.rateBtnText}>Review Work &amp; Verify Bill</Text>
           </Pressable>
         ) : (
           <View>

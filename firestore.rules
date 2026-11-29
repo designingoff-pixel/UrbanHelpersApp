@@ -15,9 +15,10 @@ service cloud.firestore {
     match /bookings/{bookingId} {
       allow read, create, delete: if true;
 
-      // Business Rule: A vendor must NOT be allowed to cancel a service booking after accepting it.
+      // Business Rule 1: A vendor must NOT be allowed to cancel a service booking after accepting it.
       // Customer (cancelledBy == 'customer') and Admin (cancelledBy == 'admin') cancellations are permitted.
       // Vendor cancellation before acceptance (status in requested, assigned) is permitted.
+      // Business Rule 2: Vendor work submission does NOT complete the overall booking. Only Stage 2 customer review (or admin) can mark completed.
       allow update: if !(
         request.resource.data.status == 'cancelled' &&
         (
@@ -29,9 +30,17 @@ service cloud.firestore {
           resource.data.status == 'en_route' ||
           resource.data.status == 'arrived' ||
           resource.data.status == 'in_progress' ||
+          resource.data.status == 'pending_customer_review' ||
           resource.data.status == 'service_ended' ||
           resource.data.status == 'completed'
         )
+      ) && !(
+        request.resource.data.status == 'completed' &&
+        resource.data.status != 'completed' &&
+        request.resource.data.vendorSubmitted == true &&
+        request.resource.data.endedBy != 'customer_feedback' &&
+        request.resource.data.endedBy != 'forcefully_ended' &&
+        request.resource.data.cancelledBy != 'admin'
       );
     }
 

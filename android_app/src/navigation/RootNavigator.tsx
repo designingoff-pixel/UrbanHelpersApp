@@ -140,6 +140,7 @@ function GlobalBookingListener() {
         "en_route",
         "arrived",
         "in_progress",
+        "pending_customer_review",
         "service_ended",
         "completed",
         "cancelled",
@@ -203,11 +204,11 @@ function GlobalBookingListener() {
             }
           }
 
-          // 3. Service completed / ended: prompt for rating & feedback
+          // 3. Service submitted for customer review or completed: prompt for rating & feedback
           if (
             prevStatus &&
             (prevStatus === "in_progress" || prevStatus === "arrived" || prevStatus === "accepted") &&
-            (newStatus === "service_ended" || newStatus === "completed")
+            (newStatus === "pending_customer_review" || newStatus === "service_ended" || newStatus === "completed")
           ) {
             sendServiceCompletedNotification(data.serviceCategory ?? "Service", docId).catch(console.warn);
             navigation.navigate("RatingFeedback", {
