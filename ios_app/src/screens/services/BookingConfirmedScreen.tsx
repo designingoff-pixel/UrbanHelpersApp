@@ -34,6 +34,7 @@ import {
   computeCustomerBillTotals,
   generateAndShareInvoicePdf,
   printCustomerInvoiceDocument,
+  resolveBillLogoUrl,
   resolveCustomerBillData,
   resolveEffectiveBookingTemplate,
   shareInvoiceTextReceipt,
@@ -441,8 +442,8 @@ export default function BookingConfirmedScreen({ navigation, route }: Props) {
                     <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, padding: 18, borderTopWidth: 4, borderTopColor: billAccent, maxHeight: "88%" }}>
                       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingBottom: 10, marginBottom: 10 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, paddingRight: 8 }}>
-                          {tpl.sections.showLogo && tpl.logoUrl && (tpl.logoUrl.startsWith("http") || tpl.logoUrl.startsWith("data:image/")) ? (
-                            <Image source={{ uri: tpl.logoUrl }} style={{ width: 38, height: 38, borderRadius: 8 }} resizeMode="contain" />
+                          {tpl.sections.showLogo && resolveBillLogoUrl(tpl.logoUrl) ? (
+                            <Image source={{ uri: resolveBillLogoUrl(tpl.logoUrl) }} style={{ width: 38, height: 38, borderRadius: 8 }} resizeMode="contain" />
                           ) : null}
                           <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 15, fontWeight: "900", color: tpl.secondaryColor || "#0F172A" }}>{tpl.companyName}</Text>
