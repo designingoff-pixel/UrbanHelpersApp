@@ -55,13 +55,14 @@ export const NAV_TABS: NavTabItem[] = [
   { icon: "construct-outline", activeIcon: "construct", route: "ServicesDashboard", label: "Service", hasDot: false },
   { icon: "heart-outline", activeIcon: "heart", route: "HomeDashboard", label: "Health", hasDot: false },
   { icon: "people-outline", activeIcon: "people", route: "FamilyDashboard", label: "Together", hasDot: true },
+  { icon: "bag-handle-outline", activeIcon: "bag-handle", route: "Shop", label: "Shop", hasDot: false },
   { icon: "compass-outline", activeIcon: "compass", route: "Discover", label: "Discover", hasDot: true },
   { icon: "barbell-outline", activeIcon: "barbell", route: "FitnessDashboard", label: "Fitness", hasDot: true },
-  { icon: "bag-handle-outline", activeIcon: "bag-handle", route: "Shop", label: "Shop", hasDot: false },
 ];
 
 const LEFT_TABS = NAV_TABS.slice(0, 3);
-const RIGHT_TABS = NAV_TABS.slice(3, 6);
+const SHOP_TAB = NAV_TABS[3];
+const RIGHT_TABS = NAV_TABS.slice(4, 6);
 
 const BAR_HEIGHT = 60;
 const HUMP_HEIGHT = 12;
@@ -77,7 +78,6 @@ export interface Props {
   activeRoute?: keyof RootStackParamList;
   activeTab?: HealthTab;
   onTabPress?: (tab: HealthTab) => void;
-  onFabPress?: () => void;
 }
 
 /**
@@ -208,16 +208,29 @@ function NavTabButton({
   );
 }
 
-interface CentralFabProps {
+interface CentralShopProps {
+  item: NavTabItem;
+  isActive: boolean;
   isDark: boolean;
   left: number;
   onPress: () => void;
 }
 
-function CentralFabButton({ isDark, left, onPress }: CentralFabProps) {
+function CentralShopButton({
+  item,
+  isActive,
+  isDark,
+  left,
+  onPress,
+}: CentralShopProps) {
   const pressScale = useSharedValue(1);
+  const activeProgress = useSharedValue(isActive ? 1 : 0);
   const pulse = useSharedValue(0);
   const tapFlash = useSharedValue(0);
+
+  useEffect(() => {
+    activeProgress.value = withSpring(isActive ? 1 : 0, SPRING_ACTIVE);
+  }, [isActive, activeProgress]);
 
   useEffect(() => {
     pulse.value = withRepeat(
@@ -231,27 +244,49 @@ function CentralFabButton({ isDark, left, onPress }: CentralFabProps) {
   }, [pulse]);
 
   const btnAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pressScale.value }],
-  }));
-
-  const auraAnimStyle = useAnimatedStyle(() => ({
-    opacity:
-      interpolate(pulse.value, [0, 1], [0.24, 0.5]) +
-      interpolate(tapFlash.value, [0, 1], [0, 0.35]),
     transform: [
       {
         scale:
-          interpolate(pulse.value, [0, 1], [0.96, 1.12]) +
-          interpolate(tapFlash.value, [0, 1], [0, 0.14]),
+          pressScale.value *
+          interpolate(activeProgress.value, [0, 1], [1, 1.06]),
       },
     ],
   }));
 
+  const auraAnimStyle = useAnimatedStyle(() => ({
+    opacity:
+      interpolate(
+        pulse.value,
+        [0, 1],
+        [isActive ? 0.38 : 0.22, isActive ? 0.68 : 0.46]
+      ) + interpolate(tapFlash.value, [0, 1], [0, 0.28]),
+    transform: [
+      {
+        scale:
+          interpolate(
+            pulse.value,
+            [0, 1],
+            [0.96, isActive ? 1.15 : 1.10]
+          ) + interpolate(tapFlash.value, [0, 1], [0, 0.12]),
+      },
+    ],
+  }));
+
+  const dotAnimStyle = useAnimatedStyle(() => ({
+    opacity: activeProgress.value,
+    transform: [{ scale: interpolate(activeProgress.value, [0, 1], [0.2, 1]) }],
+  }));
+
   const handlePress = () => {
     tapFlash.value = 1;
-    tapFlash.value = withTiming(0, { duration: 360, easing: Easing.out(Easing.quad) });
+    tapFlash.value = withTiming(0, {
+      duration: 360,
+      easing: Easing.out(Easing.quad),
+    });
     onPress();
   };
+
+  const indicatorDotColor = isDark ? "#8B5CF6" : "#7C3AED";
 
   return (
     <View style={[s.fabSlot, { left }]} pointerEvents="box-none">
@@ -262,11 +297,19 @@ function CentralFabButton({ isDark, left, onPress }: CentralFabProps) {
           s.fabAura,
           {
             backgroundColor: isDark
-              ? "rgba(139, 92, 246, 0.22)"
-              : "rgba(124, 58, 237, 0.20)",
+              ? isActive
+                ? "rgba(139, 92, 246, 0.32)"
+                : "rgba(139, 92, 246, 0.22)"
+              : isActive
+                ? "rgba(124, 58, 237, 0.28)"
+                : "rgba(124, 58, 237, 0.20)",
             borderColor: isDark
-              ? "rgba(167, 139, 250, 0.35)"
-              : "rgba(139, 92, 246, 0.24)",
+              ? isActive
+                ? "rgba(196, 181, 253, 0.52)"
+                : "rgba(167, 139, 250, 0.35)"
+              : isActive
+                ? "rgba(139, 92, 246, 0.42)"
+                : "rgba(139, 92, 246, 0.24)",
           },
           auraAnimStyle,
         ]}
@@ -285,27 +328,62 @@ function CentralFabButton({ isDark, left, onPress }: CentralFabProps) {
             s.fabShadowWrap,
             {
               shadowColor: isDark ? "#8B5CF6" : "#7C3AED",
-              shadowOpacity: isDark ? 0.65 : 0.45,
+              shadowOpacity: isDark
+                ? isActive
+                  ? 0.8
+                  : 0.65
+                : isActive
+                  ? 0.58
+                  : 0.45,
             },
           ]}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityRole="button"
-          accessibilityLabel="Quick action"
+          accessibilityRole="tab"
+          accessibilityState={{ selected: isActive }}
+          accessibilityLabel={`${item.label} tab${isActive ? ", currently selected" : ""}`}
         >
           {isDark ? (
             <LinearGradient
-              colors={["#A78BFA", "#7C3AED", "#6366F1"]}
+              colors={
+                isActive
+                  ? ["#DDD6FE", "#A78BFA", "#7C3AED"]
+                  : ["#A78BFA", "#7C3AED", "#6366F1"]
+              }
               start={{ x: 0.15, y: 0 }}
               end={{ x: 0.85, y: 1 }}
               style={s.fabRing}
             >
               <LinearGradient
-                colors={["#242338", "#181922"]}
+                colors={
+                  isActive
+                    ? ["#8B5CF6", "#7C3AED", "#6D28D9"]
+                    : ["#242338", "#181922"]
+                }
                 start={{ x: 0.2, y: 0 }}
                 end={{ x: 0.8, y: 1 }}
                 style={s.fabDarkCore}
               >
-                <Ionicons name="add" size={24} color="#C4B5FD" />
+                <Ionicons
+                  name={isActive ? item.activeIcon : item.icon}
+                  size={22}
+                  color={isActive ? "#FFFFFF" : "#C4B5FD"}
+                />
+              </LinearGradient>
+            </LinearGradient>
+          ) : isActive ? (
+            <LinearGradient
+              colors={["#DDD6FE", "#A78BFA", "#7C3AED"]}
+              start={{ x: 0.15, y: 0 }}
+              end={{ x: 0.85, y: 1 }}
+              style={s.fabRing}
+            >
+              <LinearGradient
+                colors={["#7C3AED", "#6D28D9", "#5B21B6"]}
+                start={{ x: 0.15, y: 0 }}
+                end={{ x: 0.85, y: 1 }}
+                style={s.fabDarkCore}
+              >
+                <Ionicons name={item.activeIcon} size={22} color="#FFFFFF" />
               </LinearGradient>
             </LinearGradient>
           ) : (
@@ -315,11 +393,23 @@ function CentralFabButton({ isDark, left, onPress }: CentralFabProps) {
               end={{ x: 0.85, y: 1 }}
               style={s.fabLightCore}
             >
-              <Ionicons name="add" size={24} color="#FFFFFF" />
+              <Ionicons name={item.icon} size={22} color="#FFFFFF" />
             </LinearGradient>
           )}
         </Pressable>
       </Animated.View>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          s.shopActiveDot,
+          {
+            backgroundColor: indicatorDotColor,
+            shadowColor: indicatorDotColor,
+          },
+          dotAnimStyle,
+        ]}
+      />
     </View>
   );
 }
@@ -328,7 +418,6 @@ export default function SamsungBottomNav({
   activeRoute,
   activeTab,
   onTabPress,
-  onFabPress,
 }: Props) {
   const navigation = useNavigation<any>();
   const { isDark } = useTheme();
@@ -416,11 +505,6 @@ export default function SamsungBottomNav({
     } else if (!isTabActive(item)) {
       navigation.navigate(item.route);
     }
-  };
-
-  const handleFabPress = () => {
-    triggerHaptic();
-    onFabPress?.();
   };
 
   const containerAnimStyle = useAnimatedStyle(() => ({
@@ -532,11 +616,13 @@ export default function SamsungBottomNav({
           </View>
         </View>
 
-        {/* Elevated Central Floating Action Button */}
-        <CentralFabButton
+        {/* Elevated Central Shop Button */}
+        <CentralShopButton
+          item={SHOP_TAB}
+          isActive={isTabActive(SHOP_TAB)}
           isDark={isDark}
           left={(barWidth - FAB_AURA_SIZE) / 2}
-          onPress={handleFabPress}
+          onPress={() => handleTabPress(SHOP_TAB)}
         />
       </View>
     </Animated.View>
@@ -689,5 +775,16 @@ const s = StyleSheet.create({
     borderRadius: (FAB_SIZE - 4) / 2,
     alignItems: "center",
     justifyContent: "center",
+  },
+  shopActiveDot: {
+    position: "absolute",
+    bottom: -3,
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.25,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.75,
+    shadowRadius: 4,
+    zIndex: 2,
   },
 });
