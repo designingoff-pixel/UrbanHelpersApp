@@ -356,14 +356,12 @@ export function buildVendorInvoiceHtml(
   const isModern = tpl.invoiceLayout === 'modern';
   const isCompact = tpl.invoiceLayout === 'compact';
   const padBody = isCompact ? '20px 24px' : '28px 32px';
-  const resolvedLogoUrl = tpl.logoUrl
-    ? tpl.logoUrl.startsWith('http://') || tpl.logoUrl.startsWith('https://') || tpl.logoUrl.startsWith('data:image/')
-      ? tpl.logoUrl
-      : `https://urban-helpers-admin.web.app/${tpl.logoUrl.replace(/^\/+/, '')}`
-    : '';
-  const canRenderLogo = Boolean(sec.showLogo && resolvedLogoUrl);
+  const canRenderLogo =
+    sec.showLogo &&
+    tpl.logoUrl &&
+    (tpl.logoUrl.startsWith('http') || tpl.logoUrl.startsWith('data:image/'));
   const logoHtml = canRenderLogo
-    ? `<img src="${esc(resolvedLogoUrl)}" style="width:${logoPx}px; height:${logoPx}px; object-fit:contain; border-radius:${isModern ? '10px' : '6px'}; border:1px solid #e2e8f0; background:#fff; padding:2px;" />`
+    ? `<img src="${esc(tpl.logoUrl)}" style="width:${logoPx}px; height:${logoPx}px; object-fit:contain; border-radius:${isModern ? '10px' : '6px'}; border:1px solid #e2e8f0; background:#fff; padding:2px;" />`
     : '';
   const addrHtml = esc(tpl.companyAddress || '').replace(/\n/g, '<br/>');
   const notesLines = String(billData.additionalNotes || '').split('\n').map((l) => l.trim()).filter(Boolean);

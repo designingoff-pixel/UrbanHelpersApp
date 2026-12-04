@@ -10034,8 +10034,6 @@ window.loadActivityFeed = async function() {
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, width, height);
             ctx.drawImage(img, 0, 0, width, height);
             const dataUrl = canvas.toDataURL('image/jpeg', quality);
             resolve(dataUrl);
@@ -12425,9 +12423,6 @@ window.loadActivityFeed = async function() {
       if (!/^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor) || !/^#[0-9A-Fa-f]{6}$/.test(tpl.secondaryColor)) {
         return 'Primary and Secondary colors must be valid 6-digit hex colors (e.g. #059669).';
       }
-      if (tpl.logoUrl && tpl.logoUrl.length > 750000) {
-        return 'Logo image payload is too large for database storage. Please upload a smaller image.';
-      }
       return null;
     }
 
@@ -12643,28 +12638,14 @@ window.loadActivityFeed = async function() {
         win.document.write(html);
         win.document.close();
         win.focus();
-        setTimeout(() => { win.print(); }, 450);
+        setTimeout(() => { win.print(); }, 350);
       } else {
-        // Dedicated hidden print iframe so blocked popups still print the exact requested invoice HTML
-        let frame = document.getElementById('uhPrintHiddenFrame');
-        if (!frame) {
-          frame = document.createElement('iframe');
-          frame.id = 'uhPrintHiddenFrame';
-          frame.style.position = 'fixed';
-          frame.style.right = '0';
-          frame.style.bottom = '0';
-          frame.style.width = '0';
-          frame.style.height = '0';
-          frame.style.border = '0';
-          document.body.appendChild(frame);
+        // Fallback to iframe print if popups blocked
+        const frame = document.getElementById('billTemplatePreviewFrame');
+        if (frame && frame.contentWindow) {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
         }
-        frame.onload = function() {
-          try {
-            frame.contentWindow.focus();
-            frame.contentWindow.print();
-          } catch (_) {}
-        };
-        frame.srcdoc = html;
       }
     }
 

@@ -23,11 +23,10 @@ import {
   generateAndShareInvoicePdf,
   numberToWordsINR,
   printCustomerInvoiceDocument,
-  resolveBillLogoUrl,
   resolveCustomerBillData,
   resolveEffectiveBookingTemplate,
   shareInvoiceTextReceipt,
-  useActiveBillTemplateState,
+  useActiveBillTemplate,
 } from "@/services/billTemplateService";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
@@ -38,7 +37,7 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
   const bookingId = (route.params as any)?.bookingId ?? "";
 
   const [booking, setBooking] = useState<any>(null);
-  const { template: globalTemplate, loaded: globalTemplateLoaded } = useActiveBillTemplateState();
+  const globalTemplate = useActiveBillTemplate();
   const [beforePhoto, setBeforePhoto] = useState<string | null>(null);
   const [afterPhoto, setAfterPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -211,10 +210,9 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
   const subServiceName = resolvedBill.serviceName;
   const totalInWords = numberToWordsINR(total);
 
-  // Freeze immutable template + bill data snapshot onto completed booking ONLY after Firestore template has loaded
+  // Freeze immutable template + bill data snapshot onto completed booking so later global edits never alter past bills
   useEffect(() => {
     if (
-      globalTemplateLoaded &&
       booking?.id &&
       booking.status === "completed" &&
       (!booking.invoiceTemplateSnapshot || !booking.invoiceDataSnapshot)
@@ -222,7 +220,6 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
       freezeInvoiceOnBooking(booking, activeTemplate, resolvedBill, billCalc);
     }
   }, [
-    globalTemplateLoaded,
     booking?.id,
     booking?.status,
     booking?.invoiceTemplateSnapshot,
@@ -426,9 +423,11 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
         >
           <View style={s.invoiceTop}>
             <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, flex: 1, paddingRight: 8 }}>
-              {activeTemplate.sections.showLogo && resolveBillLogoUrl(activeTemplate.logoUrl) ? (
+              {activeTemplate.sections.showLogo &&
+              activeTemplate.logoUrl &&
+              (activeTemplate.logoUrl.startsWith("http") || activeTemplate.logoUrl.startsWith("data:image/")) ? (
                 <Image
-                  source={{ uri: resolveBillLogoUrl(activeTemplate.logoUrl) }}
+                  source={{ uri: activeTemplate.logoUrl }}
                   style={{ width: 42, height: 42, borderRadius: 8, backgroundColor: "#fff" }}
                   resizeMode="contain"
                 />

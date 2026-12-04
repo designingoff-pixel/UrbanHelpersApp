@@ -34,7 +34,6 @@ import {
   formatInvoiceNumber,
   generateAndShareInvoicePdf,
   printCustomerInvoiceDocument,
-  resolveBillLogoUrl,
   resolveCustomerBillData,
   resolveEffectiveBookingTemplate,
   shareInvoiceTextReceipt,
@@ -687,9 +686,11 @@ export default function MyBookingsScreen({ navigation }: Props) {
               <View style={[s.invoiceCard, { borderTopWidth: 4, borderTopColor: brandPrimary }]}>
                 <View style={s.invoiceHeader}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, paddingRight: 8 }}>
-                    {tpl.sections.showLogo && resolveBillLogoUrl(tpl.logoUrl) ? (
+                    {tpl.sections.showLogo &&
+                    tpl.logoUrl &&
+                    (tpl.logoUrl.startsWith("http") || tpl.logoUrl.startsWith("data:image/")) ? (
                       <Image
-                        source={{ uri: resolveBillLogoUrl(tpl.logoUrl) }}
+                        source={{ uri: tpl.logoUrl }}
                         style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: "#fff" }}
                         resizeMode="contain"
                       />

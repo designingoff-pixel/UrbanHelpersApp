@@ -187,13 +187,13 @@ export async function fetchActiveBillTemplate(): Promise<BillTemplate> {
 
 /** Subscribes in real time to Admin's global active bill template (`bill_templates/default`). */
 export function subscribeToActiveBillTemplate(
-  onChange: (tpl: BillTemplate, fromServer?: boolean) => void
+  onChange: (tpl: BillTemplate) => void
 ): () => void {
   let active = true;
   AsyncStorage.getItem(BILL_TEMPLATE_CACHE_KEY)
     .then((raw) => {
       if (active && raw) {
-        onChange(mergeBillTemplate(JSON.parse(raw)), false);
+        onChange(mergeBillTemplate(JSON.parse(raw)));
       }
     })
     .catch(() => {});
@@ -205,18 +205,13 @@ export function subscribeToActiveBillTemplate(
       if (snap.exists()) {
         const merged = mergeBillTemplate(snap.data() as Partial<BillTemplate>);
         AsyncStorage.setItem(BILL_TEMPLATE_CACHE_KEY, JSON.stringify(merged)).catch(() => {});
-        onChange(merged, true);
+        onChange(merged);
       } else {
-        onChange(mergeBillTemplate(null), true);
+        onChange(mergeBillTemplate(null));
       }
     },
     (err) => {
       console.warn("[billTemplateService] Live subscription warning:", err);
-      if (active) {
-        fetchActiveBillTemplate().then((fb) => {
-          if (active) onChange(fb, true);
-        });
-      }
     }
   );
 
@@ -226,28 +221,11 @@ export function subscribeToActiveBillTemplate(
   };
 }
 
-/** React hook returning the active global template plus `loaded` flag once Firestore responds. */
-export function useActiveBillTemplateState(): { template: BillTemplate; loaded: boolean } {
-  const [state, setState] = useState<{ template: BillTemplate; loaded: boolean }>({
-    template: mergeBillTemplate(null),
-    loaded: false,
-  });
-
-  useEffect(() => {
-    return subscribeToActiveBillTemplate((tpl, fromServer) => {
-      setState((prev) => ({
-        template: tpl,
-        loaded: Boolean(prev.loaded || fromServer),
-      }));
-    });
-  }, []);
-
-  return state;
-}
-
 /** React hook returning the latest active global bill template (synced live with Firestore). */
 export function useActiveBillTemplate(): BillTemplate {
-  return useActiveBillTemplateState().template;
+  const [template, setTemplate] = useState<BillTemplate>(() => mergeBillTemplate(null));
+  useEffect(() => subscribeToActiveBillTemplate(setTemplate), []);
+  return template;
 }
 
 /**
@@ -537,17 +515,6 @@ export function computeCustomerBillTotals(
   };
 }
 
-const HOSTING_BASE_URL = "https://urban-helpers-admin.web.app";
-
-export function resolveBillLogoUrl(logoUrl?: string | null): string {
-  const raw = String(logoUrl || "").trim();
-  if (!raw) return "";
-  if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("data:image/")) {
-    return raw;
-  }
-  return `${HOSTING_BASE_URL}/${raw.replace(/^\/+/, "")}`;
-}
-
 function escapeHtml(str: unknown): string {
   return String(str == null ? "" : str)
     .replace(/&/g, "&amp;")
@@ -579,11 +546,13 @@ export function buildCustomerInvoiceHtml(
   const isCompact = tpl.invoiceLayout === "compact";
   const padBody = isCompact ? "20px 24px" : "28px 32px";
 
-  const resolvedLogoUrl = resolveBillLogoUrl(tpl.logoUrl);
-  const canRenderLogo = Boolean(sec.showLogo && resolvedLogoUrl);
+  const canRenderLogo =
+    sec.showLogo &&
+    tpl.logoUrl &&
+    (tpl.logoUrl.startsWith("http") || tpl.logoUrl.startsWith("data:image/"));
 
   const logoHtml = canRenderLogo
-    ? `<img src="${escapeHtml(resolvedLogoUrl)}" style="width:${logoPx}px; height:${logoPx}px; object-fit:contain; border-radius:${isModern ? "10px" : "6px"}; border:1px solid #e2e8f0; background:#fff; padding:2px;" />`
+    ? `<img src="${escapeHtml(tpl.logoUrl)}" style="width:${logoPx}px; height:${logoPx}px; object-fit:contain; border-radius:${isModern ? "10px" : "6px"}; border:1px solid #e2e8f0; background:#fff; padding:2px;" />`
     : "";
 
   const addrHtml = escapeHtml(tpl.companyAddress || "").replace(/\n/g, "<br/>");
@@ -856,33 +825,6 @@ export function buildCustomerInvoiceHtml(
 </html>`;
 }
 
-/** Always fetches latest Firestore template before issuing/freezing unfrozen bills so default state never leaks in. */
-async function ensureFreshEffectiveTemplateAndData(
-  booking: any,
-  passedTemplate: BillTemplate,
-  passedBillData: ResolvedCustomerBill,
-  passedCalc: ReturnType<typeof computeCustomerBillTotals>
-) {
-  if (booking?.invoiceTemplateSnapshot && typeof booking.invoiceTemplateSnapshot === "object") {
-    return {
-      effectiveTpl: mergeBillTemplate(booking.invoiceTemplateSnapshot),
-      effectiveData: passedBillData,
-      effectiveCalc: passedCalc,
-    };
-  }
-  const freshGlobal = await fetchActiveBillTemplate();
-  const effectiveTpl = freshGlobal || passedTemplate;
-  const effectiveData = resolveCustomerBillData(booking, effectiveTpl, {
-    customerName: passedBillData.customerName,
-    customerPhone: passedBillData.customerPhone,
-    formattedDate: passedBillData.invoiceDate,
-    beforePhoto: passedBillData.beforePhoto,
-    afterPhoto: passedBillData.afterPhoto,
-  });
-  const effectiveCalc = computeCustomerBillTotals(effectiveData, effectiveTpl);
-  return { effectiveTpl, effectiveData, effectiveCalc };
-}
-
 /** Shared helper across Customer screens to generate A4 PDF, freeze snapshot if needed, and download/share. */
 export async function generateAndShareInvoicePdf(params: {
   booking: any;
@@ -892,18 +834,12 @@ export async function generateAndShareInvoicePdf(params: {
   freezeIfNeeded?: boolean;
 }): Promise<string | null> {
   const { booking, template, billData, calc, freezeIfNeeded = true } = params;
-  const { effectiveTpl, effectiveData, effectiveCalc } = await ensureFreshEffectiveTemplateAndData(
-    booking,
-    template,
-    billData,
-    calc
-  );
   if (freezeIfNeeded && booking?.id) {
-    await freezeInvoiceOnBooking(booking, effectiveTpl, effectiveData, effectiveCalc);
+    await freezeInvoiceOnBooking(booking, template, billData, calc);
   }
-  const html = buildCustomerInvoiceHtml(effectiveData, effectiveTpl);
+  const html = buildCustomerInvoiceHtml(billData, template);
   const { uri } = await Print.printToFileAsync({ html });
-  const safeInv = (effectiveData.invoiceNumber || booking?.id || "receipt").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const safeInv = (billData.invoiceNumber || booking?.id || "receipt").replace(/[^a-zA-Z0-9_-]/g, "_");
   const filename = `UrbanHelpers_${safeInv}.pdf`;
   const targetPath = FileSystem.documentDirectory ? `${FileSystem.documentDirectory}${filename}` : uri;
   if (targetPath !== uri) {
@@ -917,7 +853,7 @@ export async function generateAndShareInvoicePdf(params: {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(finalUri, {
       mimeType: "application/pdf",
-      dialogTitle: `Invoice ${effectiveData.invoiceNumber}`,
+      dialogTitle: `Invoice ${billData.invoiceNumber}`,
     });
   } else {
     Alert.alert("Invoice PDF Saved", `Saved to ${finalUri}`);
@@ -934,16 +870,10 @@ export async function printCustomerInvoiceDocument(params: {
   freezeIfNeeded?: boolean;
 }): Promise<void> {
   const { booking, template, billData, calc, freezeIfNeeded = true } = params;
-  const { effectiveTpl, effectiveData, effectiveCalc } = await ensureFreshEffectiveTemplateAndData(
-    booking,
-    template,
-    billData,
-    calc
-  );
   if (freezeIfNeeded && booking?.id) {
-    await freezeInvoiceOnBooking(booking, effectiveTpl, effectiveData, effectiveCalc);
+    await freezeInvoiceOnBooking(booking, template, billData, calc);
   }
-  const html = buildCustomerInvoiceHtml(effectiveData, effectiveTpl);
+  const html = buildCustomerInvoiceHtml(billData, template);
   await Print.printAsync({ html });
 }
 
