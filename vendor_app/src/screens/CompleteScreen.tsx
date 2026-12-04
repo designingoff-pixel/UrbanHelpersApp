@@ -16,6 +16,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { store } from '../store/AppStore';
 import { db } from '../services/firebase';
 import { doc, getDoc } from 'firebase/firestore';
+import {
+  computeVendorBillTotals,
+  resolveEffectiveBookingTemplate,
+  resolveVendorBookingBillData,
+  saveVendorInvoiceHtmlFile,
+  shareVendorInvoiceReceipt,
+  useActiveBillTemplate,
+} from '../services/billTemplateService';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +38,8 @@ export default function CompleteScreen({ route, navigation }: any) {
     job?.afterPhoto && !job.afterPhoto.startsWith('subcollection:') ? job.afterPhoto : null
   );
   const [selectedPreviewPhoto, setSelectedPreviewPhoto] = useState<{ url: string; title: string } | null>(null);
+  const [billModalVisible, setBillModalVisible] = useState(false);
+  const globalBillTemplate = useActiveBillTemplate();
 
   // Fetch latest booking data and evidence photos if not already available in store
   useEffect(() => {
@@ -310,6 +320,18 @@ export default function CompleteScreen({ route, navigation }: any) {
 
         {/* ── Action Buttons ────────────────────────────────────────────────── */}
         <View style={s.actionBtnsContainer}>
+          {/* Customer Bill Summary Button (Global Template Synced) */}
+          <TouchableOpacity
+            onPress={() => setBillModalVisible(true)}
+            style={[s.backDashboardBtn, { borderColor: '#A7F3D0', backgroundColor: '#ECFDF5' }]}
+            activeOpacity={0.85}
+          >
+            <Ionicons name="receipt-outline" size={19} color="#059669" />
+            <Text style={[s.backDashboardBtnText, { color: '#047857' }]}>
+              View Customer Bill ({resolveVendorBookingBillData(job || { jobId }, resolveEffectiveBookingTemplate(job, globalBillTemplate).template, store.vendor?.name).invoiceNumber})
+            </Text>
+          </TouchableOpacity>
+
           {/* View Earnings & History Button */}
           <TouchableOpacity
             onPress={() => navigation.navigate('MainTabs', { screen: 'Earnings' })}
@@ -352,6 +374,72 @@ export default function CompleteScreen({ route, navigation }: any) {
           </View>
         </View>
       </ScrollView>
+
+      {/* ── Customer Bill Summary Modal ──────────────────────────────────── */}
+      <Modal
+        visible={billModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBillModalVisible(false)}
+      >
+        <View style={s.modalBackdrop}>
+          {(() => {
+            const targetJob = job || { jobId, serviceName, customerName, price: Math.round(earnings / 0.8), vendorEarnings: earnings };
+            const { template: tpl } = resolveEffectiveBookingTemplate(targetJob, globalBillTemplate);
+            const billData = resolveVendorBookingBillData(targetJob, tpl, store.vendor?.name || 'Urban Captain Partner');
+            const calc = computeVendorBillTotals(billData, tpl);
+            const brandPrimary = /^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor || '') ? tpl.primaryColor : '#059669';
+            return (
+              <View style={[s.modalBox, { borderTopWidth: 4, borderTopColor: brandPrimary, maxHeight: '85%' }]}>
+                <View style={s.modalHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.modalTitle, { color: tpl.secondaryColor || '#0F172A' }]}>{tpl.companyName}</Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: brandPrimary }}>{tpl.invoiceTitle} • {billData.invoiceNumber}</Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setBillModalVisible(false)} style={s.modalCloseBtn}>
+                    <Ionicons name="close" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+                <ScrollView style={{ padding: 14 }} showsVerticalScrollIndicator={false}>
+                  <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 4 }}><Text style={{ fontWeight: '700' }}>Customer: </Text>{billData.customerName}</Text>
+                  <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 4 }}><Text style={{ fontWeight: '700' }}>Service: </Text>{billData.serviceName} ({calc.qty} {billData.unitLabel})</Text>
+                  <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>Payment: </Text>{billData.paymentStatus} ({billData.paymentMethod})</Text>
+                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 5 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Text style={{ fontSize: 12, color: '#475569' }}>Subtotal</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>₹{calc.subtotal.toFixed(2)}</Text>
+                    </View>
+                    {tpl.sections.showTaxDetails && (
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text style={{ fontSize: 12, color: '#475569' }}>{tpl.taxLabel} ({calc.taxRate}%)</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: '#0F172A' }}>₹{calc.taxAmount.toFixed(2)}</Text>
+                      </View>
+                    )}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#CBD5E1', paddingTop: 6, marginTop: 2 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }}>Customer Total</Text>
+                      <Text style={{ fontSize: 15, fontWeight: '900', color: brandPrimary }}>₹{calc.grandTotal.toFixed(2)}</Text>
+                    </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+                    <TouchableOpacity
+                      onPress={() => saveVendorInvoiceHtmlFile(billData, calc, tpl).catch(() => {})}
+                      style={{ flex: 1, backgroundColor: brandPrimary, borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>Save Invoice HTML</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => shareVendorInvoiceReceipt(billData, calc, tpl).catch(() => {})}
+                      style={{ backgroundColor: '#0F172A', borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, alignItems: 'center' }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Share</Text>
+                    </TouchableOpacity>
+                  </View>
+                </ScrollView>
+              </View>
+            );
+          })()}
+        </View>
+      </Modal>
 
       {/* ── Fullscreen Proof Photo Preview Modal ────────────────────────────── */}
       <Modal

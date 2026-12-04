@@ -30,8 +30,15 @@ export interface Job {
   estimatedDuration: string;
   customerInstructions: string;
   bookingId: string;
+  price?: number;
+  discountAmount?: number;
   paymentStatus: 'PAID' | 'PENDING';
+  paymentMethod?: string;
   vendorEarnings: number;
+  invoiceNumber?: string;
+  invoiceTemplateSnapshot?: any;
+  invoiceDataSnapshot?: any;
+  invoiceOverride?: any;
   otp: string;
   checklist: string[];
   checklistDone: string[];

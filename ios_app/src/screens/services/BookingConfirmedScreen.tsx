@@ -14,7 +14,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import {
   View, Text, Pressable, StyleSheet,
-  ScrollView, Platform,
+  ScrollView, Platform, Alert, Image, Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -25,11 +25,20 @@ import Animated, {
   FadeInDown, FadeIn,
 } from "react-native-reanimated";
 import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "@/services/firebase";
+import { auth, db } from "@/services/firebase";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
 import { SERVICE_CATEGORIES } from "./servicesData";
 import { sendBookingConfirmation, sendBookingPlaced } from "@/services/notificationService";
+import {
+  computeCustomerBillTotals,
+  generateAndShareInvoicePdf,
+  printCustomerInvoiceDocument,
+  resolveCustomerBillData,
+  resolveEffectiveBookingTemplate,
+  shareInvoiceTextReceipt,
+  useActiveBillTemplate,
+} from "@/services/billTemplateService";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BookingConfirmed">;
 
@@ -52,6 +61,9 @@ export default function BookingConfirmedScreen({ navigation, route }: Props) {
     route.params;
 
   const [booking, setBooking] = useState<any>((route.params as any)?.booking || {});
+  const [billModalVisible, setBillModalVisible] = useState(false);
+  const [billBusy, setBillBusy] = useState(false);
+  const globalTemplate = useActiveBillTemplate();
   const prevVendorIdRef = useRef<string | null>(booking.vendorId || null);
   const prevStatusRef = useRef<string | null>(booking.status || null);
 
@@ -361,6 +373,144 @@ export default function BookingConfirmedScreen({ navigation, route }: Props) {
           entering={FadeInDown.delay(640).duration(360)}
           style={s.actions}
         >
+          {/* Primary — Payment Confirmation Invoice (Global Template Synced) */}
+          {(() => {
+            const normalizedBooking = {
+              id: bookingId,
+              ...booking,
+              serviceCategory: category?.name || booking?.serviceCategory || "Home Service",
+              subServiceName: sub?.name || booking?.subServiceName || "Service Package",
+              scheduledAt: bookingDateStr,
+              price: Number(booking?.price ?? String(sub?.price || "599").replace(/[^\d.]/g, "")) || 599,
+            };
+            const { template: tpl, isFrozen } = resolveEffectiveBookingTemplate(normalizedBooking, globalTemplate);
+            const resolvedBill = resolveCustomerBillData(normalizedBooking, tpl, {
+              customerName: booking?.customerName || auth.currentUser?.displayName || "Customer",
+              customerPhone: booking?.customerPhone || auth.currentUser?.phoneNumber || "",
+              formattedDate: bookingDateStr,
+            });
+            const calc = computeCustomerBillTotals(resolvedBill, tpl);
+            const billAccent = /^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor || "") ? tpl.primaryColor : "#059669";
+
+            return (
+              <>
+                <View style={{ width: "100%", backgroundColor: "rgba(255,255,255,0.04)", borderWidth: 1, borderColor: billAccent + "55", borderRadius: 14, padding: 12, marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 10, fontWeight: "700", color: colors.text.muted }}>{tpl.companyName} • {resolvedBill.invoiceNumber}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: billAccent, marginTop: 1 }}>
+                      {tpl.invoiceTitle} ({isFrozen ? "Issued" : `v${tpl.templateVersion || 1}`})
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => setBillModalVisible(true)}
+                    style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)" }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#FFFFFF" }}>View Bill</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={billBusy}
+                    onPress={async () => {
+                      try {
+                        setBillBusy(true);
+                        await generateAndShareInvoicePdf({
+                          booking: normalizedBooking,
+                          template: tpl,
+                          billData: resolvedBill,
+                          calc,
+                          freezeIfNeeded: true,
+                        });
+                      } catch (err: any) {
+                        Alert.alert("PDF Error", err?.message || "Could not generate PDF.");
+                      } finally {
+                        setBillBusy(false);
+                      }
+                    }}
+                    style={{ paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, backgroundColor: billAccent }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>PDF</Text>
+                  </Pressable>
+                </View>
+
+                <Modal
+                  visible={billModalVisible}
+                  transparent
+                  animationType="slide"
+                  onRequestClose={() => setBillModalVisible(false)}
+                >
+                  <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.75)", justifyContent: "center", padding: 18 }}>
+                    <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, padding: 18, borderTopWidth: 4, borderTopColor: billAccent, maxHeight: "88%" }}>
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", borderBottomWidth: 1, borderBottomColor: "#E2E8F0", paddingBottom: 10, marginBottom: 10 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, paddingRight: 8 }}>
+                          {tpl.sections.showLogo && tpl.logoUrl && (tpl.logoUrl.startsWith("http") || tpl.logoUrl.startsWith("data:image/")) ? (
+                            <Image source={{ uri: tpl.logoUrl }} style={{ width: 38, height: 38, borderRadius: 8 }} resizeMode="contain" />
+                          ) : null}
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 15, fontWeight: "900", color: tpl.secondaryColor || "#0F172A" }}>{tpl.companyName}</Text>
+                            <Text style={{ fontSize: 11.5, fontWeight: "700", color: billAccent }}>{tpl.invoiceTitle} • {resolvedBill.invoiceNumber}</Text>
+                          </View>
+                        </View>
+                        <Pressable onPress={() => setBillModalVisible(false)} style={{ padding: 4 }}>
+                          <Ionicons name="close" size={22} color="#64748B" />
+                        </Pressable>
+                      </View>
+                      <ScrollView showsVerticalScrollIndicator={false}>
+                        <View style={{ backgroundColor: "#F8FAFC", padding: 10, borderRadius: 10, gap: 3, marginBottom: 12 }}>
+                          <Text style={{ fontSize: 12, color: "#334155" }}><Text style={{ fontWeight: "700" }}>Customer: </Text>{resolvedBill.customerName}</Text>
+                          <Text style={{ fontSize: 12, color: "#334155" }}><Text style={{ fontWeight: "700" }}>Service: </Text>{resolvedBill.serviceName}</Text>
+                          <Text style={{ fontSize: 12, color: "#334155" }}><Text style={{ fontWeight: "700" }}>Payment: </Text>{resolvedBill.paymentStatus} ({resolvedBill.paymentMethod})</Text>
+                        </View>
+                        <View style={{ borderWidth: 1, borderColor: "#E2E8F0", borderRadius: 10, overflow: "hidden", marginBottom: 12 }}>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", backgroundColor: tpl.secondaryColor || "#0F172A", paddingHorizontal: 12, paddingVertical: 8 }}>
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>Item</Text>
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: "#FFFFFF" }}>Amount</Text>
+                          </View>
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 8 }}>
+                            <Text style={{ fontSize: 12, color: "#334155", flex: 1 }}>{resolvedBill.serviceName} ({calc.qty} {resolvedBill.unitLabel})</Text>
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: "#0F172A" }}>₹{calc.lineTotal.toFixed(2)}</Text>
+                          </View>
+                          {tpl.sections.showTaxDetails && calc.taxRate > 0 && (
+                            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: "#F1F5F9" }}>
+                              <Text style={{ fontSize: 12, color: "#334155" }}>{tpl.taxLabel} ({calc.taxRate}%)</Text>
+                              <Text style={{ fontSize: 12, fontWeight: "600", color: "#0F172A" }}>₹{calc.taxAmount.toFixed(2)}</Text>
+                            </View>
+                          )}
+                          <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#F8FAFC", borderTopWidth: 1.5, borderTopColor: "#CBD5E1" }}>
+                            <Text style={{ fontSize: 13, fontWeight: "800", color: "#0F172A" }}>Grand Total</Text>
+                            <Text style={{ fontSize: 14, fontWeight: "900", color: billAccent }}>₹{calc.grandTotal.toFixed(2)}</Text>
+                          </View>
+                        </View>
+                      </ScrollView>
+                      <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+                        <Pressable
+                          disabled={billBusy}
+                          onPress={() => generateAndShareInvoicePdf({ booking: normalizedBooking, template: tpl, billData: resolvedBill, calc, freezeIfNeeded: true }).catch(() => {})}
+                          style={{ flex: 1, backgroundColor: billAccent, paddingVertical: 11, borderRadius: 10, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 }}
+                        >
+                          <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                          <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>Download PDF</Text>
+                        </Pressable>
+                        <Pressable
+                          disabled={billBusy}
+                          onPress={() => printCustomerInvoiceDocument({ booking: normalizedBooking, template: tpl, billData: resolvedBill, calc, freezeIfNeeded: true }).catch(() => {})}
+                          style={{ backgroundColor: tpl.secondaryColor || "#0F172A", paddingHorizontal: 14, paddingVertical: 11, borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6 }}
+                        >
+                          <Ionicons name="print-outline" size={16} color="#FFFFFF" />
+                          <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 13 }}>Print</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => shareInvoiceTextReceipt(resolvedBill, calc, tpl).catch(() => {})}
+                          style={{ backgroundColor: "#E2E8F0", paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, justifyContent: "center", alignItems: "center" }}
+                        >
+                          <Ionicons name="share-social-outline" size={17} color="#0F172A" />
+                        </Pressable>
+                      </View>
+                    </View>
+                  </View>
+                </Modal>
+              </>
+            );
+          })()}
+
           {/* Primary — Track My Booking */}
           <Pressable
             accessibilityLabel="Track My Booking"

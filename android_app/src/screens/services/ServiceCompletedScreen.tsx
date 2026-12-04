@@ -16,20 +16,17 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { doc, onSnapshot, getDoc } from "firebase/firestore";
 import { ref, getDownloadURL } from "firebase/storage";
-import * as Print from "expo-print";
-import * as Sharing from "expo-sharing";
-import * as FileSystem from "expo-file-system";
 import { auth, db, storage } from "@/services/firebase";
 import {
-  BillTemplate,
-  DEFAULT_BILL_TEMPLATE,
-  buildCustomerInvoiceHtml,
   computeCustomerBillTotals,
-  fetchActiveBillTemplate,
-  freezeTemplateOnCompletedBooking,
-  mergeBillTemplate,
+  freezeInvoiceOnBooking,
+  generateAndShareInvoicePdf,
   numberToWordsINR,
+  printCustomerInvoiceDocument,
   resolveCustomerBillData,
+  resolveEffectiveBookingTemplate,
+  shareInvoiceTextReceipt,
+  useActiveBillTemplate,
 } from "@/services/billTemplateService";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
@@ -40,21 +37,12 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
   const bookingId = (route.params as any)?.bookingId ?? "";
 
   const [booking, setBooking] = useState<any>(null);
-  const [billTemplate, setBillTemplate] = useState<BillTemplate>(DEFAULT_BILL_TEMPLATE);
+  const globalTemplate = useActiveBillTemplate();
   const [beforePhoto, setBeforePhoto] = useState<string | null>(null);
   const [afterPhoto, setAfterPhoto] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    fetchActiveBillTemplate().then((tpl) => {
-      if (active) setBillTemplate(tpl);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
     if (!bookingId || bookingId === "UH-SAMPLE") {
@@ -160,10 +148,9 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
     return () => unsub();
   }, [bookingId]);
 
-  // Effective template: use booking's frozen snapshot for issued bills, or active global template
-  const activeTemplate: BillTemplate = booking?.invoiceTemplateSnapshot
-    ? mergeBillTemplate(booking.invoiceTemplateSnapshot)
-    : billTemplate;
+  // Effective template: frozen snapshot for issued bills, active global template for upcoming bills
+  const { template: activeTemplate, isFrozen: isSnapshotFrozen } =
+    resolveEffectiveBookingTemplate(booking, globalTemplate);
 
   // Status flags
   const isCompleted = booking?.status === "completed";
@@ -199,8 +186,8 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
     !rawCustomerName ||
     rawCustomerName.toLowerCase() === "urban helpers" ||
     rawCustomerName.toLowerCase() === "customer";
-  const customerName = isGenericName ? (currentUser?.displayName || "Mr.Gobinath") : rawCustomerName;
-  const customerPhone = booking?.customerPhone || booking?.phone || currentUser?.phoneNumber || "7010128714";
+  const customerName = isGenericName ? (currentUser?.displayName || "Valued Customer") : rawCustomerName;
+  const customerPhone = booking?.customerPhone || booking?.phone || currentUser?.phoneNumber || "";
 
   const resolvedBill = resolveCustomerBillData(booking, activeTemplate, {
     customerName,
@@ -223,37 +210,66 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
   const subServiceName = resolvedBill.serviceName;
   const totalInWords = numberToWordsINR(total);
 
-  // Freeze template snapshot onto newly completed booking so later global edits never mutate past bills
+  // Freeze immutable template + bill data snapshot onto completed booking so later global edits never alter past bills
   useEffect(() => {
     if (
       booking?.id &&
       booking.status === "completed" &&
-      !booking.invoiceTemplateSnapshot
+      (!booking.invoiceTemplateSnapshot || !booking.invoiceDataSnapshot)
     ) {
-      freezeTemplateOnCompletedBooking(booking.id, activeTemplate, invoiceNo);
+      freezeInvoiceOnBooking(booking, activeTemplate, resolvedBill, billCalc);
     }
-  }, [booking?.id, booking?.status, booking?.invoiceTemplateSnapshot, activeTemplate, invoiceNo]);
+  }, [
+    booking?.id,
+    booking?.status,
+    booking?.invoiceTemplateSnapshot,
+    booking?.invoiceDataSnapshot,
+    activeTemplate,
+    resolvedBill,
+    billCalc,
+  ]);
 
   const handleDownloadInvoicePDF = async () => {
     try {
       setDownloading(true);
-      const html = buildCustomerInvoiceHtml(resolvedBill, activeTemplate);
-
-      const { uri } = await Print.printToFileAsync({ html });
-      const filename = `UrbanHelpers_Invoice_${bookingId || "receipt"}.pdf`;
-      const newPath = `${FileSystem.documentDirectory}${filename}`;
-      await FileSystem.moveAsync({ from: uri, to: newPath });
-
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(newPath);
-      } else {
-        Alert.alert("Invoice Downloaded", `Saved to ${newPath}`);
-      }
+      await generateAndShareInvoicePdf({
+        booking,
+        template: activeTemplate,
+        billData: resolvedBill,
+        calc: billCalc,
+        freezeIfNeeded: true,
+      });
     } catch (err: any) {
       console.warn("Error printing invoice:", err);
       Alert.alert("Download Error", "Could not generate invoice PDF: " + err.message);
     } finally {
       setDownloading(false);
+    }
+  };
+
+  const handlePrintInvoice = async () => {
+    try {
+      setPrinting(true);
+      await printCustomerInvoiceDocument({
+        booking,
+        template: activeTemplate,
+        billData: resolvedBill,
+        calc: billCalc,
+        freezeIfNeeded: true,
+      });
+    } catch (err: any) {
+      console.warn("Error printing invoice:", err);
+      Alert.alert("Print Error", "Could not open print preview: " + err.message);
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const handleShareInvoice = async () => {
+    try {
+      await shareInvoiceTextReceipt(resolvedBill, billCalc, activeTemplate);
+    } catch (err: any) {
+      Alert.alert("Share Error", err?.message || "Could not share invoice.");
     }
   };
 
@@ -394,22 +410,63 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
         )}
 
         {/* Invoice Summary Card */}
-        <Animated.View entering={FadeInDown.delay(100).duration(380)} style={s.invoiceCard}>
+        <Animated.View
+          entering={FadeInDown.delay(100).duration(380)}
+          style={[
+            s.invoiceCard,
+            {
+              borderColor: (activeTemplate.primaryColor || "#059669") + "55",
+              borderTopWidth: 3,
+              borderTopColor: activeTemplate.primaryColor || "#059669",
+            },
+          ]}
+        >
           <View style={s.invoiceTop}>
-            <View>
-              <Text style={s.brandTitle}>{activeTemplate.companyName}</Text>
-              <Text style={s.brandSub}>
-                {activeTemplate.legalEntity}
-                {activeTemplate.sections.showTaxDetails && activeTemplate.panNumber ? ` • PAN ${activeTemplate.panNumber}` : ""}
-              </Text>
-              <Text style={[s.brandSub, { color: "#38bdf8", fontWeight: "700", marginTop: 3 }]}>
-                {activeTemplate.invoiceTitle} #{invoiceNo}
-              </Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, flex: 1, paddingRight: 8 }}>
+              {activeTemplate.sections.showLogo &&
+              activeTemplate.logoUrl &&
+              (activeTemplate.logoUrl.startsWith("http") || activeTemplate.logoUrl.startsWith("data:image/")) ? (
+                <Image
+                  source={{ uri: activeTemplate.logoUrl }}
+                  style={{ width: 42, height: 42, borderRadius: 8, backgroundColor: "#fff" }}
+                  resizeMode="contain"
+                />
+              ) : null}
+              <View style={{ flex: 1 }}>
+                <Text style={s.brandTitle}>{activeTemplate.companyName}</Text>
+                <Text style={s.brandSub}>
+                  {activeTemplate.legalEntity}
+                  {activeTemplate.sections.showTaxDetails && activeTemplate.panNumber ? ` • PAN ${activeTemplate.panNumber}` : ""}
+                </Text>
+                {activeTemplate.sections.showBillHeader && activeTemplate.billHeaderText ? (
+                  <Text style={[s.brandSub, { color: activeTemplate.primaryColor || "#10b981", marginTop: 2 }]}>
+                    {activeTemplate.billHeaderText}
+                  </Text>
+                ) : null}
+                <Text style={[s.brandSub, { color: "#38bdf8", fontWeight: "700", marginTop: 3 }]}>
+                  {activeTemplate.invoiceTitle} #{invoiceNo}
+                </Text>
+                <Text style={[s.brandSub, { fontSize: 10, marginTop: 2 }]}>
+                  {isSnapshotFrozen
+                    ? `Issued Snapshot (v${activeTemplate.templateVersion || 1})`
+                    : `Active Global Template (v${activeTemplate.templateVersion || 1})`}
+                </Text>
+              </View>
             </View>
             {activeTemplate.sections.showPaymentBadge && (
-              <View style={s.paidBadge}>
-                <Ionicons name="checkmark-circle" size={14} color="#10b981" />
-                <Text style={s.paidBadgeText}>{resolvedBill.paymentStatus}</Text>
+              <View
+                style={[
+                  s.paidBadge,
+                  {
+                    backgroundColor: (activeTemplate.primaryColor || "#10b981") + "22",
+                    borderColor: (activeTemplate.primaryColor || "#10b981") + "55",
+                  },
+                ]}
+              >
+                <Ionicons name="checkmark-circle" size={14} color={activeTemplate.primaryColor || "#10b981"} />
+                <Text style={[s.paidBadgeText, { color: activeTemplate.primaryColor || "#10b981" }]}>
+                  {resolvedBill.paymentStatus}
+                </Text>
               </View>
             )}
           </View>
@@ -544,11 +601,31 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
             </View>
           )}
 
+          {/* Notes & Terms per Global Template */}
+          {activeTemplate.sections.showNotes && resolvedBill.additionalNotes ? (
+            <View style={{ marginTop: 12, backgroundColor: "rgba(255,255,255,0.04)", borderRadius: 10, padding: 10, borderLeftWidth: 3, borderLeftColor: activeTemplate.primaryColor || "#10b981" }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: "#e2e8f0", marginBottom: 3 }}>NOTES</Text>
+              <Text style={{ fontSize: 11, color: "rgba(255,255,255,0.7)", lineHeight: 16 }}>
+                {resolvedBill.additionalNotes}
+              </Text>
+            </View>
+          ) : null}
+
+          {activeTemplate.sections.showTerms && resolvedBill.termsAndConditions ? (
+            <View style={{ marginTop: 10, backgroundColor: "rgba(255,255,255,0.02)", borderRadius: 10, padding: 10, borderWidth: 1, borderColor: "rgba(255,255,255,0.06)" }}>
+              <Text style={{ fontSize: 11, fontWeight: "800", color: "rgba(255,255,255,0.75)", marginBottom: 4 }}>TERMS &amp; CONDITIONS</Text>
+              <Text style={{ fontSize: 10.5, color: "rgba(255,255,255,0.6)", lineHeight: 15 }}>
+                {resolvedBill.termsAndConditions}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Statutory Footer */}
           {activeTemplate.sections.showFooter && (
             <View style={s.invoiceFooter}>
               <Ionicons name="receipt-outline" size={14} color="rgba(255,255,255,0.4)" />
               <Text style={s.footerNote}>
+                {activeTemplate.billFooterText ? `${activeTemplate.billFooterText} • ` : ""}
                 {activeTemplate.hsnSacCode ? `HSN/SAC: ${activeTemplate.hsnSacCode} • ` : ""}
                 {activeTemplate.gstNumber ? `GSTIN: ${activeTemplate.gstNumber} • ` : ""}
                 {activeTemplate.contactPhone ? `Support: ${activeTemplate.contactPhone}` : ""}
@@ -557,7 +634,7 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
           )}
         </Animated.View>
 
-        <View style={{ height: 140 }} />
+        <View style={{ height: 170 }} />
       </ScrollView>
 
       {/* Bottom Floating Actions */}
@@ -579,20 +656,42 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
             </Text>
           </Pressable>
         ) : (
-          <Pressable
-            style={[s.shareBtn, { backgroundColor: "#065f46", borderColor: "#10b981" }]}
-            onPress={handleDownloadInvoicePDF}
-            disabled={downloading}
-          >
-            {downloading ? (
-              <ActivityIndicator size="small" color="#ffffff" />
-            ) : (
-              <>
-                <Ionicons name="download-outline" size={18} color="#ffffff" />
-                <Text style={[s.shareBtnText, { color: "#ffffff", fontWeight: "700" }]}>Download PDF Invoice</Text>
-              </>
-            )}
-          </Pressable>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Pressable
+              style={[s.shareBtn, { flex: 1, backgroundColor: activeTemplate.primaryColor || "#065f46", borderColor: activeTemplate.primaryColor || "#10b981" }]}
+              onPress={handleDownloadInvoicePDF}
+              disabled={downloading}
+            >
+              {downloading ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Ionicons name="download-outline" size={17} color="#ffffff" />
+                  <Text style={[s.shareBtnText, { color: "#ffffff", fontWeight: "700", fontSize: 13 }]}>PDF Invoice</Text>
+                </>
+              )}
+            </Pressable>
+            <Pressable
+              style={[s.shareBtn, { paddingHorizontal: 14, backgroundColor: "rgba(255,255,255,0.08)", borderColor: "rgba(255,255,255,0.2)" }]}
+              onPress={handlePrintInvoice}
+              disabled={printing}
+            >
+              {printing ? (
+                <ActivityIndicator size="small" color="#ffffff" />
+              ) : (
+                <>
+                  <Ionicons name="print-outline" size={17} color="#ffffff" />
+                  <Text style={[s.shareBtnText, { color: "#ffffff", fontSize: 13 }]}>Print</Text>
+                </>
+              )}
+            </Pressable>
+            <Pressable
+              style={[s.shareBtn, { paddingHorizontal: 14, backgroundColor: "rgba(0,188,212,0.14)", borderColor: "rgba(0,188,212,0.35)" }]}
+              onPress={handleShareInvoice}
+            >
+              <Ionicons name="share-social-outline" size={17} color="#00e5ff" />
+            </Pressable>
+          </View>
         )}
 
         <Pressable

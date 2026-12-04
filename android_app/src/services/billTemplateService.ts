@@ -1,4 +1,10 @@
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { Alert, Share } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { doc, getDoc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system";
 import { db } from "@/services/firebase";
 
 export interface BillTemplateSections {
@@ -20,6 +26,9 @@ export interface BillTemplateSections {
 }
 
 export interface BillTemplate {
+  templateVersion?: number;
+  updatedBy?: string;
+  updatedAtIso?: string;
   companyName: string;
   legalEntity: string;
   logoUrl: string;
@@ -66,6 +75,9 @@ export interface BillTemplate {
 }
 
 export const DEFAULT_BILL_TEMPLATE: BillTemplate = {
+  templateVersion: 1,
+  updatedBy: "Super Admin",
+  updatedAtIso: "",
   companyName: "URBAN HELPER'S",
   legalEntity: "SHI AND SHI PRIVATE LIMITED",
   logoUrl: "",
@@ -136,6 +148,8 @@ export const DEFAULT_BILL_TEMPLATE: BillTemplate = {
   },
 };
 
+const BILL_TEMPLATE_CACHE_KEY = "@urban_helpers_global_bill_template_v1";
+
 export function mergeBillTemplate(raw?: Partial<BillTemplate> | null): BillTemplate {
   if (!raw || typeof raw !== "object") {
     return {
@@ -157,12 +171,142 @@ export async function fetchActiveBillTemplate(): Promise<BillTemplate> {
   try {
     const snap = await getDoc(doc(db, "bill_templates", "default"));
     if (snap.exists()) {
-      return mergeBillTemplate(snap.data() as Partial<BillTemplate>);
+      const merged = mergeBillTemplate(snap.data() as Partial<BillTemplate>);
+      AsyncStorage.setItem(BILL_TEMPLATE_CACHE_KEY, JSON.stringify(merged)).catch(() => {});
+      return merged;
     }
   } catch (err) {
-    console.warn("[billTemplateService] Fetch template fallback to default:", err);
+    console.warn("[billTemplateService] Fetch template fallback to cache/default:", err);
   }
+  try {
+    const cached = await AsyncStorage.getItem(BILL_TEMPLATE_CACHE_KEY);
+    if (cached) return mergeBillTemplate(JSON.parse(cached));
+  } catch (_) {}
   return mergeBillTemplate(null);
+}
+
+/** Subscribes in real time to Admin's global active bill template (`bill_templates/default`). */
+export function subscribeToActiveBillTemplate(
+  onChange: (tpl: BillTemplate) => void
+): () => void {
+  let active = true;
+  AsyncStorage.getItem(BILL_TEMPLATE_CACHE_KEY)
+    .then((raw) => {
+      if (active && raw) {
+        onChange(mergeBillTemplate(JSON.parse(raw)));
+      }
+    })
+    .catch(() => {});
+
+  const unsub = onSnapshot(
+    doc(db, "bill_templates", "default"),
+    (snap) => {
+      if (!active) return;
+      if (snap.exists()) {
+        const merged = mergeBillTemplate(snap.data() as Partial<BillTemplate>);
+        AsyncStorage.setItem(BILL_TEMPLATE_CACHE_KEY, JSON.stringify(merged)).catch(() => {});
+        onChange(merged);
+      } else {
+        onChange(mergeBillTemplate(null));
+      }
+    },
+    (err) => {
+      console.warn("[billTemplateService] Live subscription warning:", err);
+    }
+  );
+
+  return () => {
+    active = false;
+    unsub();
+  };
+}
+
+/** React hook returning the latest active global bill template (synced live with Firestore). */
+export function useActiveBillTemplate(): BillTemplate {
+  const [template, setTemplate] = useState<BillTemplate>(() => mergeBillTemplate(null));
+  useEffect(() => subscribeToActiveBillTemplate(setTemplate), []);
+  return template;
+}
+
+/**
+ * Resolves which template governs a booking:
+ * - Already issued bookings keep their frozen `invoiceTemplateSnapshot`
+ * - Upcoming bookings automatically inherit the active global default template
+ */
+export function resolveEffectiveBookingTemplate(
+  booking: any,
+  activeGlobalTemplate: BillTemplate
+): { template: BillTemplate; isFrozen: boolean } {
+  if (booking?.invoiceTemplateSnapshot && typeof booking.invoiceTemplateSnapshot === "object") {
+    return {
+      template: mergeBillTemplate(booking.invoiceTemplateSnapshot),
+      isFrozen: true,
+    };
+  }
+  return {
+    template: activeGlobalTemplate,
+    isFrozen: false,
+  };
+}
+
+export async function freezeInvoiceOnBooking(
+  booking: any,
+  template: BillTemplate,
+  resolvedBill: ResolvedCustomerBill,
+  calc: ReturnType<typeof computeCustomerBillTotals>
+): Promise<void> {
+  const bookingId = booking?.id;
+  if (!bookingId || bookingId === "UH-SAMPLE" || String(bookingId).startsWith("UH-DEMO") || String(bookingId).startsWith("AP4")) {
+    return;
+  }
+  if (booking?.invoiceTemplateSnapshot && booking?.invoiceDataSnapshot) {
+    return;
+  }
+  try {
+    const templateSnap = mergeBillTemplate(template);
+    const dataSnap = booking?.invoiceDataSnapshot || {
+      bookingId: resolvedBill.bookingId,
+      invoiceNumber: resolvedBill.invoiceNumber,
+      invoiceDate: resolvedBill.invoiceDate,
+      customerName: resolvedBill.customerName,
+      customerOrg: resolvedBill.customerOrg || "",
+      customerPhone: resolvedBill.customerPhone || "",
+      customerAddress: resolvedBill.customerAddress || "",
+      vendorName: resolvedBill.vendorName || "",
+      vendorCategory: resolvedBill.vendorCategory || "",
+      serviceName: resolvedBill.serviceName,
+      serviceDescription: resolvedBill.serviceDescription || "",
+      quantity: calc.qty,
+      unitLabel: resolvedBill.unitLabel,
+      unitPrice: calc.unitPrice,
+      platformFee: calc.platformFee,
+      discount: calc.discount,
+      taxRate: calc.taxRate,
+      taxMode: templateSnap.taxMode,
+      taxLabel: templateSnap.taxLabel,
+      subtotal: calc.subtotal,
+      taxAmount: calc.taxAmount,
+      grandTotal: calc.grandTotal,
+      paymentStatus: resolvedBill.paymentStatus,
+      paymentMethod: resolvedBill.paymentMethod,
+      additionalNotes: resolvedBill.additionalNotes || "",
+      termsAndConditions: resolvedBill.termsAndConditions || "",
+      templateVersion: Number(templateSnap.templateVersion) || 1,
+      generatedAtIso: new Date().toISOString(),
+    };
+    const updatePayload: Record<string, any> = {
+      invoiceNumber: booking?.invoiceNumber || resolvedBill.invoiceNumber,
+      invoiceTemplateVersion: Number(templateSnap.templateVersion) || 1,
+      invoiceDataSnapshot: dataSnap,
+    };
+    if (!booking?.invoiceTemplateSnapshot) {
+      updatePayload.invoiceTemplateSnapshot = templateSnap;
+      updatePayload.invoiceGeneratedAt = serverTimestamp();
+    }
+    await updateDoc(doc(db, "bookings", bookingId), updatePayload);
+  } catch (err) {
+    console.warn("[billTemplateService] Could not freeze invoice snapshot:", err);
+  }
 }
 
 export async function freezeTemplateOnCompletedBooking(
@@ -170,11 +314,13 @@ export async function freezeTemplateOnCompletedBooking(
   template: BillTemplate,
   invoiceNumber: string
 ): Promise<void> {
-  if (!bookingId || bookingId === "UH-SAMPLE") return;
+  if (!bookingId || bookingId === "UH-SAMPLE" || bookingId.startsWith("UH-DEMO")) return;
   try {
     await updateDoc(doc(db, "bookings", bookingId), {
-      invoiceTemplateSnapshot: template,
+      invoiceTemplateSnapshot: mergeBillTemplate(template),
+      invoiceTemplateVersion: Number(template.templateVersion) || 1,
       invoiceNumber,
+      invoiceGeneratedAt: serverTimestamp(),
     });
   } catch (err) {
     console.warn("[billTemplateService] Could not freeze template snapshot:", err);
@@ -262,58 +408,66 @@ export function resolveCustomerBillData(
   }
 ): ResolvedCustomerBill {
   const ov = booking?.invoiceOverride || {};
-  const qty = Math.max(1, Number(ov.quantity) || 1);
+  const snap =
+    booking?.invoiceDataSnapshot && typeof booking.invoiceDataSnapshot === "object"
+      ? booking.invoiceDataSnapshot
+      : {};
+  const src = { ...snap, ...ov };
+
+  const qty = Math.max(1, Number(src.quantity) || 1);
   const pFee =
-    typeof ov.platformFee === "number"
-      ? ov.platformFee
+    typeof src.platformFee === "number"
+      ? src.platformFee
       : Number(tpl.platformFee ?? 29);
   const disc =
-    typeof ov.discount === "number"
-      ? ov.discount
+    typeof src.discount === "number"
+      ? src.discount
       : Number(booking?.discountAmount || 0);
   const rawTotal = Number(booking?.price) || 599;
-  const hasCustomPrice = typeof ov.unitPrice === "number" && !isNaN(ov.unitPrice);
+  const hasCustomPrice = typeof src.unitPrice === "number" && !isNaN(src.unitPrice);
   const unitPrice = hasCustomPrice
-    ? ov.unitPrice
+    ? src.unitPrice
     : Math.max(0, rawTotal - pFee + disc);
 
   return {
-    bookingId: booking?.id || "99999",
+    bookingId: booking?.id || src.bookingId || "BOOKING",
     invoiceNumber:
-      ov.invoiceNumber ||
+      src.invoiceNumber ||
       booking?.invoiceNumber ||
       formatInvoiceNumber(booking?.id || "99999", booking?.serviceCategory, tpl),
-    invoiceDate: fallback.formattedDate,
-    customerName: fallback.customerName,
-    customerOrg: booking?.customerOrg || booking?.organization || "StartupTN",
-    customerPhone: fallback.customerPhone,
+    invoiceDate: src.invoiceDate || fallback.formattedDate,
+    customerName: src.customerName || booking?.customerName || fallback.customerName || "Valued Customer",
+    customerOrg: src.customerOrg != null ? src.customerOrg : (booking?.customerOrg || booking?.organization || ""),
+    customerPhone: src.customerPhone || booking?.customerPhone || booking?.phone || fallback.customerPhone || "",
     customerAddress:
-      booking?.address || "17, VELNAGAR FIRST CROSS, Salem, TAMIL NADU, 636302",
-    vendorName: booking?.vendorName || "MAHARISHI",
-    vendorCategory: booking?.serviceCategory || "RO Service",
+      src.customerAddress || booking?.address || "Customer Address on File",
+    vendorName: src.vendorName || booking?.vendorName || "Assigned Service Partner",
+    vendorCategory: src.vendorCategory || booking?.serviceCategory || "Home Service",
     serviceName:
-      ov.serviceName ||
+      src.serviceName ||
       booking?.subServiceName ||
       booking?.serviceCategory ||
       tpl.defaultServiceName,
     serviceDescription:
-      ov.serviceDescription || tpl.defaultServiceDescription || "Professional execution by verified partner",
+      src.serviceDescription != null
+        ? src.serviceDescription
+        : tpl.defaultServiceDescription || "Professional execution by verified partner",
     quantity: qty,
-    unitLabel: tpl.defaultUnitLabel || "JOBS",
+    unitLabel: src.unitLabel || tpl.defaultUnitLabel || "JOBS",
     unitPrice,
     platformFee: pFee,
     discount: disc,
-    taxRate: typeof ov.taxRate === "number" ? ov.taxRate : Number(tpl.taxRate ?? 18),
+    taxRate: typeof src.taxRate === "number" ? src.taxRate : Number(tpl.taxRate ?? 18),
     paymentStatus:
-      ov.paymentStatus || booking?.paymentStatus || tpl.defaultPaymentStatus || "PAID ONLINE",
+      src.paymentStatus || booking?.paymentStatus || tpl.defaultPaymentStatus || "PAID ONLINE",
     paymentMethod:
-      ov.paymentMethod || booking?.paymentMethod || tpl.defaultPaymentMethod || "UPI / Online",
+      src.paymentMethod || booking?.paymentMethod || tpl.defaultPaymentMethod || "UPI / Online",
     additionalNotes:
-      ov.additionalNotes != null ? ov.additionalNotes : tpl.additionalNotes,
+      src.additionalNotes != null ? src.additionalNotes : tpl.additionalNotes,
     termsAndConditions:
-      ov.termsAndConditions != null ? ov.termsAndConditions : tpl.termsAndConditions,
-    beforePhoto: fallback.beforePhoto || null,
-    afterPhoto: fallback.afterPhoto || null,
+      src.termsAndConditions != null ? src.termsAndConditions : tpl.termsAndConditions,
+    beforePhoto: fallback.beforePhoto || booking?.beforePhoto || null,
+    afterPhoto: fallback.afterPhoto || booking?.afterPhoto || null,
   };
 }
 
@@ -538,6 +692,8 @@ export function buildCustomerInvoiceHtml(
     background: #ffffff;
     font-size: ${baseSize};
     line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .top-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
   .doc-title { font-size:12px; font-weight:800; letter-spacing:2px; color:${primary}; text-transform:uppercase; }
@@ -667,4 +823,81 @@ export function buildCustomerInvoiceHtml(
   ${footerHtml}
 </body>
 </html>`;
+}
+
+/** Shared helper across Customer screens to generate A4 PDF, freeze snapshot if needed, and download/share. */
+export async function generateAndShareInvoicePdf(params: {
+  booking: any;
+  template: BillTemplate;
+  billData: ResolvedCustomerBill;
+  calc: ReturnType<typeof computeCustomerBillTotals>;
+  freezeIfNeeded?: boolean;
+}): Promise<string | null> {
+  const { booking, template, billData, calc, freezeIfNeeded = true } = params;
+  if (freezeIfNeeded && booking?.id) {
+    await freezeInvoiceOnBooking(booking, template, billData, calc);
+  }
+  const html = buildCustomerInvoiceHtml(billData, template);
+  const { uri } = await Print.printToFileAsync({ html });
+  const safeInv = (billData.invoiceNumber || booking?.id || "receipt").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const filename = `UrbanHelpers_${safeInv}.pdf`;
+  const targetPath = FileSystem.documentDirectory ? `${FileSystem.documentDirectory}${filename}` : uri;
+  if (targetPath !== uri) {
+    try {
+      await FileSystem.moveAsync({ from: uri, to: targetPath });
+    } catch (_) {
+      // Fallback to temp uri if move fails
+    }
+  }
+  const finalUri = FileSystem.documentDirectory ? targetPath : uri;
+  if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(finalUri, {
+      mimeType: "application/pdf",
+      dialogTitle: `Invoice ${billData.invoiceNumber}`,
+    });
+  } else {
+    Alert.alert("Invoice PDF Saved", `Saved to ${finalUri}`);
+  }
+  return finalUri;
+}
+
+/** Shared helper across Customer screens to open native system Print / Save-as-PDF sheet using active template. */
+export async function printCustomerInvoiceDocument(params: {
+  booking: any;
+  template: BillTemplate;
+  billData: ResolvedCustomerBill;
+  calc: ReturnType<typeof computeCustomerBillTotals>;
+  freezeIfNeeded?: boolean;
+}): Promise<void> {
+  const { booking, template, billData, calc, freezeIfNeeded = true } = params;
+  if (freezeIfNeeded && booking?.id) {
+    await freezeInvoiceOnBooking(booking, template, billData, calc);
+  }
+  const html = buildCustomerInvoiceHtml(billData, template);
+  await Print.printAsync({ html });
+}
+
+/** Shared text invoice summary fallback for quick text sharing. */
+export async function shareInvoiceTextReceipt(
+  billData: ResolvedCustomerBill,
+  calc: ReturnType<typeof computeCustomerBillTotals>,
+  tpl: BillTemplate
+): Promise<void> {
+  const lines = [
+    `${tpl.companyName} — ${tpl.invoiceTitle || "INVOICE"}`,
+    `Invoice #: ${billData.invoiceNumber}`,
+    `Date: ${billData.invoiceDate}`,
+    `Service: ${billData.serviceName} (${calc.qty} ${billData.unitLabel})`,
+    `Customer: ${billData.customerName}`,
+    `Partner: ${billData.vendorName}`,
+    `Subtotal: ₹${calc.subtotal.toFixed(2)}`,
+    ...(calc.discount > 0 ? [`Discount: -₹${calc.discount.toFixed(2)}`] : []),
+    ...(tpl.sections.showTaxDetails ? [`${tpl.taxLabel || "GST"} (${calc.taxRate}%): ₹${calc.taxAmount.toFixed(2)}`] : []),
+    `Grand Total: ₹${calc.grandTotal.toFixed(2)} (${billData.paymentStatus})`,
+    ...(tpl.contactPhone ? [`Support: ${tpl.contactPhone}`] : []),
+  ];
+  await Share.share({
+    title: `${tpl.companyName} Invoice ${billData.invoiceNumber}`,
+    message: lines.join("\n"),
+  });
 }

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Image,
   Linking,
   Modal,
   Pressable,
@@ -29,13 +30,14 @@ import {
 } from "@/services/bookingService";
 import { SERVICE_CATEGORIES } from "./servicesData";
 import {
-  BillTemplate,
-  DEFAULT_BILL_TEMPLATE,
   computeCustomerBillTotals,
-  fetchActiveBillTemplate,
   formatInvoiceNumber,
-  mergeBillTemplate,
+  generateAndShareInvoicePdf,
+  printCustomerInvoiceDocument,
   resolveCustomerBillData,
+  resolveEffectiveBookingTemplate,
+  shareInvoiceTextReceipt,
+  useActiveBillTemplate,
 } from "@/services/billTemplateService";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MyBookings">;
@@ -126,17 +128,8 @@ export default function MyBookingsScreen({ navigation }: Props) {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("All");
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
-  const [billTemplate, setBillTemplate] = useState<BillTemplate>(DEFAULT_BILL_TEMPLATE);
-
-  useEffect(() => {
-    let active = true;
-    fetchActiveBillTemplate().then((tpl) => {
-      if (active) setBillTemplate(tpl);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const billTemplate = useActiveBillTemplate();
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
 
   // ── Cancellation state ────────────────────────────────────────────────────
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
@@ -260,7 +253,11 @@ export default function MyBookingsScreen({ navigation }: Props) {
       // Search query filtering (Invoice ID, Category, SubService, Vendor)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
-        const invoiceId = `inv-${b.id.slice(-8)}`.toLowerCase();
+        const { template: bTpl } = resolveEffectiveBookingTemplate(b, billTemplate);
+        const invoiceId = (
+          (b as any).invoiceNumber ||
+          formatInvoiceNumber(b.id, b.serviceCategory, bTpl)
+        ).toLowerCase();
         const cat = (b.serviceCategory || "").toLowerCase();
         const sub = (b.subServiceName || "").toLowerCase();
         const vendor = (b.vendorName || "").toLowerCase();
@@ -268,7 +265,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
       }
       return true;
     });
-  }, [bookings, activeFilter, selectedCategoryFilter, searchQuery]);
+  }, [bookings, activeFilter, selectedCategoryFilter, searchQuery, billTemplate]);
 
   return (
     <View style={s.root}>
@@ -351,7 +348,10 @@ export default function MyBookingsScreen({ navigation }: Props) {
         {user && !loading && filteredBookings.map((booking, i) => {
           const category = categoryFor(booking);
           const gradient = category?.gradient ?? DEFAULT_GRADIENT;
-          const invoiceId = `INV-${booking.id.slice(-8).toUpperCase()}`;
+          const { template: bookingTpl } = resolveEffectiveBookingTemplate(booking, billTemplate);
+          const invoiceId =
+            (booking as any).invoiceNumber ||
+            formatInvoiceNumber(booking.id, booking.serviceCategory, bookingTpl);
 
           return (
             <Animated.View key={booking.id} entering={FadeInDown.delay(i * 50).duration(300)}>
@@ -413,10 +413,13 @@ export default function MyBookingsScreen({ navigation }: Props) {
 
                   {/* Footer with Invoice ID, Cancel & View Bill CTA */}
                   <View style={s.footerRow}>
-                    <View style={s.invoiceBadge}>
+                    <Pressable
+                      style={s.invoiceBadge}
+                      onPress={() => setSelectedInvoiceBooking(booking)}
+                    >
                       <Ionicons name="receipt-outline" size={12} color="#00bcd4" />
                       <Text style={s.invoiceText}>{invoiceId}</Text>
-                    </View>
+                    </Pressable>
                     <View style={s.footerActions}>
                       {isCancellable(booking) && (
                         <Pressable
@@ -442,6 +445,13 @@ export default function MyBookingsScreen({ navigation }: Props) {
                           <Text style={[s.billBtnText, { color: "#f59e0b" }]}>Review &amp; Verify</Text>
                         </Pressable>
                       )}
+                      <Pressable
+                        style={[s.billBtn, { backgroundColor: "rgba(15,138,95,0.18)", borderColor: "#10b981", borderWidth: 1 }]}
+                        onPress={() => setSelectedInvoiceBooking(booking)}
+                      >
+                        <Ionicons name="receipt-outline" size={13} color="#34d399" />
+                        <Text style={[s.billBtnText, { color: "#34d399" }]}>Invoice</Text>
+                      </Pressable>
                       {booking.status !== "completed" && booking.status !== "cancelled" ? (
                         <Pressable
                           style={[s.billBtn, { backgroundColor: "#00bcd4", borderColor: "#00bcd4" }]}
@@ -527,7 +537,12 @@ export default function MyBookingsScreen({ navigation }: Props) {
                   {cancelTarget.subServiceName}
                 </Text>
                 <Text style={s.cancelBookingInvoice}>
-                  {`INV-${cancelTarget.id.slice(-8).toUpperCase()}`}
+                  {(cancelTarget as any).invoiceNumber ||
+                    formatInvoiceNumber(
+                      cancelTarget.id,
+                      cancelTarget.serviceCategory,
+                      resolveEffectiveBookingTemplate(cancelTarget, billTemplate).template
+                    )}
                 </Text>
               </View>
             )}
@@ -649,12 +664,13 @@ export default function MyBookingsScreen({ navigation }: Props) {
         <View style={s.modalOverlay}>
           {(() => {
             const bAny = selectedInvoiceBooking as any;
-            const tpl = bAny?.invoiceTemplateSnapshot
-              ? mergeBillTemplate(bAny.invoiceTemplateSnapshot)
-              : billTemplate;
+            const { template: tpl, isFrozen } = resolveEffectiveBookingTemplate(
+              selectedInvoiceBooking,
+              billTemplate
+            );
             const resolved = selectedInvoiceBooking
               ? resolveCustomerBillData(selectedInvoiceBooking, tpl, {
-                  customerName: bAny?.customerName || "Customer",
+                  customerName: bAny?.customerName || user?.displayName || "Customer",
                   customerPhone: bAny?.customerPhone || "",
                   formattedDate: formatScheduledAt(selectedInvoiceBooking.scheduledAt),
                 })
@@ -663,13 +679,33 @@ export default function MyBookingsScreen({ navigation }: Props) {
             const invNo =
               resolved?.invoiceNumber ||
               formatInvoiceNumber(selectedInvoiceBooking?.id || "99999", selectedInvoiceBooking?.serviceCategory, tpl);
+            const brandPrimary = /^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor || "") ? tpl.primaryColor : "#059669";
+            const brandSecondary = /^#[0-9A-Fa-f]{6}$/.test(tpl.secondaryColor || "") ? tpl.secondaryColor : "#0f172a";
 
             return (
-              <View style={s.invoiceCard}>
+              <View style={[s.invoiceCard, { borderTopWidth: 4, borderTopColor: brandPrimary }]}>
                 <View style={s.invoiceHeader}>
-                  <View>
-                    <Text style={s.invoiceBrand}>{tpl.companyName} INVOICE</Text>
-                    <Text style={s.invoiceRef}>{invNo}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1, paddingRight: 8 }}>
+                    {tpl.sections.showLogo &&
+                    tpl.logoUrl &&
+                    (tpl.logoUrl.startsWith("http") || tpl.logoUrl.startsWith("data:image/")) ? (
+                      <Image
+                        source={{ uri: tpl.logoUrl }}
+                        style={{ width: 38, height: 38, borderRadius: 8, backgroundColor: "#fff" }}
+                        resizeMode="contain"
+                      />
+                    ) : null}
+                    <View style={{ flex: 1 }}>
+                      <Text style={[s.invoiceBrand, { color: brandSecondary }]}>{tpl.companyName}</Text>
+                      <Text style={[s.invoiceRef, { color: brandPrimary, fontWeight: "700" }]}>
+                        {tpl.invoiceTitle} • {invNo}
+                      </Text>
+                      <Text style={{ fontSize: 10, color: "#64748b", marginTop: 1 }}>
+                        {isFrozen
+                          ? `Frozen Snapshot (v${tpl.templateVersion || 1})`
+                          : `Active Template (v${tpl.templateVersion || 1})`}
+                      </Text>
+                    </View>
                   </View>
                   <Pressable onPress={() => setSelectedInvoiceBooking(null)} style={s.modalCloseBtn}>
                     <Ionicons name="close" size={20} color="#64748b" />
@@ -678,16 +714,26 @@ export default function MyBookingsScreen({ navigation }: Props) {
 
                 <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
                   <View style={s.invoiceMeta}>
+                    {tpl.sections.showBillHeader && tpl.billHeaderText ? (
+                      <Text style={[s.metaLine, { color: brandPrimary, fontWeight: "700" }]}>
+                        {tpl.billHeaderText}
+                      </Text>
+                    ) : null}
                     <Text style={s.metaLine}><Text style={s.metaBold}>Service: </Text>{selectedInvoiceBooking?.serviceCategory} - {resolved?.serviceName || selectedInvoiceBooking?.subServiceName}</Text>
                     <Text style={s.metaLine}><Text style={s.metaBold}>Date: </Text>{selectedInvoiceBooking ? formatScheduledAt(selectedInvoiceBooking.scheduledAt) : ""}</Text>
-                    <Text style={s.metaLine}><Text style={s.metaBold}>Status: </Text>{resolved?.paymentStatus || selectedInvoiceBooking?.status.toUpperCase()}</Text>
-                    <Text style={s.metaLine}><Text style={s.metaBold}>Service Partner: </Text>{selectedInvoiceBooking?.vendorName || "Verified Professional"}</Text>
+                    <Text style={s.metaLine}><Text style={s.metaBold}>Status: </Text>{resolved?.paymentStatus || selectedInvoiceBooking?.status.toUpperCase()} ({resolved?.paymentMethod})</Text>
+                    {tpl.sections.showVendorDetails ? (
+                      <Text style={s.metaLine}><Text style={s.metaBold}>Service Partner: </Text>{resolved?.vendorName || selectedInvoiceBooking?.vendorName || "Verified Professional"}</Text>
+                    ) : null}
+                    {tpl.sections.showTaxDetails && tpl.gstNumber ? (
+                      <Text style={s.metaLine}><Text style={s.metaBold}>GSTIN: </Text>{tpl.gstNumber}{tpl.hsnSacCode ? ` • HSN/SAC: ${tpl.hsnSacCode}` : ""}</Text>
+                    ) : null}
                   </View>
 
                   <View style={s.itemizedTable}>
-                    <View style={s.tableHeader}>
-                      <Text style={s.tableHeadTitle}>Description</Text>
-                      <Text style={s.tableHeadAmount}>Amount</Text>
+                    <View style={[s.tableHeader, { backgroundColor: brandSecondary }]}>
+                      <Text style={[s.tableHeadTitle, { color: "#ffffff" }]}>Description</Text>
+                      <Text style={[s.tableHeadAmount, { color: "#ffffff" }]}>Amount</Text>
                     </View>
                     <View style={s.tableRow}>
                       <Text style={s.tableItemTitle}>
@@ -697,37 +743,101 @@ export default function MyBookingsScreen({ navigation }: Props) {
                     </View>
                     {tpl.sections.showPlatformFee && (calc?.platformFee ?? 0) > 0 && (
                       <View style={s.tableRow}>
-                        <Text style={s.tableItemTitle}>Safety & Platform Fee</Text>
+                        <Text style={s.tableItemTitle}>Safety &amp; Platform Fee</Text>
                         <Text style={s.tableItemPrice}>₹{(calc?.platformFee ?? 29).toFixed(2)}</Text>
                       </View>
                     )}
                     {tpl.sections.showTaxDetails && (calc?.taxRate ?? 0) > 0 && (
                       <View style={s.tableRow}>
                         <Text style={s.tableItemTitle}>
-                          Taxes ({tpl.taxLabel} {calc?.taxRate}%)
+                          {tpl.taxLabel || "GST"} ({calc?.taxRate}% {tpl.taxMode === "exclusive" ? "Extra" : "Incl."})
                         </Text>
                         <Text style={s.tableItemPrice}>₹{(calc?.taxAmount ?? 0).toFixed(2)}</Text>
                       </View>
                     )}
                     {tpl.sections.showDiscountRow && (calc?.discount ?? 0) > 0 && (
                       <View style={s.tableRow}>
-                        <Text style={[s.tableItemTitle, { color: "#059669" }]}>Discount Applied</Text>
-                        <Text style={[s.tableItemPrice, { color: "#059669" }]}>-₹{(calc?.discount ?? 0).toFixed(2)}</Text>
+                        <Text style={[s.tableItemTitle, { color: brandPrimary }]}>Discount Applied</Text>
+                        <Text style={[s.tableItemPrice, { color: brandPrimary }]}>-₹{(calc?.discount ?? 0).toFixed(2)}</Text>
                       </View>
                     )}
                     <View style={[s.tableRow, s.tableTotalRow]}>
                       <Text style={s.totalTitle}>Total Paid</Text>
-                      <Text style={s.totalAmount}>₹{(calc?.grandTotal ?? 0).toFixed(2)}</Text>
+                      <Text style={[s.totalAmount, { color: brandPrimary }]}>₹{(calc?.grandTotal ?? 0).toFixed(2)}</Text>
                     </View>
                   </View>
+
+                  {tpl.sections.showNotes && resolved?.additionalNotes ? (
+                    <View style={{ backgroundColor: "#f1f5f9", borderLeftWidth: 3, borderLeftColor: brandPrimary, padding: 8, borderRadius: 6, marginBottom: 10 }}>
+                      <Text style={{ fontSize: 10.5, fontWeight: "700", color: brandSecondary }}>Notes</Text>
+                      <Text style={{ fontSize: 10.5, color: "#475569", marginTop: 2 }}>{resolved.additionalNotes}</Text>
+                    </View>
+                  ) : null}
+                  {tpl.sections.showFooter && tpl.billFooterText ? (
+                    <Text style={{ fontSize: 10, color: "#64748b", textAlign: "center", marginBottom: 10 }}>
+                      {tpl.billFooterText}
+                    </Text>
+                  ) : null}
                 </ScrollView>
 
-                <Pressable
-                  style={s.invoiceDoneBtn}
-                  onPress={() => setSelectedInvoiceBooking(null)}
-                >
-                  <Text style={s.invoiceDoneText}>Close Invoice</Text>
-                </Pressable>
+                <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+                  <Pressable
+                    style={[s.invoiceDoneBtn, { flex: 1, backgroundColor: brandPrimary, flexDirection: "row", justifyContent: "center", gap: 6 }]}
+                    disabled={invoiceBusy || !resolved || !calc}
+                    onPress={async () => {
+                      if (!selectedInvoiceBooking || !resolved || !calc) return;
+                      try {
+                        setInvoiceBusy(true);
+                        await generateAndShareInvoicePdf({
+                          booking: selectedInvoiceBooking,
+                          template: tpl,
+                          billData: resolved,
+                          calc,
+                          freezeIfNeeded: selectedInvoiceBooking.status === "completed",
+                        });
+                      } catch (err: any) {
+                        Alert.alert("PDF Error", err?.message || "Could not generate PDF.");
+                      } finally {
+                        setInvoiceBusy(false);
+                      }
+                    }}
+                  >
+                    <Ionicons name="download-outline" size={16} color="#ffffff" />
+                    <Text style={s.invoiceDoneText}>PDF</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[s.invoiceDoneBtn, { paddingHorizontal: 14, backgroundColor: brandSecondary, flexDirection: "row", justifyContent: "center", gap: 6 }]}
+                    disabled={invoiceBusy || !resolved || !calc}
+                    onPress={async () => {
+                      if (!selectedInvoiceBooking || !resolved || !calc) return;
+                      try {
+                        setInvoiceBusy(true);
+                        await printCustomerInvoiceDocument({
+                          booking: selectedInvoiceBooking,
+                          template: tpl,
+                          billData: resolved,
+                          calc,
+                          freezeIfNeeded: selectedInvoiceBooking.status === "completed",
+                        });
+                      } catch (err: any) {
+                        Alert.alert("Print Error", err?.message || "Could not open print.");
+                      } finally {
+                        setInvoiceBusy(false);
+                      }
+                    }}
+                  >
+                    <Ionicons name="print-outline" size={16} color="#ffffff" />
+                    <Text style={s.invoiceDoneText}>Print</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[s.invoiceDoneBtn, { paddingHorizontal: 14, backgroundColor: "#e2e8f0" }]}
+                    onPress={() => {
+                      if (resolved && calc) shareInvoiceTextReceipt(resolved, calc, tpl).catch(() => {});
+                    }}
+                  >
+                    <Ionicons name="share-social-outline" size={17} color="#0f172a" />
+                  </Pressable>
+                </View>
               </View>
             );
           })()}

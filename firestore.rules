@@ -123,8 +123,8 @@ service cloud.firestore {
       );
     }
 
-    // ── bill_templates (Global Invoice Templates) ─────────────────────────────
-    match /bill_templates/{docId} {
+    // ── bill_templates (Global Invoice Templates & Version History) ───────────
+    match /bill_templates/{document=**} {
       allow read: if true;
       allow write: if true;
     }
