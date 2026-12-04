@@ -241,7 +241,7 @@ export default function OrderHistoryScreen({ navigation }: Props) {
                       Paid with {order.paymentMethod === "points" ? "Urban Points" : "Cash / UPI"}
                     </Text>
                     {order.pointsEarned && (
-                      <Text style={styles.pointsEarned}>+{order.pointsEarned} pts earned 🌟</Text>
+                      <Text style={styles.pointsEarned}>+{order.pointsEarned} pts earned</Text>
                     )}
                   </View>
                   <Text style={[styles.totalAmount, { color: c.text }]}>

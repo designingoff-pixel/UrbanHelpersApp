@@ -227,7 +227,7 @@ export default function PointsScreen({ navigation }: Props) {
 
       case "birthday":
         Alert.alert(
-          "Birthday Celebration 🎂",
+          "Birthday Celebration",
           "Claim your 500 annual birthday bonus points now?",
           [
             { text: "Cancel", style: "cancel" },
@@ -235,7 +235,7 @@ export default function PointsScreen({ navigation }: Props) {
               text: "Claim +500 pts",
               onPress: () => {
                 addPoints(500, "Birthday Celebration Gift");
-                Alert.alert("Claimed! 🎉", "500 bonus points credited to your wallet.");
+                Alert.alert("Claimed", "500 bonus points credited to your wallet.");
               },
             },
           ]
@@ -268,7 +268,7 @@ export default function PointsScreen({ navigation }: Props) {
     addPoints(500, "Anniversary Celebration Reward");
     setAnnivModal(false);
     setAnnivDate("");
-    Alert.alert("Anniversary Saved! 💍", "500 reward points credited for your celebration.");
+    Alert.alert("Anniversary Saved", "500 reward points credited for your celebration.");
   };
 
   const nextTierGoal = 2000;

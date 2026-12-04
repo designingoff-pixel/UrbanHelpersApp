@@ -10,7 +10,7 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-import Svg, { Line, Rect, Circle, Text as SvgText, G } from "react-native-svg";
+import Svg, { Line, Rect, Circle, Text as SvgText, G, Path } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -332,14 +332,16 @@ export default function SleepDashboardScreen({ navigation }: Props) {
               <Svg width={CARD_WIDTH - 40} height={100}>
                 {/* Bed icon row */}
                 <G>
-                  <SvgText
-                    x={20}
-                    y={28}
-                    fontSize={16}
-                    fill="rgba(255,255,255,0.7)"
-                  >
-                    🛏
-                  </SvgText>
+                  <G transform="translate(18, 15)">
+                    <Path
+                      d="M1 12V6a1 1 0 0 1 1-1h4a2 2 0 0 1 2 2v1h6a2 2 0 0 1 2 2v4M1 10h15"
+                      stroke="rgba(255,255,255,0.75)"
+                      strokeWidth={1.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </G>
                   {last7Days.map((item, idx) => {
                     const colW = (CARD_WIDTH - 120) / 7;
                     const cx = 55 + idx * colW;
@@ -357,14 +359,17 @@ export default function SleepDashboardScreen({ navigation }: Props) {
 
                 {/* Alarm icon row */}
                 <G>
-                  <SvgText
-                    x={20}
-                    y={64}
-                    fontSize={16}
-                    fill="rgba(255,255,255,0.7)"
-                  >
-                    ⏰
-                  </SvgText>
+                  <G transform="translate(18, 51)">
+                    <Circle cx={8} cy={9} r={6} stroke="rgba(255,255,255,0.75)" strokeWidth={1.6} fill="none" />
+                    <Path
+                      d="M8 6v3l2 1.2M3.5 3L2 4.5M12.5 3L14 4.5"
+                      stroke="rgba(255,255,255,0.75)"
+                      strokeWidth={1.5}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </G>
                   {last7Days.map((item, idx) => {
                     const colW = (CARD_WIDTH - 120) / 7;
                     const cx = 55 + idx * colW;

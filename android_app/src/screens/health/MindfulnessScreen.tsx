@@ -171,7 +171,7 @@ export default function MindfulnessScreen({ navigation }: Props) {
             </Text>
             <Pressable
               style={s.recapBtn}
-              onPress={() => Alert.alert("Monthly Recap", "You have completed 12 mindfulness activities this month! Most common mood: Awesome 🌟")}
+              onPress={() => Alert.alert("Monthly Recap", "You have completed 12 mindfulness activities this month! Most common mood: Awesome")}
             >
               <Text style={s.recapBtnText}>Monthly recap</Text>
             </Pressable>

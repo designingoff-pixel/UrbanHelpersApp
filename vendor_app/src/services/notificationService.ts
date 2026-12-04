@@ -20,7 +20,7 @@ export async function registerVendorPushNotifications(): Promise<string | null> 
     try {
       // 1. Loud channel for urgent order assignments (Wakes up screen, loud sound, vibration)
       await Notifications.setNotificationChannelAsync("urgent-orders", {
-        name: "🔔 New Booking Assignments",
+        name: "New Booking Assignments",
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 500, 250, 500, 250, 500],
         lightColor: "#10B981",
@@ -223,7 +223,7 @@ export async function triggerLoudNewOrderNotification(
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `⚡ New Booking Allotment: ${serviceName} (${price})`,
+        title: `New Booking Allotment: ${serviceName} (${price})`,
         body: `You have been assigned a service near ${address.slice(0, 30)}. Tap to review and accept.`,
         sound: "default",
         channelId: "urgent-orders",
@@ -246,7 +246,7 @@ export async function sendVendorLoginOTPNotification(
   try {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("auth-otp", {
-        name: "🔑 Security Verification",
+        name: "Security Verification",
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 200, 250],
         lightColor: "#10B981",
@@ -265,7 +265,7 @@ export async function sendVendorLoginOTPNotification(
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `🔑 Urban Helpers Partner Login OTP: ${otp}`,
+        title: `Urban Helpers Partner Login OTP: ${otp}`,
         body: `Your verification code for Partner ID ${vendorId} is ${otp}. Valid for 10 minutes. Do not share this code.`,
         sound: true,
         priority: Notifications.AndroidNotificationPriority.MAX,

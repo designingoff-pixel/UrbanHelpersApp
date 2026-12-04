@@ -89,8 +89,9 @@ export default function HomeCleaningScreen({ navigation }: Props) {
             >
               <LinearGradient colors={pkg.gradient} style={s.pkgCard}>
                 {pkg.popular && (
-                  <View style={s.pkgBadge}>
-                    <Text style={s.pkgBadgeText}>⭐ BEST SELLER</Text>
+                  <View style={[s.pkgBadge, { flexDirection: "row", alignItems: "center", gap: 4 }]}>
+                    <Ionicons name="star" size={11} color="#FFFFFF" />
+                    <Text style={s.pkgBadgeText}>BEST SELLER</Text>
                   </View>
                 )}
                 <View style={s.pkgLeft}>

@@ -328,7 +328,7 @@ export default function LiveTrackingScreen({ navigation, route }: Props) {
 
   const handleCustomerSOS = () => {
     Alert.alert(
-      "🚨 Emergency Safety SOS",
+      "Emergency Safety SOS",
       "Do you require immediate emergency assistance at your location?",
       [
         {

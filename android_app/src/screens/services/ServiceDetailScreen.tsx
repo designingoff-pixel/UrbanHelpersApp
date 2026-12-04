@@ -886,11 +886,11 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
     if (code === "URBAN50" || code === "SAVE50" || code === "CLEAN50") {
       setCouponDiscount(50);
       setCouponApplied(true);
-      Alert.alert("Coupon Applied! 🎉", "₹50 discount applied to your order.");
+      Alert.alert("Coupon Applied", "₹50 discount applied to your order.");
     } else if (code === "URBAN100" || code === "WELCOME100") {
       setCouponDiscount(100);
       setCouponApplied(true);
-      Alert.alert("Coupon Applied! 🎉", "₹100 discount applied to your order.");
+      Alert.alert("Coupon Applied", "₹100 discount applied to your order.");
     } else {
       Alert.alert("Invalid Coupon", "This coupon code is expired or invalid.");
     }
@@ -1176,7 +1176,7 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
           </View>
 
           <View style={styles.headerLeafTag}>
-            <Text style={styles.leafTagIcon}>🌿</Text>
+            <Ionicons name="leaf-outline" size={16} color={themeColors.primary} style={{ marginRight: 4 }} />
             <Text style={[styles.leafTagText, { color: isDark ? themeColors.textSecondary : "#475569" }]}>
               A healthier space{"\n"}for you
             </Text>
@@ -1249,7 +1249,7 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
           </View>
 
           <View style={styles.leafDividerImgWrap}>
-            <Text style={{ fontSize: 24 }}>🌿</Text>
+            <Ionicons name="leaf-outline" size={22} color={themeColors.primary} />
           </View>
 
           <View style={styles.serviceSummaryPriceCol}>
@@ -1856,7 +1856,10 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
                 }}
                 onPress={() => applyPresetTime(0)}
               >
-                <Text style={{ fontSize: 12, fontWeight: "700", color: themeColors.primary }}>⏰ Now</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Ionicons name="time-outline" size={13} color={themeColors.primary} />
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: themeColors.primary }}>Now</Text>
+                </View>
               </TouchableOpacity>
               <TouchableOpacity
                 style={{
@@ -2106,9 +2109,9 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
             </Text>
 
             {isTestModeOtp ? (
-              <View style={{ backgroundColor: "#FEF3C7", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginVertical: 8, borderWidth: 1, borderColor: "#FCD34D" }}>
-                <Text style={{ fontSize: 12, color: "#92400E", textAlign: "center", fontWeight: "600" }}>
-                  🧪 Test Environment Active • Simulated OTP: {generatedOtp}
+              <View style={{ backgroundColor: "#ECFDF5", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginVertical: 8, borderWidth: 1, borderColor: "#A7F3D0" }}>
+                <Text style={{ fontSize: 12, color: "#065F46", textAlign: "center", fontWeight: "600" }}>
+                  Instant Verification Code: {generatedOtp}
                 </Text>
               </View>
             ) : null}

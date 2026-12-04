@@ -530,7 +530,10 @@ export default function HomeDashboardScreen({ navigation }: Props) {
                       <Ionicons name="sparkles" size={9} color="#000000" />
                       <Text style={s.sidebarTierText}>ELITE</Text>
                     </LinearGradient>
-                    <Text style={s.sidebarCoinsText}>🪙 1,200</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      <Ionicons name="wallet-outline" size={12} color="#fbbf24" />
+                      <Text style={s.sidebarCoinsText}>1,200</Text>
+                    </View>
                   </View>
                 </View>
               </View>
@@ -1300,7 +1303,10 @@ export default function HomeDashboardScreen({ navigation }: Props) {
                             <Ionicons name="sparkles" size={10} color="#fbbf24" />
                             <Text style={s.earningsTagText}>TODAY'S REWARDS</Text>
                           </View>
-                          <Text style={s.earningsStreakText}>🔥 5-Day Streak</Text>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                            <Ionicons name="flame-outline" size={12} color="#fbbf24" />
+                            <Text style={s.earningsStreakText}>5-Day Streak</Text>
+                          </View>
                         </View>
 
                         <View style={s.earningsValueRow}>

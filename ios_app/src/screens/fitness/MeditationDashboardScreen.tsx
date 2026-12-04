@@ -16,11 +16,11 @@ const SESSIONS = [
 ];
 
 const MOODS = [
-  { emoji: "😌", label: "Calm" },
-  { emoji: "😊", label: "Happy" },
-  { emoji: "😔", label: "Sad" },
-  { emoji: "😤", label: "Stressed" },
-  { emoji: "😴", label: "Tired" },
+  { icon: "leaf-outline", label: "Calm" },
+  { icon: "happy-outline", label: "Happy" },
+  { icon: "sad-outline", label: "Sad" },
+  { icon: "thunderstorm-outline", label: "Stressed" },
+  { icon: "moon-outline", label: "Tired" },
 ];
 
 const WEEK_MINS = [8, 15, 10, 20, 12, 18, 15];
@@ -92,7 +92,11 @@ export default function MeditationDashboardScreen({ navigation }: Props) {
                 onPress={() => setActiveMood(i)}
                 style={[s.moodBtn, activeMood === i && s.moodBtnActive]}
               >
-                <Text style={s.moodEmoji}>{m.emoji}</Text>
+                <Ionicons
+                  name={m.icon as any}
+                  size={24}
+                  color={activeMood === i ? "#10b981" : "rgba(255,255,255,0.75)"}
+                />
                 <Text style={[s.moodLabel, activeMood === i && s.moodLabelActive]}>{m.label}</Text>
               </Pressable>
             ))}

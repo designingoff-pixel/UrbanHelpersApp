@@ -57,7 +57,7 @@ export default function ServiceCompletedScreen({ navigation, route }: Props) {
         priceLabel: "₹599",
         paymentStatus: "paid",
         rating: 5,
-        reviewTags: ["On-time arrival ⏰", "Super polite 👔"],
+        reviewTags: ["On-time arrival", "Super polite"],
         scheduledAt: new Date().toISOString(),
       });
       setLoading(false);

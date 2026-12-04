@@ -50,12 +50,12 @@ const LOG_CATEGORIES: QuickLogCategory[] = [
 const FLOW_CHOICES = ["none", "spotting", "light", "medium", "heavy"];
 const SYMPTOM_CHOICES = ["Cramps", "Headache", "Bloating", "Fatigue", "Backache", "Tender Breasts", "Acne", "Cravings", "Nausea", "Insomnia"];
 const MOOD_CHOICES = [
-  { id: "calm", label: "Calm", emoji: "😌" },
-  { id: "happy", label: "Happy", emoji: "😊" },
-  { id: "energetic", label: "Energetic", emoji: "⚡" },
-  { id: "sensitive", label: "Sensitive", emoji: "🥺" },
-  { id: "irritable", label: "Irritable", emoji: "😤" },
-  { id: "sad", label: "Low", emoji: "😔" },
+  { id: "calm", label: "Calm", icon: "leaf-outline" },
+  { id: "happy", label: "Happy", icon: "happy-outline" },
+  { id: "energetic", label: "Energetic", icon: "flash-outline" },
+  { id: "sensitive", label: "Sensitive", icon: "heart-outline" },
+  { id: "irritable", label: "Irritable", icon: "alert-circle-outline" },
+  { id: "sad", label: "Low", icon: "cloudy-outline" },
 ];
 
 export default function CycleTrackingScreen({ navigation }: Props) {
@@ -606,7 +606,11 @@ export default function CycleTrackingScreen({ navigation }: Props) {
                     }}
                     style={[s.optionPill, currentLog.mood === m.id && s.optionPillActiveBlue]}
                   >
-                    <Text style={{ fontSize: 16 }}>{m.emoji}</Text>
+                    <Ionicons
+                      name={m.icon as any}
+                      size={16}
+                      color={currentLog.mood === m.id ? "#ffffff" : "#94a3b8"}
+                    />
                     <Text style={[s.optionText, currentLog.mood === m.id && s.optionTextActive]}>{m.label}</Text>
                   </Pressable>
                 ))}

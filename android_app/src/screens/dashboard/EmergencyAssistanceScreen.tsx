@@ -51,7 +51,7 @@ export default function EmergencyAssistanceScreen({ navigation }: Props) {
             <View style={s.sosPulseOuter} />
             <View style={s.sosPulseInner} />
             <Pressable
-              onPress={() => Alert.alert("🚨 SOS Activated", "Emergency services are being contacted. Sharing your location...")}
+              onPress={() => Alert.alert("SOS Activated", "Emergency services are being contacted. Sharing your location...")}
               style={({ pressed }) => [s.sosButton, pressed && { transform: [{ scale: 0.92 }] }]}
             >
               <Text style={s.sosLabel}>SOS</Text>

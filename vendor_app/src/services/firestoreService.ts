@@ -646,14 +646,14 @@ export async function updateBookingStatus(
       if (customerId) {
         if (status === "accepted") {
           sendPushToCustomer(customerId, {
-            title: "Helper Accepted Your Request! 🎉",
+            title: "Helper Accepted Your Request!",
             body: `${vendorName} has accepted your booking for ${serviceName}.`,
             bookingId,
             screen: "LiveTracking",
           }).catch(() => {});
         } else if (status === "en_route") {
           sendPushToCustomer(customerId, {
-            title: "Helper On The Way! 🚗",
+            title: "Helper On The Way",
             body: `${vendorName} is heading to your location for ${serviceName}.`,
             bookingId,
             screen: "LiveTracking",
@@ -661,7 +661,7 @@ export async function updateBookingStatus(
         } else if (status === "arrived") {
           const otpText = otp ? ` Share OTP ${otp} with helper to start.` : "";
           sendPushToCustomer(customerId, {
-            title: "Helper Arrived at Your Door! 📍",
+            title: "Helper Arrived at Your Door",
             body: `${vendorName} has reached your address.${otpText}`,
             bookingId,
             screen: "LiveTracking",
@@ -675,7 +675,7 @@ export async function updateBookingStatus(
           }).catch(() => {});
         } else if (status === "pending_customer_review" || status === "service_ended") {
           sendPushToCustomer(customerId, {
-            title: "Work Submitted for Review! 📋",
+            title: "Work Submitted for Review",
             body: `${vendorName} has finished work on your ${serviceName} and submitted verification photos. Tap here to review & verify.`,
             bookingId,
             screen: "RatingFeedback",
@@ -1007,7 +1007,7 @@ export async function notifyCustomerOTP(customerId: string, otp: string) {
       if (token) {
         await sendCustomerPush(
           token,
-          "📍 Vendor Arrived at Your Doorstep!",
+          "Vendor Arrived at Your Doorstep",
           `Your service specialist has arrived. Please share this start OTP: ${otp}`,
           { screen: "LiveTracking", otp, type: "vendor_arrived" }
         );
@@ -1050,7 +1050,7 @@ export async function notifyCustomerBookingConfirmed(
 
         await sendCustomerPush(
           token,
-          "⚡ Booking Confirmed!",
+          "Booking Confirmed",
           bodyText,
           { screen: "MyBookings", bookingId, type: "booking_confirmed" }
         );

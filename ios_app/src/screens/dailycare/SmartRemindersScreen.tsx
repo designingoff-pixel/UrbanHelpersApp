@@ -165,7 +165,7 @@ export default function SmartRemindersScreen({ navigation }: Props) {
         const rawPts = await AsyncStorage.getItem(STORAGE_KEY_POINTS);
         const currentPts = rawPts ? parseInt(rawPts, 10) : 1250;
         await AsyncStorage.setItem(STORAGE_KEY_POINTS, String(currentPts + 10));
-        Alert.alert("Habit Completed! 🎉", `Marked "${title}" as done! You earned +10 reward points.`);
+        Alert.alert("Habit Completed", `Marked "${title}" as done! You earned +10 reward points.`);
       } catch (e) {
         console.log("Error updating points:", e);
       }
@@ -292,7 +292,10 @@ export default function SmartRemindersScreen({ navigation }: Props) {
                       <Text style={s.catBadgeText}>{r.category}</Text>
                     </View>
                   </View>
-                  <Text style={s.cardTime}>⏰ {r.time}</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+                    <Ionicons name="time-outline" size={12} color="#94a3b8" />
+                    <Text style={s.cardTime}>{r.time}</Text>
+                  </View>
                 </View>
 
                 {/* Points Tag */}

@@ -106,7 +106,7 @@ export default function ShopProductDetailScreen({ navigation, route }: Props) {
     setCart(updated);
     saveUserCart(updated);
     Alert.alert(
-      "Added to Cart! 🛒",
+      "Added to Cart",
       `${product.name} (×${quantity}) added.`,
       [
         { text: "Keep Shopping", style: "cancel" },

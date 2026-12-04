@@ -34,11 +34,11 @@ const DAILY_FOCUS = [
 ];
 
 const PROMPT_SUGGESTIONS = [
-  "🍽️ Suggest a balanced meal for high activity",
-  "😴 How can I optimize my deep sleep tonight?",
-  "🏃 Best stretches for lower back & hips",
-  "💧 How much water should I drink today?",
-  "❤️ What does a resting heart rate of 72 BPM mean?",
+  "Suggest a balanced meal for high activity",
+  "How can I optimize my deep sleep tonight?",
+  "Best stretches for lower back & hips",
+  "How much water should I drink today?",
+  "What does a resting heart rate of 72 BPM mean?",
 ];
 
 export default function AICoachScreen({ navigation }: Props) {

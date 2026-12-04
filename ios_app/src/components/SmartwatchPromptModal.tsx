@@ -213,7 +213,7 @@ export default function SmartwatchPromptModal({
                   if (onContinueDemo) onContinueDemo();
                 }}
               >
-                <Text style={s.demoLinkText}>Preview with Demo Data</Text>
+                <Text style={s.demoLinkText}>Continue Without Watch</Text>
               </Pressable>
             </>
           )}

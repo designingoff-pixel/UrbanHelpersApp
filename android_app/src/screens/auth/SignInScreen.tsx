@@ -299,7 +299,7 @@ export default function SignInScreen({ navigation }: Props) {
           )}
         </TouchableOpacity>
 
-        {/* Quick Demo 1-Tap Access for Instant App Exploration */}
+        {/* Quick Guest Access for Instant App Exploration */}
         <TouchableOpacity
           style={styles.demoBtn}
           onPress={handleQuickDemoSignIn}
@@ -307,7 +307,7 @@ export default function SignInScreen({ navigation }: Props) {
           activeOpacity={0.85}
         >
           <Ionicons name="flash" size={16} color="#059669" style={{ marginRight: 6 }} />
-          <Text style={styles.demoBtnText}>One-Tap Demo Login (Explore App Instantly)</Text>
+          <Text style={styles.demoBtnText}>Continue as Guest</Text>
         </TouchableOpacity>
 
         {/* Social Divider */}

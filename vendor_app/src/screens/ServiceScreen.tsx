@@ -443,7 +443,7 @@ export default function ServiceScreen({ route, navigation }: any) {
         await updateBookingPhotos(job.jobId, { afterPhoto: finalPhotoUrl, afterPhotoPath: storagePath });
       }
 
-      Alert.alert('✅ Photo Saved', `${type === 'before' ? 'Before' : 'After'} service proof attached successfully.`);
+      Alert.alert('Photo Saved', `${type === 'before' ? 'Before' : 'After'} service proof attached successfully.`);
     } catch (err: any) {
       console.warn('[savePhotoData] Upload error:', err?.message || err);
       Alert.alert('Upload Error', err?.message || 'Could not save photo proof. Please retry.');
@@ -582,7 +582,7 @@ export default function ServiceScreen({ route, navigation }: any) {
       if (uploaded) {
         setAudioUri(uploaded);
         job.audioUrl = uploaded;
-        Alert.alert('✅ Audio Proof Uploaded', 'Voice recording proof has been uploaded and synced to the cloud successfully.');
+        Alert.alert('Audio Proof Uploaded', 'Voice recording proof has been uploaded and synced successfully.');
       }
     } catch (e: any) {
       console.warn('Manual audio upload failed:', e);
@@ -1117,9 +1117,12 @@ export default function ServiceScreen({ route, navigation }: any) {
               <View style={styles.recordingActiveWrap}>
                 <View style={styles.recordingPulseDot} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
-                    🎙️ Automatic Voice Recording Active
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="mic-outline" size={14} color="#059669" />
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                      Automatic Voice Recording Active
+                    </Text>
+                  </View>
                   <Text style={{ fontSize: 11, color: '#059669', fontWeight: '600', marginTop: 2 }}>
                     Recording in background ({formatTime(recordingDurationSecs)}) • Automatically stops &amp; saves when service is completed
                   </Text>

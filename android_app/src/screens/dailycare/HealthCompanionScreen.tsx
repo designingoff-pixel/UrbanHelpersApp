@@ -9,9 +9,9 @@ import { colors } from "@/theme/colors";
 type Props = NativeStackScreenProps<RootStackParamList, "HealthCompanion">;
 
 const MOODS = [
-  { emoji: "😢", label: "Sad" },
-  { emoji: "😐", label: "Okay" },
-  { emoji: "😊", label: "Happy" },
+  { icon: "sad-outline", label: "Sad" },
+  { icon: "remove-circle-outline", label: "Okay" },
+  { icon: "happy-outline", label: "Happy" },
 ];
 
 const TIPS = [
@@ -89,7 +89,11 @@ export default function HealthCompanionScreen({ navigation }: Props) {
                   onPress={() => setActiveMood(i)}
                   style={[s.moodBtn, activeMood === i && s.moodBtnActive]}
                 >
-                  <Text style={s.moodEmoji}>{m.emoji}</Text>
+                  <Ionicons
+                    name={m.icon as any}
+                    size={24}
+                    color={activeMood === i ? "#059669" : "#ffffff"}
+                  />
                 </Pressable>
               ))}
             </View>

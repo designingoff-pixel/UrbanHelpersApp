@@ -454,13 +454,16 @@ export default function MedicalRecordsScreen({ navigation }: Props) {
                       <View style={[s.categoryTag, { backgroundColor: `${catColor}20` }]}>
                         <Text style={[s.categoryTagText, { color: catColor }]}>{doc.category}</Text>
                       </View>
-                      <Text style={s.docDateText}>📅 {doc.date}</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <Ionicons name="calendar-outline" size={12} color="#94a3b8" />
+                        <Text style={s.docDateText}>{doc.date}</Text>
+                      </View>
                       {doc.fileSize && <Text style={s.docSizeText}>• {doc.fileSize}</Text>}
                     </View>
 
                     {doc.notes ? (
                       <Text style={s.docNotes} numberOfLines={1}>
-                        📝 {doc.notes}
+                        {doc.notes}
                       </Text>
                     ) : null}
                   </View>

@@ -519,38 +519,6 @@ export default function SettingsScreen({ navigation }: Props) {
           </View>
         </View>
 
-        {/* Section: Developer & Flow Audit */}
-        <Text style={styles.sectionHeader}>DEVELOPER & FLOW AUDIT</Text>
-        <View
-          style={[
-            styles.cardSection,
-            {
-              backgroundColor: isDark ? "#1e293b" : "#ffffff",
-              borderColor: isDark ? "#334155" : "#e2e8f0",
-            },
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.rowItem}
-            onPress={() => setFlowModalVisible(true)}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.iconBox, { backgroundColor: "rgba(16, 185, 129, 0.15)" }]}>
-              <Ionicons name="compass" size={18} color="#10b981" />
-            </View>
-            <View style={styles.rowTextCol}>
-              <Text style={[styles.rowTitle, { color: isDark ? "#f8fafc" : "#0f172a" }]}>
-                Screen Directory & Flow Explorer
-              </Text>
-              <Text style={styles.rowSub}>Search & 1-tap test any screen (85 screens)</Text>
-            </View>
-            <View style={styles.auditBadge}>
-              <Text style={styles.auditBadgeText}>AUDIT</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={isDark ? "#64748b" : "#94a3b8"} />
-          </TouchableOpacity>
-        </View>
-
         {/* Sign Out Button */}
         <TouchableOpacity
           style={[

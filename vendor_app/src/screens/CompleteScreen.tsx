@@ -154,7 +154,7 @@ export default function CompleteScreen({ route, navigation }: any) {
               marginVertical: 4,
             }}>
               <Ionicons name="time" size={13} color="#D97706" />
-              <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>Pending Customer Review ⏳</Text>
+              <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309' }}>Pending Customer Review</Text>
             </View>
 
             {/* Cute smile curve accent */}

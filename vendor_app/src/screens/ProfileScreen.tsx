@@ -96,7 +96,7 @@ export default function ProfileScreen({ navigation }: any) {
     {
       icon: 'star-half-outline',
       label: 'Customer Reviews & Ratings',
-      sub: `Average rating: ${ratingStr} ★ · View all feedback`,
+      sub: `Average rating: ${ratingStr}/5 · View all feedback`,
       onPress: () => {
         const completedJobs = store.jobs.filter(j => j.status === 'COMPLETED' && j.rating);
         if (completedJobs.length === 0) {
@@ -104,24 +104,24 @@ export default function ProfileScreen({ navigation }: any) {
           return;
         }
         const reviewText = completedJobs.slice(0, 5).map((j, idx) => {
-          const stars = '⭐'.repeat(Math.round(j.rating || 0));
+          const stars = `${(j.rating || 0).toFixed(1)}/5 Stars`;
           const comment = j.review ? `"${j.review}"` : '(No comment)';
           const tags = j.reviewTags?.join(', ');
           return `${idx + 1}. ${stars} for ${j.serviceName}\n${comment}${tags ? `\nTags: ${tags}` : ''}`;
         }).join('\n\n');
         Alert.alert(
-          `Your Reviews (${ratingStr} ★ avg)`,
+          `Your Reviews (${ratingStr} avg)`,
           reviewText + (completedJobs.length > 5 ? `\n\n...and ${completedJobs.length - 5} more reviews` : ''),
         );
       },
-      badge: `${ratingStr}★`,
+      badge: `${ratingStr}/5`,
       badgeColor: '#F59E0B',
     },
     {
       icon: 'help-circle-outline',
       label: 'Support & Help Desk',
       sub: 'Call 1800-123-4567 or email admin',
-      onPress: () => Alert.alert('Captain Support', 'Urban Captain 24x7 Partner Support:\n\n📞 Phone: 1800-123-4567\n📧 Email: partner@urbancaptain.com\n🏢 Headquarters: Chennai, India'),
+      onPress: () => Alert.alert('Captain Support', 'Urban Captain 24x7 Partner Support:\n\nPhone: 1800-123-4567\nEmail: partner@urbancaptain.com\nHeadquarters: Chennai, India'),
     },
     {
       icon: 'trash-outline',

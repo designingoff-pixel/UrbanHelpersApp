@@ -198,7 +198,7 @@ export default function MapScreen({ route, navigation }: any) {
 
   const handleNavigation = async () => {
     if (['CUSTOMER_VERIFIED', 'SERVICE_STARTED', 'RECORDING_ACTIVE', 'COMPLETED'].includes(job.status)) {
-      Alert.alert('🔒 Navigation Locked', 'Map navigation is disabled once on-site for customer security.');
+      Alert.alert('Navigation Locked', 'Map navigation is disabled once on-site for customer security.');
       return;
     }
     setNavigating(true);
@@ -247,7 +247,7 @@ export default function MapScreen({ route, navigation }: any) {
       store.updateJobStatus(jobId, 'ARRIVED', { arrivedAt: Date.now() });
       setArrived(true);
       if (timer.current) { clearInterval(timer.current); timer.current = null; }
-      Alert.alert("You've Arrived! 🎯", 'Ask the customer for their OTP.', [
+      Alert.alert("You've Arrived", 'Ask the customer for their OTP.', [
         { text: 'Verify OTP', onPress: () => navigation.navigate('OTP', { jobId }) },
       ]);
     } catch (e: any) { Alert.alert('Error', e.message); }
@@ -365,7 +365,10 @@ export default function MapScreen({ route, navigation }: any) {
             <Text style={st.customerName}>{job.customerName}</Text>
             <Text style={st.serviceName} numberOfLines={1}>{job.serviceName}</Text>
             {distText && (
-              <Text style={st.etaUnder}>📍 {distText} · ETA {etaText}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                <Ionicons name="location-outline" size={12} color="#059669" />
+                <Text style={st.etaUnder}>{distText} · ETA {etaText}</Text>
+              </View>
             )}
           </View>
           <View style={st.timePill}>

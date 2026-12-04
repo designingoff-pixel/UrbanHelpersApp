@@ -263,10 +263,10 @@ export default function VendorAuthOTPScreen({ route, navigation }: Props) {
             </View>
           </View>
 
-          {/* Demo Hint */}
+          {/* Security Notice */}
           <View style={styles.demoBox}>
             <Text style={styles.demoText}>
-              Testing Demo Code: <Text style={styles.demoCode}>123456</Text>
+              Enter the 6-digit verification code issued by Urban Helpers dispatch.
             </Text>
           </View>
         </ScrollView>

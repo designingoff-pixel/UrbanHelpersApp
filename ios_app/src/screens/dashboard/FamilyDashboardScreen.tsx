@@ -92,7 +92,7 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
     if (now - lastSosTap < 500) {
       // Double tap confirmed
       Alert.alert(
-        "🚨 EMERGENCY SOS ACTIVATED!",
+        "EMERGENCY SOS ACTIVATED",
         "Emergency broadcast sent with live GPS coordinates to Police, Emergency Guardians, and Family members.",
         [{ text: "DISMISS", style: "cancel" }]
       );
@@ -339,7 +339,7 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={s.toolTitle}>Fake Incoming Call</Text>
-                  <Text style={s.toolDesc}>Trigger instant simulated call to escape unsafe situations</Text>
+                  <Text style={s.toolDesc}>Trigger an instant safety check-in call when needed</Text>
                 </View>
               </View>
               <View style={s.simulateBtn}>

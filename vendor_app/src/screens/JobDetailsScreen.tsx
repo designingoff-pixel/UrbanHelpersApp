@@ -243,7 +243,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
     const isPending = job.status === 'NEW_REQUEST' || job.status === 'ADMIN_ASSIGNED';
     if (isPending) {
       Alert.alert(
-        '🔒 Contact Information Protected',
+        'Contact Information Protected',
         'Customer phone number and direct calling unlock immediately once you accept the service request.'
       );
       return;
@@ -268,7 +268,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
     const isPending = job.status === 'NEW_REQUEST' || job.status === 'ADMIN_ASSIGNED';
     if (isPending) {
       Alert.alert(
-        '🔒 Navigation Locked',
+        'Navigation Locked',
         'Turn-by-turn navigation unlocks immediately after you accept the request.'
       );
       return;
@@ -278,7 +278,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
     const isServiceActiveOrVerified = ['CUSTOMER_VERIFIED', 'SERVICE_STARTED', 'RECORDING_ACTIVE', 'COMPLETED'].includes(job.status);
     if (isServiceActiveOrVerified) {
       Alert.alert(
-        '🔒 Navigation Locked',
+        'Navigation Locked',
         'Customer OTP is verified and you are on site. Map navigation is disabled during active service for privacy and security.'
       );
       return;
@@ -310,7 +310,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
       (store.vendor.cancelCount || 0) >= store.CANCEL_LIMIT
     ) {
       Alert.alert(
-        '🔒 Account Blocked',
+        'Account Blocked',
         `Your partner profile is temporarily blocked due to ${store.CANCEL_LIMIT} cancellations. You cannot accept new service assignments until unblocked by Admin.`
       );
       return;
@@ -328,7 +328,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
           store.vendor.avatar
         );
       }
-      Alert.alert('✅ Service Accepted', 'Job added to your schedule. You can now start navigation to the customer site.');
+      Alert.alert('Service Accepted', 'Job added to your schedule. You can now start navigation to the customer site.');
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not accept job');
     } finally {
@@ -342,7 +342,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
     const remaining = Math.max(0, store.CANCEL_LIMIT - current - 1);
     const warningMsg =
       current >= store.CANCEL_LIMIT - 1
-        ? `⚠️ FINAL WARNING: This is your ${store.CANCEL_LIMIT}rd cancellation. Your account will be TEMPORARILY BLOCKED immediately for 7 days after this.`
+        ? `FINAL WARNING: This is your ${store.CANCEL_LIMIT}rd cancellation. Your account will be TEMPORARILY BLOCKED immediately for 7 days after this.`
         : `Are you sure you want to decline this booking?\n\nCancellation ${current + 1}/${store.CANCEL_LIMIT} — ${remaining} more before 7-day account block.`;
 
     Alert.alert(
@@ -368,7 +368,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
                 store.vendor.cancelCount = store.CANCEL_LIMIT;
                 store.notify();
                 Alert.alert(
-                  '🔒 Account Blocked for 7 Days',
+                  'Account Blocked for 7 Days',
                   `You have cancelled ${store.CANCEL_LIMIT} jobs in 7 days. Your profile is blocked immediately. You cannot go online or receive orders for 7 days unless unblocked by Admin.`
                 );
               } else {
@@ -455,7 +455,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
         await notifyCustomerOTP(job.customerId, job.otp);
       }
       Alert.alert(
-        '📍 Arrived at Location',
+        'Arrived at Location',
         'Customer has been notified that you arrived on-site! Please ask the customer for their 4-digit OTP to verify and begin service.'
       );
     } catch (e: any) {
@@ -767,7 +767,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
           <View style={[s.card, job.status === 'ARRIVED' && { borderWidth: 2, borderColor: '#10B981', backgroundColor: '#F0FDF4' }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <Text style={[s.cardHeading, job.status === 'ARRIVED' && { color: '#047857', fontWeight: '800' }]}>
-                {job.status === 'ARRIVED' ? '📍 ON-SITE OTP VERIFICATION' : 'VENDOR VERIFICATION'}
+                {job.status === 'ARRIVED' ? 'ON-SITE OTP VERIFICATION' : 'VENDOR VERIFICATION'}
               </Text>
               {job.status === 'ARRIVED' && (
                 <View style={{ backgroundColor: '#10B981', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 }}>
@@ -808,7 +808,7 @@ export default function JobDetailsScreen({ route, navigation }: any) {
                   {otpLoading ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={s.verifyOtpBtnText}>✓ Verify OTP &amp; Unlock Service</Text>
+                    <Text style={s.verifyOtpBtnText}>Verify OTP &amp; Unlock Service</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -840,7 +840,10 @@ export default function JobDetailsScreen({ route, navigation }: any) {
         {/* Customer Review Card (visible on completed jobs) */}
         {job.status === 'COMPLETED' && job.rating && (
           <View style={s.card}>
-            <Text style={s.cardHeading}>⭐ CUSTOMER REVIEW</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 6 }}>
+              <Ionicons name="star" size={14} color="#F59E0B" />
+              <Text style={[s.cardHeading, { marginBottom: 0 }]}>CUSTOMER REVIEW</Text>
+            </View>
             {/* Star Rating */}
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               {[1,2,3,4,5].map(star => (
@@ -961,7 +964,10 @@ export default function JobDetailsScreen({ route, navigation }: any) {
         {/* Voice Recording Proof (only for active/completed jobs, raw path hidden) */}
         {!isAssigned && job.audioUrl ? (
           <View style={s.card}>
-            <Text style={s.cardHeading}>🎙 VOICE RECORDING</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 8 }}>
+              <Ionicons name="mic-outline" size={15} color="#059669" />
+              <Text style={[s.cardHeading, { marginBottom: 0 }]}>VOICE RECORDING</Text>
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0FDF4', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#BBF7D0' }}>
               <Ionicons name="mic-circle" size={32} color="#16A34A" />
               <View style={{ flex: 1, marginLeft: 10 }}>

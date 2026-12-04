@@ -5,14 +5,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { store } from '../store/AppStore';
 
-const SERVICE_EMOJI: Record<string, string> = {
-  'Home Cleaning': '🏠',
-  Plumbing: '🔧',
-  'RO Service': '💧',
-  Electrical: '⚡',
-  'Appliance Repair': '🔌',
-  'Pest Control': '🐛',
-  Carpentry: '🪚',
+const SERVICE_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  'Home Cleaning': 'home-outline',
+  Plumbing: 'construct-outline',
+  'RO Service': 'water-outline',
+  Electrical: 'flash-outline',
+  'Appliance Repair': 'hardware-chip-outline',
+  'Pest Control': 'shield-outline',
+  Carpentry: 'hammer-outline',
 };
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -137,7 +137,7 @@ export default function EarningsScreen({ navigation }: any) {
             completed.map((job) => (
               <View key={job.jobId} style={styles.jobItem}>
                 <View style={styles.jobEmoji}>
-                  <Text style={{ fontSize: 20 }}>{SERVICE_EMOJI[job.serviceType] || '🏠'}</Text>
+                  <Ionicons name={SERVICE_ICON[job.serviceType] || 'home-outline'} size={20} color="#059669" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.jobName}>{job.serviceName}</Text>

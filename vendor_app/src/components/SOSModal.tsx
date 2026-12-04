@@ -97,7 +97,7 @@ export default function SOSModal({ visible, onClose, currentJobId }: SOSModalPro
           {sentSuccess && (
             <View style={styles.successBanner}>
               <Ionicons name="checkmark-circle" size={18} color="#15803D" />
-              <Text style={styles.successText}>🚨 SOS Alert broadcasted to Admin Center!</Text>
+              <Text style={styles.successText}>SOS Alert broadcasted to Admin Center!</Text>
             </View>
           )}
 

@@ -24,15 +24,15 @@ import { colors } from "@/theme/colors";
 
 type Props = NativeStackScreenProps<RootStackParamList, "RatingFeedback">;
 
-const STAR_LABELS = ["", "Disappointing 😞", "Could be better 😐", "Good service 🙂", "Very good! 😊", "Outstanding! 🌟"];
+const STAR_LABELS = ["", "Disappointing", "Could be better", "Good service", "Very good", "Outstanding"];
 
 const COMPLIMENT_TAGS = [
-  "On-time arrival ⏰",
-  "Super polite & courteous 👔",
-  "Clean & hygienic 🧼",
-  "Expert craftsmanship 🛠️",
-  "Great value for money 💎",
-  "Clear communication 💬",
+  "On-time arrival",
+  "Super polite & courteous",
+  "Clean & hygienic",
+  "Expert craftsmanship",
+  "Great value for money",
+  "Clear communication",
 ];
 
 const COMPLAINT_REASONS = [
@@ -250,7 +250,7 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
   // Intercept Skip or Close with Forceful Ending Warning
   const handlePromptSkipOrClose = () => {
     Alert.alert(
-      "⚠️ Forcefully End Service?",
+      "Forcefully End Service?",
       "Customer verification is required to finalize this booking. If you exit now, the service will be forcefully ended without your feedback and marked completed.",
       [
         {
@@ -413,7 +413,7 @@ export default function RatingFeedbackScreen({ navigation, route }: Props) {
 
       if (isComplaint || stars <= 2) {
         Alert.alert(
-          "🚨 Complaint Escalated",
+          "Complaint Escalated",
           "Your complaint has been escalated directly to Senior Incident Management. The partner's profile has been placed on hold pending quality investigation.",
           [
             {

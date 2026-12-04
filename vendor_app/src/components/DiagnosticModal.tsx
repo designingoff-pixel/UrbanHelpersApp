@@ -415,7 +415,7 @@ export default function DiagnosticModal({
             <TouchableOpacity style={styles.doneBtn} onPress={onClose} activeOpacity={0.85}>
               <Text style={styles.doneBtnText}>
                 {totalSteps > 0 && checkedSteps.length === totalSteps
-                  ? '✅ Diagnostic Passed & Confirmed'
+                  ? 'Diagnostic Passed & Confirmed'
                   : 'Close Assistant'}
               </Text>
             </TouchableOpacity>

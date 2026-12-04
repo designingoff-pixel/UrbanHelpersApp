@@ -141,7 +141,7 @@ export default function ShopScreen({ navigation, route }: Props) {
     }
     setCart(updated);
     saveUserCart(updated);
-    Alert.alert("Added! 🛒", `${product.name} added to cart.`);
+    Alert.alert("Added to Cart", `${product.name} added to cart.`);
   };
 
   const handleUpdateQuantity = (productId: string, delta: number) => {
@@ -203,7 +203,7 @@ export default function ShopScreen({ navigation, route }: Props) {
             await saveOrder("cash");
             setUserPoints((prev) => prev + earned);
             setCart([]); saveUserCart([]); setCartModalVisible(false);
-            Alert.alert("Order Placed! 🎉", `Delivery in 2 business days.\nYou earned +${earned} Urban Points!`);
+            Alert.alert("Order Placed", `Delivery in 2 business days.\nYou earned +${earned} Urban Points.`);
           },
         },
       ]
@@ -227,7 +227,7 @@ export default function ShopScreen({ navigation, route }: Props) {
             await saveOrder("points");
             setUserPoints((prev) => prev - cartTotalPoints);
             setCart([]); saveUserCart([]); setCartModalVisible(false);
-            Alert.alert("Redeemed! 🎁", "Products ordered with reward points.");
+            Alert.alert("Redeemed", "Products ordered with reward points.");
           },
         },
       ]
@@ -256,7 +256,7 @@ export default function ShopScreen({ navigation, route }: Props) {
       });
       setNewProdName(""); setNewProdSubtitle(""); setNewProdPrice("");
       setNewProdPoints(""); setNewProdImageUrl(""); setAdminModalVisible(false);
-      Alert.alert("Published!", "Product added to Firestore & synced to web + app.");
+      Alert.alert("Published", "Product published and synced across the marketplace.");
     } catch (e: any) {
       Alert.alert("Error", e.message || "Failed to add product");
     } finally {
@@ -572,7 +572,7 @@ export default function ShopScreen({ navigation, route }: Props) {
           <View style={[styles.adminSheet, { backgroundColor: c.card }]}>
             <View style={styles.sheetHandle} />
             <Text style={[styles.adminModalTitle, { color: c.text }]}>Add Product (Admin)</Text>
-            <Text style={[styles.adminModalSub, { color: c.sub }]}>Saved to Firestore · Syncs to Web & App instantly</Text>
+            <Text style={[styles.adminModalSub, { color: c.sub }]}>Changes sync across web and mobile instantly</Text>
             <ScrollView style={{ marginBottom: 10 }} showsVerticalScrollIndicator={false}>
               {[
                 { label: "Product Name *", value: newProdName, setter: setNewProdName, placeholder: "e.g. Smart ECG Band" },

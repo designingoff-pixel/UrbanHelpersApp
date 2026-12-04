@@ -75,7 +75,7 @@ export default function DocumentsVaultModal({ visible, onClose }: DocumentsVault
           });
         }
 
-        Alert.alert('✅ Document Uploaded', `${docTitle} has been uploaded successfully for admin verification.`);
+        Alert.alert('Document Uploaded', `${docTitle} has been uploaded successfully for admin verification.`);
       }
     } catch (err: any) {
       Alert.alert('Upload Failed', err.message);

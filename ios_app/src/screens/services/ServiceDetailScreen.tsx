@@ -630,9 +630,10 @@ export default function ServiceDetailScreen({ navigation, route }: Props) {
             end={{ x: 1, y: 1 }}
             style={s.serviceCard}
           >
-            <View style={s.serviceCardBadge}>
+            <View style={[s.serviceCardBadge, { flexDirection: "row", alignItems: "center", gap: 4 }]}>
+              {sub.popular ? <Ionicons name="star" size={11} color="#FFFFFF" /> : null}
               <Text style={s.serviceCardBadgeText}>
-                {sub.popular ? "⭐ POPULAR CHOICE" : "SELECTED SERVICE"}
+                {sub.popular ? "POPULAR CHOICE" : "SELECTED SERVICE"}
               </Text>
             </View>
             <View style={s.serviceCardContent}>
@@ -681,9 +682,12 @@ export default function ServiceDetailScreen({ navigation, route }: Props) {
               />
             </View>
             {phoneErrorMsg ? (
-              <Text style={{ color: "#ef4444", fontSize: 13, marginTop: 8 }}>
-                ⚠ {phoneErrorMsg}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
+                <Ionicons name="alert-circle-outline" size={15} color="#ef4444" />
+                <Text style={{ color: "#ef4444", fontSize: 13, flex: 1 }}>
+                  {phoneErrorMsg}
+                </Text>
+              </View>
             ) : null}
           </View>
         </Animated.View>
@@ -730,9 +734,12 @@ export default function ServiceDetailScreen({ navigation, route }: Props) {
             </View>
 
             {locationErrorMsg ? (
-              <Text style={{ color: "#ef4444", fontSize: 13, marginTop: 8 }}>
-                ⚠ {locationErrorMsg}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
+                <Ionicons name="alert-circle-outline" size={15} color="#ef4444" />
+                <Text style={{ color: "#ef4444", fontSize: 13, flex: 1 }}>
+                  {locationErrorMsg}
+                </Text>
+              </View>
             ) : null}
 
             {/* Live Autocomplete Suggestions Dropdown */}

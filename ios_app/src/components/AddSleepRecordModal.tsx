@@ -272,14 +272,17 @@ export default function AddSleepRecordModal({
               {/* Centre text display */}
               {/* Bedtime */}
               <G>
-                <SvgText
-                  x={CLOCK_R - 75}
-                  y={CLOCK_R - 16}
-                  fontSize={20}
-                  fill="rgba(255,255,255,0.8)"
-                >
-                  🛏
-                </SvgText>
+                {/* SVG outline bed icon */}
+                <G transform={`translate(${CLOCK_R - 74}, ${CLOCK_R - 31})`}>
+                  <Path
+                    d="M2 12V6a1 1 0 0 1 1-1h5a2 2 0 0 1 2 2v1h7a2 2 0 0 1 2 2v4M2 10h17M2 14v-2M19 14v-2"
+                    stroke="rgba(255,255,255,0.85)"
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </G>
                 <SvgText
                   x={CLOCK_R - 45}
                   y={CLOCK_R - 16}
@@ -302,14 +305,25 @@ export default function AddSleepRecordModal({
 
               {/* Wake-up time */}
               <G>
-                <SvgText
-                  x={CLOCK_R - 75}
-                  y={CLOCK_R + 26}
-                  fontSize={20}
-                  fill="rgba(255,255,255,0.8)"
-                >
-                  ⏰
-                </SvgText>
+                {/* SVG outline alarm clock icon */}
+                <G transform={`translate(${CLOCK_R - 74}, ${CLOCK_R + 10})`}>
+                  <Circle
+                    cx={10}
+                    cy={10}
+                    r={7}
+                    stroke="rgba(255,255,255,0.85)"
+                    strokeWidth={1.7}
+                    fill="none"
+                  />
+                  <Path
+                    d="M10 6.5V10l2.5 1.5M4.5 3.5L2.5 5.5M15.5 3.5l2 2"
+                    stroke="rgba(255,255,255,0.85)"
+                    strokeWidth={1.7}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </G>
                 <SvgText
                   x={CLOCK_R - 45}
                   y={CLOCK_R + 26}
@@ -347,15 +361,16 @@ export default function AddSleepRecordModal({
                   stroke="#7c3aed"
                   strokeWidth={2.5}
                 />
-                <SvgText
-                  x={bedPt.x}
-                  y={bedPt.y + 5}
-                  textAnchor="middle"
-                  fontSize={13}
-                  fill="#ffffff"
-                >
-                  🛏
-                </SvgText>
+                <G transform={`translate(${bedPt.x - 7}, ${bedPt.y - 7})`}>
+                  <Path
+                    d="M1.5 10V5h4a1.5 1.5 0 0 1 1.5 1.5V7h4.5a1.5 1.5 0 0 1 1.5 1.5V11M1.5 8.5h11.5"
+                    stroke="#ffffff"
+                    strokeWidth={1.4}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </G>
               </G>
 
               {/* Wake-up Draggable Handle */}
@@ -375,15 +390,17 @@ export default function AddSleepRecordModal({
                   stroke="#a78bfa"
                   strokeWidth={2.5}
                 />
-                <SvgText
-                  x={wakePt.x}
-                  y={wakePt.y + 5}
-                  textAnchor="middle"
-                  fontSize={13}
-                  fill="#ffffff"
-                >
-                  ⏰
-                </SvgText>
+                <G transform={`translate(${wakePt.x - 7}, ${wakePt.y - 7})`}>
+                  <Circle cx={7} cy={7.5} r={4.8} stroke="#ffffff" strokeWidth={1.4} fill="none" />
+                  <Path
+                    d="M7 5.2v2.3l1.6 1M3.2 2.2L1.8 3.6M10.8 2.2l1.4 1.4"
+                    stroke="#ffffff"
+                    strokeWidth={1.3}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </G>
               </G>
             </Svg>
           </View>

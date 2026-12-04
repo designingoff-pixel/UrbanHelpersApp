@@ -122,7 +122,35 @@ export default function OpenGymView({ navigation }: Props) {
   const [createRoutineModalVisible, setCreateRoutineModalVisible] = useState(false);
   const [exerciseModalSearch, setExerciseModalSearch] = useState("");
   const [customRoutineName, setCustomRoutineName] = useState("");
-  const [customRoutineEmoji, setCustomRoutineEmoji] = useState("🏋️");
+const ROUTINE_ICON_OPTIONS = [
+  "barbell-outline",
+  "fitness-outline",
+  "flame-outline",
+  "flash-outline",
+  "walk-outline",
+  "leaf-outline",
+  "trophy-outline",
+  "heart-outline",
+] as const;
+
+function resolveRoutineIcon(val?: string): keyof typeof Ionicons.glyphMap {
+  if (!val) return "barbell-outline";
+  const map: Record<string, keyof typeof Ionicons.glyphMap> = {
+    "🏋️": "barbell-outline",
+    "💪": "fitness-outline",
+    "🔥": "flame-outline",
+    "⚡": "flash-outline",
+    "🥊": "fitness-outline",
+    "🏃": "walk-outline",
+    "🧘": "leaf-outline",
+    "🏆": "trophy-outline",
+  };
+  if (map[val]) return map[val];
+  if (/^[a-z0-9-]+$/.test(val)) return val as keyof typeof Ionicons.glyphMap;
+  return "barbell-outline";
+}
+
+  const [customRoutineEmoji, setCustomRoutineEmoji] = useState("barbell-outline");
   const [exerciseToPlan, setExerciseToPlan] = useState<OpenGymExercise | null>(null);
   const [newRoutineName, setNewRoutineName] = useState("");
   const [starterPlanLoaded, setStarterPlanLoaded] = useState(false);
@@ -997,7 +1025,7 @@ export default function OpenGymView({ navigation }: Props) {
                   }}
                 >
                   <View style={s.routineItemLeft}>
-                    <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                    <Ionicons name={resolveRoutineIcon(rt.emoji)} size={20} color="#30d158" />
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.routineItemName}>{rt.name}</Text>
                       <Text style={s.routineItemSub}>
@@ -1222,7 +1250,7 @@ export default function OpenGymView({ navigation }: Props) {
                 <Text style={s.routineName}>{todayRoutine.name}</Text>
                 <Text style={s.routineSub}>{getRoutineExerciseCount(todayRoutine)} exercises</Text>
               </View>
-              <Text style={{ fontSize: 26 }}>{todayRoutine.emoji || "🏋️"}</Text>
+              <Ionicons name={resolveRoutineIcon(todayRoutine.emoji)} size={26} color="#30d158" />
             </View>
             <Pressable
               style={[s.primaryActionBtn, { marginTop: 14 }]}
@@ -1245,7 +1273,7 @@ export default function OpenGymView({ navigation }: Props) {
                 onPress={() => handleStartWorkout(rt)}
               >
                 <View style={s.routineItemLeft}>
-                  <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                  <Ionicons name={resolveRoutineIcon(rt.emoji)} size={20} color="#30d158" />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineItemName}>{rt.name}</Text>
                     <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
@@ -2005,7 +2033,7 @@ export default function OpenGymView({ navigation }: Props) {
             {allRoutinesList.map((rt) => (
               <Pressable key={rt.id} style={s.routineItemCard} onPress={() => handleStartWorkout(rt)}>
                 <View style={s.routineItemLeft}>
-                  <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                  <Ionicons name={resolveRoutineIcon(rt.emoji)} size={20} color="#30d158" />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineItemName}>{rt.name}</Text>
                     <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
@@ -2077,7 +2105,7 @@ export default function OpenGymView({ navigation }: Props) {
                   }}
                 >
                   <View style={s.routineItemLeft}>
-                    <Text style={s.routineItemEmoji}>{rt.emoji || "🏋️"}</Text>
+                    <Ionicons name={resolveRoutineIcon(rt.emoji)} size={20} color="#30d158" />
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.routineItemName}>{rt.name}</Text>
                       <Text style={s.routineItemSub}>{getRoutineExerciseCount(rt)} exercises</Text>
@@ -2100,7 +2128,7 @@ export default function OpenGymView({ navigation }: Props) {
     <Modal visible={finishModalVisible} transparent animationType="slide">
       <View style={s.modalOverlay}>
         <View style={s.finishModalBox}>
-          <Text style={s.finishModalEmoji}>🎉</Text>
+          <Ionicons name="trophy-outline" size={44} color="#f59e0b" style={{ marginBottom: 10 }} />
           <Text style={s.finishModalTitle}>Workout Complete!</Text>
           <Text style={s.finishModalSub}>Outstanding effort today. Great job showing up!</Text>
 
@@ -2454,7 +2482,7 @@ export default function OpenGymView({ navigation }: Props) {
 
   // ── Create Custom Routine Modal ──
   const renderCreateRoutineModal = () => {
-    const emojis = ["🏋️", "💪", "🔥", "⚡", "🥊", "🏃", "🧘", "🏆"];
+    const iconOptions = ROUTINE_ICON_OPTIONS;
 
     return (
       <Modal visible={createRoutineModalVisible} transparent animationType="slide">
@@ -2478,16 +2506,20 @@ export default function OpenGymView({ navigation }: Props) {
 
             <Text style={[s.modalSubtitle, { marginTop: 14 }]}>CHOOSE ICON</Text>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
-              {emojis.map((em) => (
+              {iconOptions.map((iconName) => (
                 <Pressable
-                  key={em}
-                  onPress={() => setCustomRoutineEmoji(em)}
+                  key={iconName}
+                  onPress={() => setCustomRoutineEmoji(iconName)}
                   style={[
                     s.emojiPill,
-                    customRoutineEmoji === em && s.emojiPillActive,
+                    customRoutineEmoji === iconName && s.emojiPillActive,
                   ]}
                 >
-                  <Text style={{ fontSize: 22 }}>{em}</Text>
+                  <Ionicons
+                    name={iconName}
+                    size={22}
+                    color={customRoutineEmoji === iconName ? "#30d158" : "#ffffff"}
+                  />
                 </Pressable>
               ))}
             </View>
@@ -2564,7 +2596,7 @@ export default function OpenGymView({ navigation }: Props) {
                     Alert.alert("Added", `Added ${exerciseToPlan.name} to active workout session!`);
                   }}
                 >
-                  <Text style={{ fontSize: 20 }}>⚡</Text>
+                  <Ionicons name="flash-outline" size={20} color="#30d158" />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={[s.routineSelectTitle, { color: "#30d158" }]}>Current Active Workout</Text>
                     <Text style={s.routineSelectSub}>Add now & track sets live</Text>
@@ -2593,7 +2625,7 @@ export default function OpenGymView({ navigation }: Props) {
                     Alert.alert("Routine Updated", `Added ${exerciseToPlan.name} to ${rt.name}.`);
                   }}
                 >
-                  <Text style={{ fontSize: 20 }}>{rt.emoji || "🏋️"}</Text>
+                  <Ionicons name={resolveRoutineIcon(rt.emoji)} size={20} color="#30d158" />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={s.routineSelectTitle}>{rt.name}</Text>
                     <Text style={s.routineSelectSub}>{getRoutineExerciseCount(rt)} exercises</Text>

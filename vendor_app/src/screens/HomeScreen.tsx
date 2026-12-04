@@ -291,7 +291,7 @@ export default function HomeScreen({ navigation }: any) {
               <View style={s.kpiCard}>
                 <Text style={s.kpiLabel}>COMPLETED JOBS</Text>
                 <Text style={s.kpiValue}>{realCompletedJobs.length}</Text>
-                <Text style={s.kpiSub}>Verified 5★ Quality</Text>
+                <Text style={s.kpiSub}>Verified 5-Star Quality</Text>
               </View>
             </View>
           </SafeAreaView>
