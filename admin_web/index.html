@@ -1313,6 +1313,290 @@
       box-shadow: 0 6px 20px rgba(234, 88, 12, 0.2);
       flex-wrap: wrap;
     }
+
+    /* ── Bill Template Editor & A4 Live Preview ── */
+    .bill-editor-shell {
+      display: grid;
+      grid-template-columns: minmax(410px, 490px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .bill-editor-shell {
+        grid-template-columns: 1fr;
+      }
+    }
+    .bill-editor-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .bill-editor-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 6px;
+      gap: 4px;
+    }
+    .bill-tab-btn {
+      border: none;
+      background: transparent;
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .bill-tab-btn:hover {
+      color: #0f172a;
+      background: #eef2f7;
+    }
+    .bill-tab-btn.active {
+      background: #ffffff;
+      color: #0f8a5f;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+    }
+    .bill-editor-body {
+      padding: 18px;
+      max-height: 74vh;
+      overflow-y: auto;
+    }
+    .bill-tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .bill-tab-pane.active {
+      display: flex;
+    }
+    .bill-field-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #64748b;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #f1f5f9;
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .bill-form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .bill-form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .bill-field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .bill-field .form-control {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 12.5px;
+      color: #0f172a;
+      background: #ffffff;
+      font-family: inherit;
+    }
+    .bill-field .form-control:focus {
+      outline: none;
+      border-color: #0f8a5f;
+      box-shadow: 0 0 0 3px rgba(15, 138, 95, 0.12);
+    }
+    .bill-field .field-error {
+      font-size: 11px;
+      color: #dc2626;
+      font-weight: 600;
+      margin-top: 3px;
+      display: none;
+    }
+    .bill-token-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .bill-token-chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      cursor: pointer;
+    }
+    .bill-token-chip:hover {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+    .bill-calc-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .bill-calc-cell {
+      text-align: center;
+    }
+    .bill-calc-cell span {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+    .bill-calc-cell strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .bill-color-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .bill-preset-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 20px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+    }
+    .bill-preset-btn:hover {
+      border-color: #0f8a5f;
+      background: #f0fdf4;
+    }
+    .bill-preset-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .bill-toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .bill-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #1e293b;
+      cursor: pointer;
+      gap: 8px;
+    }
+    .bill-toggle-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #0f8a5f;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .bill-preview-panel {
+      background: #1e293b;
+      border-radius: 16px;
+      border: 1px solid #334155;
+      overflow: hidden;
+      position: sticky;
+      top: 18px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+    }
+    .bill-preview-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      color: #e2e8f0;
+    }
+    .bill-preview-viewport {
+      padding: 20px;
+      background: #334155;
+      overflow: auto;
+      max-height: 78vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .bill-a4-scale-wrap {
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+    }
+    .bill-a4-iframe {
+      width: 794px;
+      min-height: 1123px;
+      border: none;
+      background: #ffffff;
+      border-radius: 4px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+      display: block;
+    }
+    .bill-unsaved-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+    .bill-saved-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
   </style>
 </head>
 <body>
@@ -1417,6 +1701,7 @@
           <li class="submenu-item" onclick="navigateToSub('revenue', 'all', this)"><i class="fa-solid fa-wallet" style="color:#10b981;"></i> Gross Revenue</li>
           <li class="submenu-item" onclick="navigateToSub('revenue', 'payouts', this)"><i class="fa-solid fa-money-bill-transfer" style="color:#0284c7;"></i> Vendor Payouts</li>
           <li class="submenu-item" onclick="navigateToSub('revenue', 'commissions', this)"><i class="fa-solid fa-percent" style="color:#f59e0b;"></i> Platform Commissions</li>
+          <li class="submenu-item" id="nav-bill-template" onclick="navigateTo('billTemplate', this)"><i class="fa-solid fa-file-invoice-dollar" style="color:#8b5cf6;"></i> Bill Template Editor</li>
           <li class="submenu-item" onclick="navigateTo('shop', this)"><i class="fa-solid fa-bag-shopping" style="color:#10b981;"></i> Urban Shop Products</li>
           <li class="submenu-item" onclick="navigateTo('orders', this)"><i class="fa-solid fa-box" style="color:#6366f1;"></i> Shop Orders</li>
         </ul>
@@ -2096,7 +2381,10 @@
               <div class="section-main-title"><i class="fa-solid fa-indian-rupee-sign" style="color:#0f8a5f;"></i> Revenue &amp; Financial Settlements</div>
               <p style="font-size:12px; color:#64748b; margin-top:3px;">Gross platform volumes from shop orders and service bookings.</p>
             </div>
-            <button class="btn-primary-action" onclick="exportRevenueCSV()"><i class="fa-solid fa-file-invoice-dollar"></i> Export Report</button>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <button class="btn-outline-action" onclick="navigateTo('billTemplate')" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa-solid fa-file-invoice"></i> Bill Template Editor</button>
+              <button class="btn-primary-action" onclick="exportRevenueCSV()"><i class="fa-solid fa-file-invoice-dollar"></i> Export Report</button>
+            </div>
           </div>
           <div class="category-pills-row" id="revenuePillsRow">
             <button class="cat-pill-btn active" onclick="showSubSection('revenue', 'all', this)"><i class="fa-solid fa-wallet"></i> All Transactions</button>
@@ -2130,12 +2418,452 @@
                   <th>Amount (₹)</th>
                   <th>Payment Method</th>
                   <th>Status</th>
+                  <th style="text-align:right;">Bill</th>
                 </tr>
               </thead>
               <tbody id="revenueTableBody">
-                <tr><td colspan="6"><div class="loading-state"><div class="spinner"></div>Loading revenue data…</div></td></tr>
+                <tr><td colspan="7"><div class="loading-state"><div class="spinner"></div>Loading revenue data…</div></td></tr>
               </tbody>
             </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════════════
+           10B. BILL & INVOICE TEMPLATE EDITOR SECTION
+           ═════════════════════════════════════════════════════════════════════ -->
+      <div id="sec-bill-template" class="admin-section" style="display:none;">
+        <section class="shop-section-card" style="padding:20px 22px;">
+          <div class="section-head-bar" style="flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+            <div>
+              <div class="section-main-title" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span><i class="fa-solid fa-file-invoice-dollar" style="color:#0f8a5f;"></i> Bill &amp; Invoice Template Editor</span>
+                <span id="billUnsavedBadge" class="bill-unsaved-pill"><i class="fa-solid fa-circle-dot"></i> Unsaved Changes</span>
+                <span id="billSavedBadge" class="bill-saved-pill"><i class="fa-solid fa-cloud-check"></i> Synced with Firestore</span>
+              </div>
+              <p style="font-size:12px; color:#64748b; margin-top:4px;">
+                Customize the global default invoice template for future customer bills &amp; PDF downloads. Existing issued invoices remain preserved.
+              </p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-outline-action" onclick="resetBillTemplateToDefault()" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <i class="fa-solid fa-rotate-left"></i> Reset to Default
+              </button>
+              <button type="button" class="btn-outline-action" onclick="openBillFullPreviewModal()" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; padding:8px 14px; font-weight:700; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+                <i class="fa-solid fa-eye" style="color:#0284c7;"></i> Preview Bill
+              </button>
+              <button type="button" id="btnSaveBillTemplate" class="btn-primary-action" onclick="saveBillTemplateToFirestore()" style="background:#0f8a5f; color:#ffffff; border:none; border-radius:8px; padding:8px 18px; font-weight:800; font-size:12.5px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 3px 10px rgba(15,138,95,0.28);">
+                <i class="fa-solid fa-floppy-disk"></i> Save Template
+              </button>
+            </div>
+          </div>
+
+          <div id="billTemplateAlertBox" style="display:none; margin-bottom:14px; padding:10px 14px; border-radius:10px; font-size:12.5px; font-weight:600;"></div>
+
+          <div class="bill-editor-shell">
+            <!-- LEFT: Editor Controls -->
+            <div class="bill-editor-panel">
+              <div class="bill-editor-tabs">
+                <button type="button" class="bill-tab-btn active" onclick="switchBillEditorTab('business', this)">
+                  <i class="fa-solid fa-building"></i>
+                  <span>Business</span>
+                </button>
+                <button type="button" class="bill-tab-btn" onclick="switchBillEditorTab('billing', this)">
+                  <i class="fa-solid fa-calculator"></i>
+                  <span>Billing &amp; Tax</span>
+                </button>
+                <button type="button" class="bill-tab-btn" onclick="switchBillEditorTab('design', this)">
+                  <i class="fa-solid fa-palette"></i>
+                  <span>Design</span>
+                </button>
+                <button type="button" class="bill-tab-btn" onclick="switchBillEditorTab('sections', this)">
+                  <i class="fa-solid fa-sliders"></i>
+                  <span>Sections</span>
+                </button>
+              </div>
+
+              <div class="bill-editor-body">
+                <!-- TAB 1: BUSINESS & HEADER/FOOTER -->
+                <div class="bill-tab-pane active" id="billPane-business">
+                  <div class="bill-field-group-title"><span>Company &amp; Branding</span></div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Business / Company Name *</label>
+                      <input type="text" id="bt_companyName" class="form-control" oninput="onBillTemplateInput()" placeholder="URBAN HELPER'S">
+                    </div>
+                    <div class="bill-field">
+                      <label>Legal Entity / Subtitle</label>
+                      <input type="text" id="bt_legalEntity" class="form-control" oninput="onBillTemplateInput()" placeholder="SHI AND SHI PRIVATE LIMITED">
+                    </div>
+                  </div>
+
+                  <div class="bill-field">
+                    <label>Company Logo (Upload or URL)</label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                      <div id="bt_logoPreviewWrap" style="width:54px; height:54px; border-radius:10px; border:1px solid #cbd5e1; background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0;">
+                        <img id="bt_logoPreviewImg" src="logo.jpg" alt="Logo" style="width:100%; height:100%; object-fit:contain;">
+                      </div>
+                      <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+                        <input type="text" id="bt_logoUrl" class="form-control" oninput="onBillTemplateInput()" placeholder="logo.jpg or https://...">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <label style="margin:0; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                            <i class="fa-solid fa-upload"></i> Upload Logo
+                            <input type="file" accept="image/*" style="display:none;" onchange="handleBillLogoUpload(event)">
+                          </label>
+                          <button type="button" onclick="resetBillLogoDefault()" style="background:#f8fafc; color:#475569; border:1px solid #cbd5e1; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Use Default</button>
+                          <button type="button" onclick="clearBillLogo()" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Clear</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bill-field">
+                    <label>Company Address *</label>
+                    <textarea id="bt_companyAddress" class="form-control" rows="2" oninput="onBillTemplateInput()" placeholder="Full street, city, state &amp; PIN"></textarea>
+                  </div>
+
+                  <div class="bill-form-grid-3">
+                    <div class="bill-field">
+                      <label>Contact Number *</label>
+                      <input type="text" id="bt_contactPhone" class="form-control" oninput="onBillTemplateInput()" placeholder="+91 7639196202">
+                    </div>
+                    <div class="bill-field">
+                      <label>Email Address *</label>
+                      <input type="email" id="bt_contactEmail" class="form-control" oninput="onBillTemplateInput()" placeholder="support@urbanhelpers.in">
+                    </div>
+                    <div class="bill-field">
+                      <label>Website</label>
+                      <input type="text" id="bt_website" class="form-control" oninput="onBillTemplateInput()" placeholder="WWW.URBANHELPERS.IN">
+                    </div>
+                  </div>
+
+                  <div class="bill-field-group-title"><span>Invoice Title, Numbering &amp; Header/Footer</span></div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Invoice Title *</label>
+                      <input type="text" id="bt_invoiceTitle" class="form-control" oninput="onBillTemplateInput()" placeholder="TAX INVOICE / QUOTATION">
+                    </div>
+                    <div class="bill-field">
+                      <label>Recipient Label</label>
+                      <input type="text" id="bt_recipientTag" class="form-control" oninput="onBillTemplateInput()" placeholder="ORIGINAL FOR RECIPIENT">
+                    </div>
+                  </div>
+
+                  <div class="bill-field">
+                    <label style="display:flex; justify-content:space-between; align-items:center;">
+                      <span>Invoice Number Format *</span>
+                      <span id="bt_invoiceFmtPreview" style="font-family:monospace; font-size:11px; color:#0f8a5f; background:#ecfdf5; padding:1px 7px; border-radius:5px;">INV-UH-99999ABC</span>
+                    </label>
+                    <input type="text" id="bt_invoiceNumberFormat" class="form-control" oninput="onBillTemplateInput()" placeholder="INV-UH-{ID}">
+                    <div class="bill-token-bar">
+                      <button type="button" class="bill-token-chip" onclick="insertInvoiceFormatToken('{ID}')">{ID}</button>
+                      <button type="button" class="bill-token-chip" onclick="insertInvoiceFormatToken('{YYYY}')">{YYYY}</button>
+                      <button type="button" class="bill-token-chip" onclick="insertInvoiceFormatToken('{MM}')">{MM}</button>
+                      <button type="button" class="bill-token-chip" onclick="insertInvoiceFormatToken('{CAT}')">{CAT}</button>
+                    </div>
+                  </div>
+
+                  <div class="bill-field">
+                    <label>Bill Header Tagline / Announcement</label>
+                    <input type="text" id="bt_billHeaderText" class="form-control" oninput="onBillTemplateInput()" placeholder="Verified On-Demand Home Services &amp; Quality Care">
+                  </div>
+
+                  <div class="bill-field">
+                    <label>Bill Footer Text</label>
+                    <textarea id="bt_billFooterText" class="form-control" rows="2" oninput="onBillTemplateInput()" placeholder="Thank you for choosing Urban Helpers..."></textarea>
+                  </div>
+                </div>
+
+                <!-- TAB 2: BILLING, TAX & DEFAULT LINE ITEMS -->
+                <div class="bill-tab-pane" id="billPane-billing">
+                  <div class="bill-field-group-title"><span>Tax &amp; GST Configuration</span></div>
+                  <div class="bill-form-grid-3">
+                    <div class="bill-field">
+                      <label>Tax Label</label>
+                      <input type="text" id="bt_taxLabel" class="form-control" oninput="onBillTemplateInput()" placeholder="GST">
+                    </div>
+                    <div class="bill-field">
+                      <label>Tax / GST Rate (%)</label>
+                      <input type="number" id="bt_taxRate" class="form-control" min="0" max="100" step="0.5" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Tax Calculation</label>
+                      <select id="bt_taxMode" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="inclusive">Inclusive in Price</option>
+                        <option value="exclusive">Exclusive (Added)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="bill-form-grid-3">
+                    <div class="bill-field">
+                      <label>GSTIN</label>
+                      <input type="text" id="bt_gstNumber" class="form-control" oninput="onBillTemplateInput()" placeholder="33AAECU1234F1Z5">
+                    </div>
+                    <div class="bill-field">
+                      <label>PAN Number</label>
+                      <input type="text" id="bt_panNumber" class="form-control" oninput="onBillTemplateInput()" placeholder="ABTCS0325F">
+                    </div>
+                    <div class="bill-field">
+                      <label>HSN / SAC Code</label>
+                      <input type="text" id="bt_hsnSacCode" class="form-control" oninput="onBillTemplateInput()" placeholder="998721">
+                    </div>
+                  </div>
+
+                  <div class="bill-field-group-title">
+                    <span>Sample / Default Invoice Line Item</span>
+                    <span style="font-size:10px; color:#0f8a5f; text-transform:none;">Live preview values</span>
+                  </div>
+                  <div class="bill-field">
+                    <label>Service Name</label>
+                    <input type="text" id="bt_defaultServiceName" class="form-control" oninput="onBillTemplateInput()">
+                  </div>
+                  <div class="bill-field">
+                    <label>Service Description</label>
+                    <input type="text" id="bt_defaultServiceDescription" class="form-control" oninput="onBillTemplateInput()">
+                  </div>
+                  <div class="bill-form-grid-3">
+                    <div class="bill-field">
+                      <label>Quantity</label>
+                      <input type="number" id="bt_defaultQuantity" class="form-control" min="1" step="1" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Unit Label</label>
+                      <input type="text" id="bt_defaultUnitLabel" class="form-control" oninput="onBillTemplateInput()" placeholder="JOBS">
+                    </div>
+                    <div class="bill-field">
+                      <label>Unit Price (₹)</label>
+                      <input type="number" id="bt_defaultUnitPrice" class="form-control" min="0" step="1" oninput="onBillTemplateInput()">
+                    </div>
+                  </div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Platform / Safety Fee (₹)</label>
+                      <input type="number" id="bt_platformFee" class="form-control" min="0" step="1" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Discount (₹)</label>
+                      <input type="number" id="bt_defaultDiscount" class="form-control" min="0" step="1" oninput="onBillTemplateInput()">
+                    </div>
+                  </div>
+
+                  <!-- Live Auto-Calculated Breakdown -->
+                  <div class="bill-calc-strip">
+                    <div class="bill-calc-cell">
+                      <span>Subtotal</span>
+                      <strong id="bt_calcSubtotal">₹599.00</strong>
+                    </div>
+                    <div class="bill-calc-cell">
+                      <span>Discount</span>
+                      <strong id="bt_calcDiscount" style="color:#059669;">-₹0.00</strong>
+                    </div>
+                    <div class="bill-calc-cell">
+                      <span>Tax Amount</span>
+                      <strong id="bt_calcTax">₹87.00</strong>
+                    </div>
+                    <div class="bill-calc-cell">
+                      <span>Grand Total</span>
+                      <strong id="bt_calcTotal" style="color:#0f8a5f;">₹599.00</strong>
+                    </div>
+                  </div>
+
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Default Payment Status</label>
+                      <select id="bt_defaultPaymentStatus" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="PAID ONLINE">PAID ONLINE</option>
+                        <option value="PAID CASH">PAID CASH</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="PARTIALLY PAID">PARTIALLY PAID</option>
+                      </select>
+                    </div>
+                    <div class="bill-field">
+                      <label>Default Payment Method</label>
+                      <select id="bt_defaultPaymentMethod" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="UPI / Online">UPI / Online</option>
+                        <option value="Credit / Debit Card">Credit / Debit Card</option>
+                        <option value="Cash on Service">Cash on Service</option>
+                        <option value="Net Banking">Net Banking</option>
+                        <option value="Wallet">Wallet</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="bill-field-group-title"><span>Bank &amp; Signatory Details</span></div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Bank Name</label>
+                      <input type="text" id="bt_bankName" class="form-control" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Account Number</label>
+                      <input type="text" id="bt_bankAccount" class="form-control" oninput="onBillTemplateInput()">
+                    </div>
+                  </div>
+                  <div class="bill-form-grid-3">
+                    <div class="bill-field">
+                      <label>IFSC Code</label>
+                      <input type="text" id="bt_bankIfsc" class="form-control" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Branch</label>
+                      <input type="text" id="bt_bankBranch" class="form-control" oninput="onBillTemplateInput()">
+                    </div>
+                    <div class="bill-field">
+                      <label>Signatory Label</label>
+                      <input type="text" id="bt_signatoryName" class="form-control" oninput="onBillTemplateInput()">
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TAB 3: DESIGN & LAYOUT -->
+                <div class="bill-tab-pane" id="billPane-design">
+                  <div class="bill-field-group-title"><span>Brand Color Presets</span></div>
+                  <div class="bill-color-presets">
+                    <button type="button" class="bill-preset-btn" onclick="applyBillColorPreset('#059669', '#0f172a')"><span class="bill-preset-swatch" style="background:#059669;"></span> Emerald</button>
+                    <button type="button" class="bill-preset-btn" onclick="applyBillColorPreset('#6d28d9', '#1e1b4b')"><span class="bill-preset-swatch" style="background:#6d28d9;"></span> Royal Purple</button>
+                    <button type="button" class="bill-preset-btn" onclick="applyBillColorPreset('#0284c7', '#0c4a6e')"><span class="bill-preset-swatch" style="background:#0284c7;"></span> Ocean Blue</button>
+                    <button type="button" class="bill-preset-btn" onclick="applyBillColorPreset('#0f172a', '#475569')"><span class="bill-preset-swatch" style="background:#0f172a;"></span> Executive Slate</button>
+                    <button type="button" class="bill-preset-btn" onclick="applyBillColorPreset('#be123c', '#1f2937')"><span class="bill-preset-swatch" style="background:#be123c;"></span> Crimson</button>
+                  </div>
+
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Primary Brand Color</label>
+                      <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="color" id="bt_primaryColorPicker" value="#059669" oninput="document.getElementById('bt_primaryColor').value=this.value; onBillTemplateInput();" style="width:40px; height:36px; border:1px solid #cbd5e1; border-radius:8px; padding:2px; cursor:pointer;">
+                        <input type="text" id="bt_primaryColor" class="form-control" value="#059669" oninput="syncBillColorPicker('bt_primaryColor', 'bt_primaryColorPicker'); onBillTemplateInput();">
+                      </div>
+                    </div>
+                    <div class="bill-field">
+                      <label>Secondary Accent Color</label>
+                      <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="color" id="bt_secondaryColorPicker" value="#0f172a" oninput="document.getElementById('bt_secondaryColor').value=this.value; onBillTemplateInput();" style="width:40px; height:36px; border:1px solid #cbd5e1; border-radius:8px; padding:2px; cursor:pointer;">
+                        <input type="text" id="bt_secondaryColor" class="form-control" value="#0f172a" oninput="syncBillColorPicker('bt_secondaryColor', 'bt_secondaryColorPicker'); onBillTemplateInput();">
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="bill-field-group-title"><span>Typography</span></div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Font Style</label>
+                      <select id="bt_fontStyle" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="sans">Clean Sans-Serif (Default)</option>
+                        <option value="modern">Modern Geometric</option>
+                        <option value="serif">Classic Editorial Serif</option>
+                        <option value="mono">Technical Monospace</option>
+                      </select>
+                    </div>
+                    <div class="bill-field">
+                      <label>Base Font Size</label>
+                      <select id="bt_fontSize" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="small">Compact (10.5px)</option>
+                        <option value="medium">Balanced (11.5px)</option>
+                        <option value="large">Readable Large (12.5px)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="bill-field-group-title"><span>Invoice Structure &amp; Layouts</span></div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Invoice Layout</label>
+                      <select id="bt_invoiceLayout" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="classic">Classic Tax Invoice</option>
+                        <option value="modern">Modern Card Layout</option>
+                        <option value="compact">Compact Executive</option>
+                      </select>
+                    </div>
+                    <div class="bill-field">
+                      <label>Header Layout</label>
+                      <select id="bt_headerLayout" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="split">Split (Brand Left / Badge Right)</option>
+                        <option value="centered">Centered Brand Stack</option>
+                        <option value="banner">Colored Accent Banner</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="bill-form-grid-2">
+                    <div class="bill-field">
+                      <label>Footer Layout</label>
+                      <select id="bt_footerLayout" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="centered">Centered Statutory Footer</option>
+                        <option value="split">Two-Column Split Footer</option>
+                        <option value="minimal">Minimal Single Line</option>
+                      </select>
+                    </div>
+                    <div class="bill-field">
+                      <label>Logo Size</label>
+                      <select id="bt_logoSize" class="form-control" onchange="onBillTemplateInput()">
+                        <option value="sm">Small (36px)</option>
+                        <option value="md">Medium (48px)</option>
+                        <option value="lg">Large (64px)</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TAB 4: SECTIONS, TERMS & NOTES -->
+                <div class="bill-tab-pane" id="billPane-sections">
+                  <div class="bill-field-group-title"><span>Show / Hide Invoice Sections</span></div>
+                  <div class="bill-toggle-grid">
+                    <label class="bill-toggle-row"><span>Company Logo</span><input type="checkbox" id="bt_showLogo" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Header Tagline</span><input type="checkbox" id="bt_showBillHeader" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Tax / GSTIN / PAN</span><input type="checkbox" id="bt_showTaxDetails" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Payment Badge</span><input type="checkbox" id="bt_showPaymentBadge" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Customer Org</span><input type="checkbox" id="bt_showCustomerOrg" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Vendor / Partner Card</span><input type="checkbox" id="bt_showVendorDetails" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Platform Fee Row</span><input type="checkbox" id="bt_showPlatformFee" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Discount Row</span><input type="checkbox" id="bt_showDiscountRow" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Amount in Words</span><input type="checkbox" id="bt_showAmountInWords" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Bank Details</span><input type="checkbox" id="bt_showBankDetails" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Verified Stamp</span><input type="checkbox" id="bt_showSignatureStamp" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Service Proof Photos</span><input type="checkbox" id="bt_showProofPhotos" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Additional Notes</span><input type="checkbox" id="bt_showNotes" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Terms &amp; Conditions</span><input type="checkbox" id="bt_showTerms" onchange="onBillTemplateInput()"></label>
+                    <label class="bill-toggle-row"><span>Bill Footer</span><input type="checkbox" id="bt_showFooter" onchange="onBillTemplateInput()"></label>
+                  </div>
+
+                  <div class="bill-field-group-title"><span>Notes &amp; Terms Content</span></div>
+                  <div class="bill-field">
+                    <label>Additional Notes</label>
+                    <textarea id="bt_additionalNotes" class="form-control" rows="3" oninput="onBillTemplateInput()" placeholder="Thank you notes, support helpline..."></textarea>
+                  </div>
+                  <div class="bill-field">
+                    <label>Terms &amp; Conditions (one clause per line)</label>
+                    <textarea id="bt_termsAndConditions" class="form-control" rows="5" oninput="onBillTemplateInput()" placeholder="Enter terms &amp; conditions..."></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: Sticky Live A4 Preview -->
+            <div class="bill-preview-panel">
+              <div class="bill-preview-toolbar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
+                  <strong style="font-size:12.5px; color:#ffffff;">Live A4 Invoice Preview</strong>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <select id="billPreviewBookingSelect" onchange="renderLiveBillPreview()" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:5px 9px; font-size:11.5px; max-width:210px;">
+                    <option value="__sample__">Preview: Template Sample Data</option>
+                  </select>
+                  <select id="billPreviewZoomSelect" onchange="updateBillPreviewScale()" style="background:#1e293b; color:#e2e8f0; border:1px solid #475569; border-radius:7px; padding:5px 9px; font-size:11.5px;">
+                    <option value="fit">Zoom: Fit Width</option>
+                    <option value="0.75">75%</option>
+                    <option value="1">100% (A4)</option>
+                  </select>
+                  <button type="button" onclick="printCurrentTemplatePreview()" style="background:#0f8a5f; color:#ffffff; border:none; border-radius:7px; padding:5px 11px; font-size:11.5px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                    <i class="fa-solid fa-print"></i> Print / PDF
+                  </button>
+                </div>
+              </div>
+              <div class="bill-preview-viewport" id="billPreviewViewport">
+                <div class="bill-a4-scale-wrap" id="billPreviewScaleWrap">
+                  <iframe id="billTemplatePreviewFrame" class="bill-a4-iframe" title="Live A4 Bill Preview"></iframe>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -2217,7 +2945,10 @@
                   <span class="status-badge badge-blue">GitHub Actions</span>
                 </div>
               </div>
-              <div style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:16px;">
+              <div style="margin-top:16px; border-top:1px solid #e2e8f0; padding-top:16px; display:flex; flex-direction:column; gap:8px;">
+                <button class="btn-sm-action" onclick="navigateTo('billTemplate')" style="width:100%;display:block;text-align:center;background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe;font-weight:700;">
+                  <i class="fa-solid fa-file-invoice-dollar"></i> Open Bill Template Editor
+                </button>
                 <button class="btn-sm-action" onclick="resetConfig()" style="width:100%;display:block;text-align:center;">
                   <i class="fa-solid fa-rotate-right"></i> Change Firebase Config
                 </button>
@@ -2665,11 +3396,160 @@
 
       <div style="border-top:1px solid #e2e8f0; padding-top:14px; margin-top:20px; display:flex; justify-content:space-between; align-items:center;">
         <span style="font-size:11.5px; color:#94a3b8;"><i class="fa-solid fa-shield-halved" style="color:#10b981;"></i> Verified Urban Helpers Service Record</span>
-        <div style="display:flex; gap:10px; align-items:center;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <button type="button" id="bdmBillBtn" class="btn-outline-action" style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #ddd6fe; background:#f5f3ff; cursor:pointer; font-size:12px; color:#6d28d9;" onclick="if(window._currentBdmBookingId) openIndividualBillModal(window._currentBdmBookingId);"><i class="fa-solid fa-file-invoice"></i> View / Edit Bill</button>
           <button type="button" id="bdmCancelBtn" class="btn-danger-action" style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #fecaca; background:#fef2f2; cursor:pointer; font-size:12px; color:#dc2626;" onclick="if(window._currentBdmBookingId) adminCancelBooking(window._currentBdmBookingId);"><i class="fa-solid fa-ban"></i> Cancel Booking</button>
           <button type="button" class="btn-outline-action" style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-size:12px; color:#0f172a;" onclick="closeBookingDetailsModal(); if(window._currentBdmBookingId) openStatusModal(window._currentBdmBookingId);"><i class="fa-solid fa-pen-to-square"></i> Change Status</button>
           <button type="button" class="btn-primary-action" onclick="closeBookingDetailsModal()" style="background:#0f172a; color:#fff; border:none; padding:8px 20px; border-radius:8px; font-weight:700; cursor:pointer;">Close</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Individual Bill Viewer & Editor Modal (Isolated from Global Template) ── -->
+  <div class="modal-overlay" id="individualBillModal" style="display:none; z-index:10000;">
+    <div class="modal-box" style="max-width:1180px; width:96%; max-height:94vh; overflow-y:auto; padding:22px 24px;">
+      <div class="modal-header" style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h3 class="modal-title" id="indBillModalTitle" style="font-size:18px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-file-invoice-dollar" style="color:#6d28d9;"></i> Customer Bill / Invoice</h3>
+            <span id="indBillSnapshotBadge" class="status-badge badge-blue" style="font-size:10.5px;">Template Snapshot</span>
+          </div>
+          <p style="font-size:12px; color:#64748b; margin-top:2px;">Edit permitted details for this individual bill only. Global Bill Template settings remain unchanged.</p>
+        </div>
+        <button class="modal-close" onclick="closeIndividualBillModal()">&times;</button>
+      </div>
+
+      <div id="indBillBanner" style="background:#f5f3ff; border:1px solid #ddd6fe; color:#5b21b6; border-radius:10px; padding:9px 14px; font-size:12px; font-weight:600; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span><i class="fa-solid fa-shield-halved"></i> Individual Bill Mode — Changes apply strictly to booking <strong id="indBillBookingLabel">#—</strong>.</span>
+        <span id="indBillReadOnlyNote" style="display:none; color:#b45309; font-weight:800;"><i class="fa-solid fa-lock"></i> Read-Only (Super Admin required to edit)</span>
+      </div>
+
+      <div style="display:grid; grid-template-columns: minmax(340px, 410px) 1fr; gap:18px; align-items:start;">
+        <!-- Left: Permitted Individual Bill Fields -->
+        <form id="indBillForm" onsubmit="saveIndividualBillToFirestore(event)" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:11px;">
+          <input type="hidden" id="ind_bookingId">
+          <div class="bill-field">
+            <label>Invoice Number</label>
+            <input type="text" id="ind_invoiceNumber" class="form-control" oninput="onIndividualBillInput()" required>
+          </div>
+          <div class="bill-field">
+            <label>Service Name *</label>
+            <input type="text" id="ind_serviceName" class="form-control" oninput="onIndividualBillInput()" required>
+          </div>
+          <div class="bill-field">
+            <label>Service Description</label>
+            <input type="text" id="ind_serviceDescription" class="form-control" oninput="onIndividualBillInput()">
+          </div>
+          <div class="bill-form-grid-3">
+            <div class="bill-field">
+              <label>Quantity</label>
+              <input type="number" id="ind_quantity" class="form-control" min="1" step="1" oninput="onIndividualBillInput()" required>
+            </div>
+            <div class="bill-field">
+              <label>Unit Price (₹)</label>
+              <input type="number" id="ind_unitPrice" class="form-control" min="0" step="0.01" oninput="onIndividualBillInput()" required>
+            </div>
+            <div class="bill-field">
+              <label>Platform Fee (₹)</label>
+              <input type="number" id="ind_platformFee" class="form-control" min="0" step="0.01" oninput="onIndividualBillInput()">
+            </div>
+          </div>
+          <div class="bill-form-grid-2">
+            <div class="bill-field">
+              <label>Discount (₹)</label>
+              <input type="number" id="ind_discount" class="form-control" min="0" step="0.01" oninput="onIndividualBillInput()">
+            </div>
+            <div class="bill-field">
+              <label>Tax Rate (%)</label>
+              <input type="number" id="ind_taxRate" class="form-control" min="0" max="100" step="0.5" oninput="onIndividualBillInput()">
+            </div>
+          </div>
+
+          <div class="bill-calc-strip" style="background:#ffffff;">
+            <div class="bill-calc-cell"><span>Subtotal</span><strong id="ind_calcSubtotal">₹0</strong></div>
+            <div class="bill-calc-cell"><span>Discount</span><strong id="ind_calcDiscount" style="color:#059669;">-₹0</strong></div>
+            <div class="bill-calc-cell"><span>Tax</span><strong id="ind_calcTax">₹0</strong></div>
+            <div class="bill-calc-cell"><span>Grand Total</span><strong id="ind_calcTotal" style="color:#6d28d9;">₹0</strong></div>
+          </div>
+
+          <div class="bill-form-grid-2">
+            <div class="bill-field">
+              <label>Payment Status</label>
+              <select id="ind_paymentStatus" class="form-control" onchange="onIndividualBillInput()">
+                <option value="PAID ONLINE">PAID ONLINE</option>
+                <option value="PAID CASH">PAID CASH</option>
+                <option value="PENDING">PENDING</option>
+                <option value="PARTIALLY PAID">PARTIALLY PAID</option>
+                <option value="REFUNDED">REFUNDED</option>
+              </select>
+            </div>
+            <div class="bill-field">
+              <label>Payment Method</label>
+              <select id="ind_paymentMethod" class="form-control" onchange="onIndividualBillInput()">
+                <option value="UPI / Online">UPI / Online</option>
+                <option value="Credit / Debit Card">Credit / Debit Card</option>
+                <option value="Cash on Service">Cash on Service</option>
+                <option value="Net Banking">Net Banking</option>
+                <option value="Wallet">Wallet</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="bill-field">
+            <label>Additional Notes (Bill-Specific)</label>
+            <textarea id="ind_additionalNotes" class="form-control" rows="2" oninput="onIndividualBillInput()"></textarea>
+          </div>
+          <div class="bill-field">
+            <label>Terms &amp; Conditions (Bill-Specific)</label>
+            <textarea id="ind_termsAndConditions" class="form-control" rows="3" oninput="onIndividualBillInput()"></textarea>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:4px;">
+            <button type="submit" id="indBillSaveBtn" class="btn-primary-action" style="flex:1; background:#0f8a5f; color:#fff; border:none; border-radius:8px; padding:9px 14px; font-weight:800; font-size:12.5px; cursor:pointer;">
+              <i class="fa-solid fa-floppy-disk"></i> Save Bill Changes
+            </button>
+            <button type="button" id="indBillResetBtn" onclick="resetIndividualBillOverrides()" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; border-radius:8px; padding:9px 12px; font-weight:700; font-size:12px; cursor:pointer;" title="Clear custom overrides for this booking">
+              Revert
+            </button>
+          </div>
+        </form>
+
+        <!-- Right: Individual Bill Live A4 Preview -->
+        <div class="bill-preview-panel" style="position:static;">
+          <div class="bill-preview-toolbar">
+            <strong style="font-size:12.5px; color:#ffffff;"><i class="fa-solid fa-file-pdf" style="color:#f87171;"></i> Individual Invoice A4 Preview</strong>
+            <button type="button" onclick="printIndividualBill()" style="background:#6d28d9; color:#ffffff; border:none; border-radius:7px; padding:6px 13px; font-size:12px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-print"></i> Print / Download PDF
+            </button>
+          </div>
+          <div class="bill-preview-viewport" id="indBillPreviewViewport" style="max-height:70vh;">
+            <div class="bill-a4-scale-wrap" id="indBillPreviewScaleWrap">
+              <iframe id="indBillPreviewFrame" class="bill-a4-iframe" title="Individual Bill A4 Preview"></iframe>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Full A4 Template Preview Modal ── -->
+  <div class="modal-overlay" id="billFullPreviewModal" style="display:none; z-index:10001;">
+    <div class="modal-box" style="max-width:900px; width:95%; max-height:94vh; display:flex; flex-direction:column; padding:18px 22px;">
+      <div class="modal-header" style="border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:12px;">
+        <div>
+          <h3 class="modal-title" style="font-size:17px; font-weight:800; color:#0f172a;"><i class="fa-solid fa-file-invoice" style="color:#0f8a5f;"></i> Full A4 Bill Preview</h3>
+          <p style="font-size:12px; color:#64748b; margin-top:2px;">Exact print &amp; PDF layout rendered from your current template settings.</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" onclick="printCurrentTemplatePreview()" style="background:#0f8a5f; color:#fff; border:none; border-radius:8px; padding:7px 14px; font-size:12.5px; font-weight:700; cursor:pointer;">
+            <i class="fa-solid fa-print"></i> Print / Save as PDF
+          </button>
+          <button class="modal-close" onclick="closeBillFullPreviewModal()">&times;</button>
+        </div>
+      </div>
+      <div style="flex:1; overflow:auto; background:#334155; border-radius:12px; padding:18px; display:flex; justify-content:center;">
+        <iframe id="billFullPreviewFrame" class="bill-a4-iframe" title="Full A4 Preview"></iframe>
       </div>
     </div>
   </div>
@@ -3452,6 +4332,7 @@
         await Promise.allSettled([
           loadOverviewMetrics(),
           loadActivityFeed(),
+          loadBillTemplateFromFirestore(),
         ]);
 
       } catch (err) {
@@ -3716,6 +4597,11 @@
     // NAVIGATION ROUTING & SIDEBAR ACCORDION LOGIC
     // ─────────────────────────────────────────────
     window.navigateTo = function(target, el) {
+      // Prevent accidental loss of unsaved Bill Template changes
+      if (_currentSection === 'bill-template' && target !== 'billTemplate' && typeof window.confirmLeaveBillTemplate === 'function') {
+        if (!window.confirmLeaveBillTemplate()) return;
+      }
+
       // Close mobile drawer on navigation
       closeMobileSidebar();
 
@@ -3744,6 +4630,13 @@
         if (navEl) navEl.classList.add('active');
         showSection('vendors');
         updateBreadcrumb('Vendors', 'Partners & Verification');
+      } else if (target === 'billTemplate') {
+        const navEl = el || document.getElementById('nav-bill-template');
+        if (navEl) navEl.classList.add('active');
+        const finParent = document.getElementById('nav-finance-shop');
+        if (finParent) finParent.classList.add('active');
+        showSection('bill-template');
+        updateBreadcrumb('Finance & Shop', 'Bill Template Editor');
       } else if (target === 'shop') {
         showSection('shop');
         updateBreadcrumb('Finance & Shop', 'Urban Shop Products');
@@ -3768,6 +4661,9 @@
     };
 
     window.navigateToSub = function(sec, subKey, el) {
+      if (_currentSection === 'bill-template' && typeof window.confirmLeaveBillTemplate === 'function') {
+        if (!window.confirmLeaveBillTemplate()) return;
+      }
       closeMobileSidebar();
       if (el) {
         document.querySelectorAll('.submenu-item').forEach(item => item.classList.remove('active'));
@@ -5764,7 +6660,7 @@ window.loadActivityFeed = async function() {
     window.renderRevenue = async function(subKey = 'all') {
       const tb = document.getElementById('revenueTableBody');
       if (!tb) return;
-      tb.innerHTML = '<tr><td colspan="6"><div class="loading-state"><div class="spinner"></div>Loading revenue data…</div></td></tr>';
+      tb.innerHTML = '<tr><td colspan="7"><div class="loading-state"><div class="spinner"></div>Loading revenue data…</div></td></tr>';
 
       try {
         const [ordSnap, bkSnap] = await Promise.all([
@@ -5785,25 +6681,29 @@ window.loadActivityFeed = async function() {
         let list = [];
         if (subKey === 'all') list = [...orders, ...bookings];
         else if (subKey === 'orders') list = orders;
-        else if (subKey === 'bookings') list = bookings;
+        else if (subKey === 'bookings' || subKey === 'payouts' || subKey === 'commissions') list = bookings;
 
         // Sort by time
         list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
 
         if (list.length === 0) {
-          tb.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-indian-rupee-sign"></i><div class="empty-state-title">No Revenue Data Yet</div><div class="empty-state-sub">Orders and bookings will appear here as users transact on the platform.</div></div></td></tr>`;
+          tb.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-indian-rupee-sign"></i><div class="empty-state-title">No Revenue Data Yet</div><div class="empty-state-sub">Orders and bookings will appear here as users transact on the platform.</div></div></td></tr>`;
           return;
         }
 
         tb.innerHTML = list.slice(0, 30).map(r => {
           const isOrder = r._type === 'order';
           const id = r.orderNumber || r.id.slice(-10).toUpperCase();
-          const channel = isOrder ? 'Urban Shop Order' : 'Service Booking';
-          const customer = r.customerName || 'â€”';
-          const amount = isOrder ? fmtInr(r.totalCash || 0) : fmtInr(r.price || 0);
-          const method = r.paymentMethod || r.paymentStatus || 'â€”';
-          const status = r.status || 'â€”';
+          const channel = isOrder ? 'Urban Shop Order' : (subKey === 'payouts' ? 'Vendor Payout' : (subKey === 'commissions' ? 'Platform Fee' : 'Service Booking'));
+          const customer = r.customerName || '—';
+          const rawAmount = isOrder ? (r.totalCash || 0) : (subKey === 'payouts' ? Math.round((r.price || 0) * 0.8) : (subKey === 'commissions' ? Math.round((r.price || 0) * 0.2) : (r.price || 0)));
+          const amount = fmtInr(rawAmount);
+          const method = r.paymentMethod || r.paymentStatus || '—';
+          const status = r.status || '—';
           const statusCls = status === 'delivered' || status === 'completed' ? 'badge-green' : status === 'processing' ? 'badge-yellow' : 'badge-blue';
+          const billBtn = isOrder
+            ? '<span style="font-size:11px; color:#94a3b8;">Shop Receipt</span>'
+            : `<button class="btn-sm-action" onclick="openIndividualBillModal('${r.id}')" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-weight:700; border-radius:7px; padding:4px 10px; font-size:11.5px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-file-invoice"></i> Bill</button>`;
           return `<tr>
             <td><strong>#${id}</strong></td>
             <td>${channel}</td>
@@ -5811,10 +6711,11 @@ window.loadActivityFeed = async function() {
             <td><strong style="font-size:14px;color:#0f172a;">${amount}</strong></td>
             <td><span style="color:#64748b;font-weight:600;">${method}</span></td>
             <td><span class="status-badge ${statusCls}">${status}</span></td>
+            <td style="text-align:right;">${billBtn}</td>
           </tr>`;
         }).join('');
       } catch (e) {
-        tb.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><div class="empty-state-title">Error loading revenue</div><div class="empty-state-sub">${e.message}</div></div></td></tr>`;
+        tb.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><div class="empty-state-title">Error loading revenue</div><div class="empty-state-sub">${e.message}</div></div></td></tr>`;
       }
     };
 
@@ -6188,6 +7089,9 @@ window.loadActivityFeed = async function() {
                     <div style="display:flex; align-items:center; gap:6px;">
                       <button class="btn-sm-action" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; font-weight:700; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; cursor:pointer;" onclick="openBookingDetailsModal('${b.id}')" title="View details, voice record, photos & review">
                         <i class="fa-solid fa-eye" style="color:#0284c7;"></i> View
+                      </button>
+                      <button class="btn-sm-action" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-weight:700; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; cursor:pointer;" onclick="openIndividualBillModal('${b.id}')" title="View or edit this booking's customer bill">
+                        <i class="fa-solid fa-file-invoice"></i> Bill
                       </button>
                       ${actionBtn}
                       ${b.status === 'completed'
@@ -10383,13 +11287,14 @@ window.loadActivityFeed = async function() {
       vendors:'Service Partners & Verification', services:'Services',
       safety:'Safety Center & Emergency SOS', health:'Health Telemetry & BLE Watch Sync',
       ai:'AI Health Companion Engine', revenue:'Revenue & Financial Settlements',
+      'bill-template':'Bill & Invoice Template Editor',
       resolution:'Customer Support & Disputes', analytics:'Platform Analytics & Health Trends',
       settings:'Platform Settings & Push Broadcast'
     };
 
     window.showSection = function(sec, el) {
-      if (window._currentRole === 'staff' && ['revenue', 'analytics', 'settings', 'ai'].includes(sec)) {
-        alert('⛔ Access Restricted\n\nThis section contains confidential owner/financial data and is restricted to the Super Admin (Owner).\n\nCompany Employees do not have permission to view Revenue, Analytics, or Settings.');
+      if (window._currentRole === 'staff' && ['revenue', 'analytics', 'settings', 'ai', 'bill-template'].includes(sec)) {
+        alert('⛔ Access Restricted\n\nThis section contains confidential owner/financial data and is restricted to the Super Admin (Owner).\n\nCompany Employees do not have permission to view Revenue, Bill Templates, Analytics, or Settings.');
         return;
       }
       _currentSection = sec;
@@ -10407,6 +11312,7 @@ window.loadActivityFeed = async function() {
         safety: 'Health & Safety',
         health: 'Health & Safety',
         revenue: 'Finance & Shop',
+        'bill-template': 'Finance & Shop',
         shop: 'Finance & Shop',
         orders: 'Finance & Shop',
         resolution: 'Management',
@@ -10439,6 +11345,7 @@ window.loadActivityFeed = async function() {
       if (sec === 'safety') { _allBookings = []; renderSafety('all'); }
       if (sec === 'health') renderHealth('all');
       if (sec === 'revenue') renderRevenue('all');
+      if (sec === 'bill-template') initBillTemplateEditorView();
       if (sec === 'analytics') loadAnalytics();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -10625,11 +11532,1246 @@ window.loadActivityFeed = async function() {
 
       // 3. If employee is currently on a restricted section, redirect to Bookings
       if (!isOwner) {
-        if (['revenue', 'analytics', 'settings', 'ai'].includes(_currentSection)) {
+        if (['revenue', 'analytics', 'settings', 'ai', 'bill-template'].includes(_currentSection)) {
           showSection('services', document.querySelector('.nav-item[onclick*="services"]'));
           showServicesSub('bookings', document.querySelector('.submenu-item[onclick*="bookings"]'));
         }
       }
+    };
+
+    // ═════════════════════════════════════════════════════════════════════════
+    // BILL TEMPLATE EDITOR & INDIVIDUAL BILL MANAGEMENT
+    // ═════════════════════════════════════════════════════════════════════════
+    const BILL_TEMPLATE_CACHE_KEY = '@urban_helpers_bill_template_v1';
+
+    const DEFAULT_BILL_TEMPLATE = {
+      companyName: "URBAN HELPER'S",
+      legalEntity: "SHI AND SHI PRIVATE LIMITED",
+      logoUrl: "logo.jpg",
+      logoSize: "md",
+      companyAddress: "17, VELNAGAR FIRST CROSS,\nNEAR DSK KALYANA MANDABAM, SOLAMPALLAM GODOWN BS,\nSalem, TAMIL NADU, 636302",
+      contactPhone: "+91 7639196202",
+      contactEmail: "Urbangroupsalem@gmail.com",
+      website: "WWW.URBANHELPERS.IN",
+      invoiceTitle: "TAX INVOICE / QUOTATION",
+      recipientTag: "ORIGINAL FOR RECIPIENT",
+      invoiceNumberFormat: "INV-UH-{ID}",
+      billHeaderText: "Verified On-Demand Home Services & Quality Care",
+      billFooterText: "Thank you for choosing Urban Helpers • Page 1 / 1 • Digitally verified document.",
+      taxLabel: "GST",
+      taxRate: 18,
+      taxMode: "inclusive",
+      gstNumber: "33AAECU1234F1Z5",
+      panNumber: "ABTCS0325F",
+      hsnSacCode: "998721",
+      platformFee: 29,
+      defaultServiceName: "RO Water Purifier Filter Change",
+      defaultServiceDescription: "Professional execution by verified partner",
+      defaultQuantity: 1,
+      defaultUnitLabel: "JOBS",
+      defaultUnitPrice: 570,
+      defaultDiscount: 0,
+      defaultPaymentStatus: "PAID ONLINE",
+      defaultPaymentMethod: "UPI / Online",
+      bankName: "Federal Bank",
+      bankAccount: "26670200000800",
+      bankIfsc: "FDRL0001462",
+      bankBranch: "THENI",
+      signatoryName: "Authorized Signatory",
+      primaryColor: "#059669",
+      secondaryColor: "#0f172a",
+      fontStyle: "sans",
+      fontSize: "medium",
+      invoiceLayout: "classic",
+      headerLayout: "split",
+      footerLayout: "centered",
+      additionalNotes: "Thank you for choosing URBAN HELPER'S\nFor discount discussion or support call 76391-96202",
+      termsAndConditions: [
+        "Cleaning agents & materials / genuine replacement spares appropriate for service.",
+        "Work including: Dusting, Mopping, Windows Cleaning, Doors Cleaning, Switch board & Appliance diagnostic checks.",
+        "Please ensure one person monitors our work from start to end.",
+        "Please do not force technicians to rearrange household items without prior agreement.",
+        "Digital Before & After proof photos verified on-site for customer satisfaction guarantee."
+      ].join("\n"),
+      sections: {
+        showLogo: true,
+        showBillHeader: true,
+        showTaxDetails: true,
+        showPaymentBadge: true,
+        showCustomerOrg: true,
+        showVendorDetails: true,
+        showPlatformFee: true,
+        showDiscountRow: true,
+        showAmountInWords: true,
+        showBankDetails: true,
+        showSignatureStamp: true,
+        showProofPhotos: true,
+        showNotes: true,
+        showTerms: true,
+        showFooter: true
+      }
+    };
+
+    function cloneBillTemplate(tpl) {
+      const base = JSON.parse(JSON.stringify(DEFAULT_BILL_TEMPLATE));
+      if (!tpl || typeof tpl !== 'object') return base;
+      return {
+        ...base,
+        ...tpl,
+        sections: {
+          ...base.sections,
+          ...(tpl.sections || {})
+        }
+      };
+    }
+
+    let _savedBillTemplate = cloneBillTemplate(DEFAULT_BILL_TEMPLATE);
+    let _draftBillTemplate = cloneBillTemplate(DEFAULT_BILL_TEMPLATE);
+    let _billTemplateDirty = false;
+    let _currentIndBillBooking = null;
+    let _currentIndBillTemplate = null;
+
+    function escapeBillHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function numberToWordsINR(amount) {
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+      const numToWords = (n) => {
+        if (n === 0) return '';
+        if (n < 20) return ones[n] + ' ';
+        if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? '-' + ones[n % 10] : '') + ' ';
+        if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred ' + (n % 100 !== 0 ? numToWords(n % 100) : '');
+        if (n < 100000) return numToWords(Math.floor(n / 1000)) + 'Thousand ' + (n % 1000 !== 0 ? numToWords(n % 1000) : '');
+        if (n < 10000000) return numToWords(Math.floor(n / 100000)) + 'Lakh ' + (n % 100000 !== 0 ? numToWords(n % 100000) : '');
+        return numToWords(Math.floor(n / 10000000)) + 'Crore ' + (n % 10000000 !== 0 ? numToWords(n % 10000000) : '');
+      };
+      const whole = Math.max(0, Math.round(Number(amount) || 0));
+      if (whole === 0) return 'INR Zero Rupees Only.';
+      return 'INR ' + numToWords(whole).replace(/\s+/g, ' ').trim() + ' Rupees Only.';
+    }
+
+    function formatInvoiceNumFromTemplate(bookingId, category, tpl) {
+      const fmt = (tpl && tpl.invoiceNumberFormat) ? tpl.invoiceNumberFormat : 'INV-UH-{ID}';
+      const now = new Date();
+      const shortId = (bookingId || 'UH99999').slice(-8).toUpperCase();
+      const catCode = (category || 'SRV').replace(/[^a-zA-Z0-9]/g, '').slice(0, 3).toUpperCase() || 'SRV';
+      return fmt
+        .replace(/\{ID\}/g, shortId)
+        .replace(/\{YYYY\}/g, String(now.getFullYear()))
+        .replace(/\{MM\}/g, String(now.getMonth() + 1).padStart(2, '0'))
+        .replace(/\{CAT\}/g, catCode);
+    }
+
+    function computeBillTotals(billInput, tpl) {
+      const qty = Math.max(1, Number(billInput.quantity) || 1);
+      const unitPrice = Math.max(0, Number(billInput.unitPrice) || 0);
+      const platformFee = (tpl.sections?.showPlatformFee !== false) ? Math.max(0, Number(billInput.platformFee) || 0) : 0;
+      const discount = (tpl.sections?.showDiscountRow !== false) ? Math.max(0, Number(billInput.discount) || 0) : 0;
+      const taxRate = (tpl.sections?.showTaxDetails !== false) ? Math.max(0, Math.min(100, Number(billInput.taxRate) || 0)) : 0;
+      const taxMode = tpl.taxMode === 'exclusive' ? 'exclusive' : 'inclusive';
+
+      const lineTotal = qty * unitPrice;
+      const grossBeforeDiscount = lineTotal + platformFee;
+      const netBeforeTaxRule = Math.max(0, grossBeforeDiscount - discount);
+
+      let serviceTaxableBase = lineTotal;
+      let taxAmount = 0;
+      let grandTotal = netBeforeTaxRule;
+
+      if (taxMode === 'exclusive') {
+        const taxableBase = Math.max(0, lineTotal - discount);
+        taxAmount = Math.round((taxableBase * taxRate) / 100);
+        serviceTaxableBase = lineTotal;
+        grandTotal = Math.max(0, taxableBase + platformFee + taxAmount);
+      } else {
+        // Inclusive: matches existing customer app calculation
+        const taxablePortion = Math.max(0, lineTotal);
+        taxAmount = taxRate > 0 ? Math.round((taxablePortion * taxRate) / (100 + taxRate)) : 0;
+        serviceTaxableBase = Math.max(0, taxablePortion - taxAmount);
+        grandTotal = netBeforeTaxRule;
+      }
+
+      return {
+        qty,
+        unitPrice,
+        lineTotal,
+        serviceTaxableBase,
+        platformFee,
+        discount,
+        taxRate,
+        taxAmount,
+        subtotal: grossBeforeDiscount,
+        grandTotal
+      };
+    }
+
+    function resolveBillDataFromBooking(booking, tpl) {
+      const ov = (booking && booking.invoiceOverride) ? booking.invoiceOverride : {};
+      const qty = Number(ov.quantity) || 1;
+      const hasCustomPrice = typeof ov.unitPrice === 'number' && !isNaN(ov.unitPrice);
+      const rawBookingTotal = Number(booking?.price) || 599;
+      const pFee = typeof ov.platformFee === 'number' ? ov.platformFee : (Number(tpl.platformFee) || 0);
+      const disc = typeof ov.discount === 'number' ? ov.discount : (Number(booking?.discountAmount) || 0);
+
+      // Derive unit price cleanly from booking.price when no override exists
+      const derivedUnitPrice = hasCustomPrice
+        ? ov.unitPrice
+        : Math.max(0, rawBookingTotal - pFee + disc);
+
+      const taxRate = typeof ov.taxRate === 'number' ? ov.taxRate : (Number(tpl.taxRate) ?? 18);
+      const serviceName = ov.serviceName || booking?.subServiceName || booking?.serviceCategory || tpl.defaultServiceName;
+      const serviceDescription = ov.serviceDescription || tpl.defaultServiceDescription || 'Professional execution by verified partner';
+      const invoiceNumber = ov.invoiceNumber || booking?.invoiceNumber || formatInvoiceNumFromTemplate(booking?.id || 'SAMPLE01', booking?.serviceCategory, tpl);
+      const paymentStatus = ov.paymentStatus || booking?.paymentStatus || tpl.defaultPaymentStatus || 'PAID ONLINE';
+      const paymentMethod = ov.paymentMethod || booking?.paymentMethod || tpl.defaultPaymentMethod || 'UPI / Online';
+
+      let dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      if (booking?.scheduledAt) {
+        const d = new Date(booking.scheduledAt);
+        dateStr = !isNaN(d.getTime())
+          ? d.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : String(booking.scheduledAt);
+      }
+
+      return {
+        bookingId: booking?.id || 'SAMPLE01',
+        invoiceNumber,
+        invoiceDate: dateStr,
+        customerName: booking?.customerName || 'Mr. Gobinath',
+        customerOrg: booking?.customerOrg || booking?.organization || 'StartupTN',
+        customerPhone: booking?.customerPhone || booking?.phone || '+91 7010128714',
+        customerAddress: booking?.address || '17, Velnagar First Cross, Salem, Tamil Nadu 636302',
+        vendorName: booking?.vendorName || 'Maharishi (Verified Partner)',
+        vendorCategory: booking?.serviceCategory || 'RO Service',
+        serviceName,
+        serviceDescription,
+        quantity: qty,
+        unitLabel: tpl.defaultUnitLabel || 'JOBS',
+        unitPrice: derivedUnitPrice,
+        platformFee: pFee,
+        discount: disc,
+        taxRate,
+        paymentStatus,
+        paymentMethod,
+        additionalNotes: ov.additionalNotes != null ? ov.additionalNotes : tpl.additionalNotes,
+        termsAndConditions: ov.termsAndConditions != null ? ov.termsAndConditions : tpl.termsAndConditions,
+        beforePhoto: booking?.beforePhoto || null,
+        afterPhoto: booking?.afterPhoto || null
+      };
+    }
+
+    function resolveSampleBillData(tpl) {
+      const nowStr = new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return {
+        bookingId: 'UH99999ABC',
+        invoiceNumber: formatInvoiceNumFromTemplate('UH99999ABC', 'RO', tpl),
+        invoiceDate: nowStr,
+        customerName: 'Mr. Gobinath',
+        customerOrg: 'StartupTN',
+        customerPhone: '+91 7010128714',
+        customerAddress: '17, VELNAGAR FIRST CROSS, Salem, TAMIL NADU, 636302',
+        vendorName: 'Maharishi',
+        vendorCategory: 'RO Service',
+        serviceName: tpl.defaultServiceName || 'RO Water Purifier Filter Change',
+        serviceDescription: tpl.defaultServiceDescription || 'Professional execution by verified partner',
+        quantity: Number(tpl.defaultQuantity) || 1,
+        unitLabel: tpl.defaultUnitLabel || 'JOBS',
+        unitPrice: Number(tpl.defaultUnitPrice) || 0,
+        platformFee: Number(tpl.platformFee) || 0,
+        discount: Number(tpl.defaultDiscount) || 0,
+        taxRate: Number(tpl.taxRate) ?? 18,
+        paymentStatus: tpl.defaultPaymentStatus || 'PAID ONLINE',
+        paymentMethod: tpl.defaultPaymentMethod || 'UPI / Online',
+        additionalNotes: tpl.additionalNotes || '',
+        termsAndConditions: tpl.termsAndConditions || '',
+        beforePhoto: null,
+        afterPhoto: null
+      };
+    }
+
+    function buildInvoiceDocumentHtml(billData, tpl) {
+      const sec = tpl.sections || DEFAULT_BILL_TEMPLATE.sections;
+      const calc = computeBillTotals(billData, tpl);
+      const primary = /^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor || '') ? tpl.primaryColor : '#059669';
+      const secondary = /^#[0-9A-Fa-f]{6}$/.test(tpl.secondaryColor || '') ? tpl.secondaryColor : '#0f172a';
+      const fontMap = {
+        sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+        modern: "'Plus Jakarta Sans', 'Segoe UI', Roboto, sans-serif",
+        serif: "Georgia, 'Times New Roman', Times, serif",
+        mono: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace"
+      };
+      const fontFamily = fontMap[tpl.fontStyle] || fontMap.sans;
+      const baseSize = tpl.fontSize === 'small' ? '10.5px' : (tpl.fontSize === 'large' ? '12.5px' : '11.5px');
+      const logoPx = tpl.logoSize === 'sm' ? 36 : (tpl.logoSize === 'lg' ? 64 : 48);
+      const isModern = tpl.invoiceLayout === 'modern';
+      const isCompact = tpl.invoiceLayout === 'compact';
+      const padBody = isCompact ? '20px 24px' : '28px 32px';
+
+      // Resolve relative logo.jpg to current origin for iframe srcdoc / print window
+      let resolvedLogo = tpl.logoUrl || '';
+      if (resolvedLogo && !resolvedLogo.startsWith('http') && !resolvedLogo.startsWith('data:') && !resolvedLogo.startsWith('/')) {
+        try {
+          resolvedLogo = new URL(resolvedLogo, window.location.href).href;
+        } catch (_) {}
+      }
+
+      const logoHtml = (sec.showLogo && resolvedLogo)
+        ? `<img src="${escapeBillHtml(resolvedLogo)}" alt="Logo" style="width:${logoPx}px; height:${logoPx}px; object-fit:contain; border-radius:${isModern ? '10px' : '6px'}; border:1px solid #e2e8f0; background:#fff; padding:2px;" onerror="this.style.display='none'">`
+        : '';
+
+      const addrHtml = escapeBillHtml(tpl.companyAddress || '').replace(/\n/g, '<br/>');
+      const notesLines = String(billData.additionalNotes || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const termsLines = String(billData.termsAndConditions || '').split('\n').map(l => l.trim()).filter(Boolean);
+
+      const headerBannerStyle = tpl.headerLayout === 'banner'
+        ? `background:${primary}; color:#ffffff; padding:16px 20px; border-radius:${isModern ? '12px' : '6px'}; margin-bottom:14px;`
+        : `border-bottom:2px solid ${primary}; padding-bottom:14px; margin-bottom:14px;`;
+
+      const isBanner = tpl.headerLayout === 'banner';
+      const isCentered = tpl.headerLayout === 'centered';
+
+      const headerHtml = isCentered ? `
+        <div style="text-align:center; ${headerBannerStyle}">
+          ${logoHtml ? `<div style="margin-bottom:8px;">${logoHtml}</div>` : ''}
+          <h1 style="margin:0; font-size:21px; font-weight:900; color:${isBanner ? '#fff' : secondary}; letter-spacing:0.4px;">${escapeBillHtml(tpl.companyName)}</h1>
+          ${tpl.legalEntity ? `<div style="font-size:10px; font-weight:800; color:${isBanner ? 'rgba(255,255,255,0.9)' : primary}; margin-top:2px; letter-spacing:0.6px;">${escapeBillHtml(tpl.legalEntity)}</div>` : ''}
+          ${(sec.showBillHeader && tpl.billHeaderText) ? `<div style="font-size:10.5px; color:${isBanner ? 'rgba(255,255,255,0.85)' : '#64748b'}; margin-top:3px;">${escapeBillHtml(tpl.billHeaderText)}</div>` : ''}
+          <div style="font-size:10.5px; color:${isBanner ? 'rgba(255,255,255,0.9)' : '#475569'}; margin-top:6px;">${addrHtml}</div>
+          <div style="font-size:10.5px; margin-top:4px; color:${isBanner ? '#fff' : '#334155'};">
+            ${tpl.contactPhone ? `Mobile: <strong>${escapeBillHtml(tpl.contactPhone)}</strong>` : ''}
+            ${(tpl.contactPhone && tpl.contactEmail) ? ' &nbsp;•&nbsp; ' : ''}
+            ${tpl.contactEmail ? `Email: <strong>${escapeBillHtml(tpl.contactEmail)}</strong>` : ''}
+            ${tpl.website ? ` &nbsp;•&nbsp; ${escapeBillHtml(tpl.website)}` : ''}
+          </div>
+          ${sec.showTaxDetails ? `<div style="margin-top:6px; font-size:10px; font-weight:700; color:${isBanner ? '#fff' : '#475569'};">${tpl.gstNumber ? `GSTIN: ${escapeBillHtml(tpl.gstNumber)}` : ''}${(tpl.gstNumber && tpl.panNumber) ? ' • ' : ''}${tpl.panNumber ? `PAN: ${escapeBillHtml(tpl.panNumber)}` : ''}${(tpl.hsnSacCode) ? ` • HSN/SAC: ${escapeBillHtml(tpl.hsnSacCode)}` : ''}</div>` : ''}
+          ${sec.showPaymentBadge ? `<div style="margin-top:8px;"><span style="display:inline-block; background:${isBanner ? 'rgba(255,255,255,0.2)' : '#ecfdf5'}; color:${isBanner ? '#fff' : primary}; border:1px solid ${isBanner ? 'rgba(255,255,255,0.4)' : primary}; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:800;">✓ ${escapeBillHtml(billData.paymentStatus)} (${escapeBillHtml(billData.paymentMethod)})</span></div>` : ''}
+        </div>
+      ` : `
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; ${headerBannerStyle}">
+          <div style="display:flex; gap:12px; align-items:flex-start; flex:1;">
+            ${logoHtml}
+            <div>
+              <h1 style="margin:0; font-size:20px; font-weight:900; color:${isBanner ? '#fff' : secondary}; letter-spacing:0.3px;">${escapeBillHtml(tpl.companyName)}</h1>
+              ${(sec.showBillHeader && tpl.billHeaderText) ? `<div style="font-size:10.5px; color:${isBanner ? 'rgba(255,255,255,0.88)' : primary}; font-weight:700; margin-top:2px;">${escapeBillHtml(tpl.billHeaderText)}</div>` : ''}
+              ${sec.showTaxDetails && (tpl.gstNumber || tpl.panNumber) ? `<div style="font-size:9.5px; font-weight:700; color:${isBanner ? 'rgba(255,255,255,0.85)' : '#475569'}; margin-top:4px;">${tpl.gstNumber ? `GSTIN: ${escapeBillHtml(tpl.gstNumber)}` : ''}${(tpl.gstNumber && tpl.panNumber) ? ' &nbsp;•&nbsp; ' : ''}${tpl.panNumber ? `PAN: ${escapeBillHtml(tpl.panNumber)}` : ''}${tpl.hsnSacCode ? ` &nbsp;•&nbsp; HSN: ${escapeBillHtml(tpl.hsnSacCode)}` : ''}</div>` : ''}
+              <div style="font-size:10.5px; color:${isBanner ? 'rgba(255,255,255,0.9)' : '#475569'}; margin-top:4px; line-height:1.4;">${addrHtml}</div>
+              <div style="font-size:10.5px; color:${isBanner ? '#fff' : '#334155'}; margin-top:4px;">
+                ${tpl.contactPhone ? `Mobile: <strong>${escapeBillHtml(tpl.contactPhone)}</strong>` : ''}
+                ${(tpl.contactPhone && tpl.contactEmail) ? ' &nbsp;•&nbsp; ' : ''}
+                ${tpl.contactEmail ? `Email: <strong>${escapeBillHtml(tpl.contactEmail)}</strong>` : ''}
+              </div>
+              ${tpl.website ? `<div style="font-size:10px; font-weight:700; color:${isBanner ? 'rgba(255,255,255,0.85)' : primary}; margin-top:2px;">Website: ${escapeBillHtml(tpl.website)}</div>` : ''}
+            </div>
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            ${tpl.legalEntity ? `<div style="display:inline-block; background:${isBanner ? 'rgba(255,255,255,0.18)' : '#f1f5f9'}; color:${isBanner ? '#fff' : secondary}; border:1px solid ${isBanner ? 'rgba(255,255,255,0.35)' : '#cbd5e1'}; padding:4px 10px; border-radius:6px; font-size:10px; font-weight:800;">${escapeBillHtml(tpl.legalEntity)}</div><br/>` : ''}
+            ${sec.showPaymentBadge ? `<div style="display:inline-block; margin-top:6px; background:${isBanner ? '#ffffff' : '#ecfdf5'}; color:${primary}; border:1px solid ${primary}; padding:3px 10px; border-radius:20px; font-size:10px; font-weight:800;">✓ ${escapeBillHtml(billData.paymentStatus)}</div><div style="font-size:9.5px; color:${isBanner ? 'rgba(255,255,255,0.85)' : '#64748b'}; margin-top:3px; font-weight:600;">via ${escapeBillHtml(billData.paymentMethod)}</div>` : ''}
+          </div>
+        </div>
+      `;
+
+      const footerHtml = !sec.showFooter ? '' : (
+        tpl.footerLayout === 'minimal' ? `
+          <div style="border-top:1px solid #cbd5e1; padding-top:8px; margin-top:14px; display:flex; justify-content:space-between; font-size:9.5px; color:#64748b;">
+            <span>${escapeBillHtml(tpl.companyName)} • ${escapeBillHtml(tpl.billFooterText)}</span>
+            <span>${escapeBillHtml(billData.invoiceNumber)}</span>
+          </div>
+        ` : (tpl.footerLayout === 'split' ? `
+          <div style="border-top:1px solid #cbd5e1; padding-top:10px; margin-top:14px; display:flex; justify-content:space-between; gap:16px; font-size:9.5px; color:#64748b; line-height:1.45;">
+            <div>
+              <strong style="color:${secondary};">${escapeBillHtml(tpl.companyName)}</strong> ${tpl.legalEntity ? `(${escapeBillHtml(tpl.legalEntity)})` : ''}<br/>
+              ${sec.showTaxDetails && tpl.gstNumber ? `GSTIN: ${escapeBillHtml(tpl.gstNumber)} • ` : ''}${tpl.contactPhone ? `Ph: ${escapeBillHtml(tpl.contactPhone)}` : ''}
+            </div>
+            <div style="text-align:right;">
+              ${escapeBillHtml(tpl.billFooterText)}<br/>
+              <span>${escapeBillHtml(tpl.website || '')}</span>
+            </div>
+          </div>
+        ` : `
+          <div style="border-top:1px solid #cbd5e1; padding-top:10px; margin-top:14px; text-align:center; font-size:10px; color:#64748b; line-height:1.45;">
+            <strong style="color:${secondary};">${escapeBillHtml(tpl.companyName)}</strong>${tpl.legalEntity ? ` (${escapeBillHtml(tpl.legalEntity)})` : ''}
+            ${sec.showTaxDetails && (tpl.panNumber || tpl.gstNumber || tpl.hsnSacCode) ? ` • ${tpl.panNumber ? 'PAN: ' + escapeBillHtml(tpl.panNumber) : ''}${tpl.gstNumber ? ' • GSTIN: ' + escapeBillHtml(tpl.gstNumber) : ''}${tpl.hsnSacCode ? ' • HSN/SAC: ' + escapeBillHtml(tpl.hsnSacCode) : ''}` : ''}<br/>
+            ${tpl.contactPhone ? `Mobile: ${escapeBillHtml(tpl.contactPhone)}` : ''}${tpl.contactEmail ? ` • Email: ${escapeBillHtml(tpl.contactEmail)}` : ''}${tpl.website ? ` • ${escapeBillHtml(tpl.website)}` : ''}
+            ${tpl.billFooterText ? `<div style="margin-top:4px; font-size:9.5px; color:#94a3b8;">${escapeBillHtml(tpl.billFooterText)}</div>` : ''}
+          </div>
+        `)
+      );
+
+      let rowIdx = 1;
+      const itemRows = [
+        `<tr>
+          <td>${rowIdx++}</td>
+          <td>
+            <strong>${escapeBillHtml(billData.serviceName)}</strong><br/>
+            <span style="font-size:0.9em; color:#64748b;">${escapeBillHtml(billData.serviceDescription)}</span>
+          </td>
+          <td style="text-align:right;">₹${calc.unitPrice.toFixed(2)}</td>
+          <td style="text-align:center;">${calc.qty} ${escapeBillHtml(billData.unitLabel || 'JOBS')}</td>
+          <td style="text-align:right; font-weight:700;">₹${calc.lineTotal.toFixed(2)}</td>
+        </tr>`
+      ];
+
+      if (sec.showPlatformFee && calc.platformFee > 0) {
+        itemRows.push(`<tr>
+          <td>${rowIdx++}</td>
+          <td>Platform &amp; Safety Convenience Fee</td>
+          <td style="text-align:right;">₹${calc.platformFee.toFixed(2)}</td>
+          <td style="text-align:center;">1</td>
+          <td style="text-align:right;">₹${calc.platformFee.toFixed(2)}</td>
+        </tr>`);
+      }
+
+      if (sec.showTaxDetails && calc.taxRate > 0) {
+        itemRows.push(`<tr>
+          <td>${rowIdx++}</td>
+          <td>Applicable Taxes (${escapeBillHtml(tpl.taxLabel || 'GST')} ${calc.taxRate}% ${tpl.taxMode === 'exclusive' ? 'Extra' : 'Incl.'})</td>
+          <td style="text-align:right;">₹${calc.taxAmount.toFixed(2)}</td>
+          <td style="text-align:center;">1</td>
+          <td style="text-align:right;">₹${calc.taxAmount.toFixed(2)}</td>
+        </tr>`);
+      }
+
+      if (sec.showDiscountRow && calc.discount > 0) {
+        itemRows.push(`<tr style="color:${primary};">
+          <td>${rowIdx++}</td>
+          <td><strong>Discount Applied</strong></td>
+          <td style="text-align:right;">-₹${calc.discount.toFixed(2)}</td>
+          <td style="text-align:center;">1</td>
+          <td style="text-align:right; font-weight:700;">-₹${calc.discount.toFixed(2)}</td>
+        </tr>`);
+      }
+
+      const cardStyle = isModern
+        ? `flex:1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 13px; border-top:3px solid ${primary};`
+        : `flex:1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px;`;
+
+      return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>${escapeBillHtml(tpl.companyName)} - ${escapeBillHtml(billData.invoiceNumber)}</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: ${fontFamily};
+    margin: 0;
+    padding: ${padBody};
+    color: ${secondary};
+    background: #ffffff;
+    font-size: ${baseSize};
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .top-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .doc-title { font-size:12px; font-weight:800; letter-spacing:2px; color:${primary}; text-transform:uppercase; }
+  .rec-tag { font-size:9.5px; font-weight:700; letter-spacing:1.2px; color:#64748b; text-transform:uppercase; }
+  .meta-bar {
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    background:${isModern ? '#f0fdf4' : '#f1f5f9'};
+    border:1px solid ${isModern ? primary + '40' : '#cbd5e1'};
+    border-radius:${isModern ? '10px' : '6px'};
+    padding:8px 12px; margin-bottom:12px; font-size:10.8px;
+  }
+  .grid-2 { display:flex; gap:12px; margin-bottom:14px; }
+  .c-title { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:0.6px; color:#64748b; margin-bottom:4px; }
+  table.items { width:100%; border-collapse:collapse; margin-bottom:12px; }
+  table.items th {
+    background:${isModern ? primary : secondary};
+    color:#ffffff;
+    padding:8px 10px;
+    font-size:10.5px;
+    font-weight:700;
+    text-align:left;
+  }
+  table.items td {
+    padding:${isCompact ? '6px 8px' : '9px 10px'};
+    border-bottom:1px solid #e2e8f0;
+    vertical-align:top;
+  }
+  .totals-box {
+    border:1.5px solid ${primary};
+    background:${isModern ? '#f8fafc' : '#ffffff'};
+    border-radius:${isModern ? '10px' : '6px'};
+    padding:10px 14px;
+    margin-bottom:14px;
+  }
+  .totals-grid { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; }
+  .grand-amt { font-size:17px; font-weight:900; color:${primary}; }
+  .stamp-circle {
+    width:72px; height:72px; border:2px dashed ${primary}; border-radius:50%;
+    margin:6px auto 0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    transform:rotate(-6deg); background:${primary}10;
+  }
+</style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="doc-title">${escapeBillHtml(tpl.invoiceTitle || 'TAX INVOICE')}</div>
+    ${tpl.recipientTag ? `<div class="rec-tag">${escapeBillHtml(tpl.recipientTag)}</div>` : '<div></div>'}
+  </div>
+
+  ${headerHtml}
+
+  <div class="meta-bar">
+    <div><strong>Invoice #:</strong> ${escapeBillHtml(billData.invoiceNumber)}</div>
+    <div><strong>Invoice Date:</strong> ${escapeBillHtml(billData.invoiceDate)}</div>
+    <div><strong>Payment:</strong> ${escapeBillHtml(billData.paymentStatus)} (${escapeBillHtml(billData.paymentMethod)})</div>
+  </div>
+
+  <div class="grid-2">
+    <div style="${cardStyle}">
+      <div class="c-title">Billed To (Customer)</div>
+      <div style="font-size:12.5px; font-weight:800; color:${secondary};">${escapeBillHtml(billData.customerName)}</div>
+      ${(sec.showCustomerOrg && billData.customerOrg) ? `<div style="font-weight:700; color:${primary}; margin-top:2px;">${escapeBillHtml(billData.customerOrg)}</div>` : ''}
+      <div style="margin-top:2px;"><strong>Ph:</strong> ${escapeBillHtml(billData.customerPhone)}</div>
+      <div style="color:#475569; margin-top:2px;">${escapeBillHtml(billData.customerAddress)}</div>
+    </div>
+    ${sec.showVendorDetails ? `
+    <div style="${cardStyle}">
+      <div class="c-title">Service Partner &amp; Execution</div>
+      <div style="font-size:12.5px; font-weight:800; color:${secondary};">${escapeBillHtml(billData.vendorName)}</div>
+      <div style="margin-top:2px;"><strong>Category:</strong> ${escapeBillHtml(billData.vendorCategory)}</div>
+      <div style="color:${primary}; font-weight:700; margin-top:2px;">✓ Verified &amp; Background Checked</div>
+      <div style="margin-top:2px;"><strong>Service Date:</strong> ${escapeBillHtml(billData.invoiceDate)}</div>
+    </div>` : ''}
+  </div>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:6%;">#</th>
+        <th style="width:48%;">Item / Service Description</th>
+        <th style="width:16%; text-align:right;">Rate</th>
+        <th style="width:12%; text-align:center;">Qty</th>
+        <th style="width:18%; text-align:right;">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${itemRows.join('')}
+    </tbody>
+  </table>
+
+  <div class="totals-box">
+    <div class="totals-grid">
+      <div style="font-size:10.5px; color:#475569; line-height:1.55;">
+        <div><strong>Subtotal:</strong> ₹${calc.subtotal.toFixed(2)}</div>
+        ${sec.showDiscountRow && calc.discount > 0 ? `<div style="color:${primary};"><strong>Discount:</strong> -₹${calc.discount.toFixed(2)}</div>` : ''}
+        ${sec.showTaxDetails ? `<div><strong>${escapeBillHtml(tpl.taxLabel || 'GST')} (${calc.taxRate}%):</strong> ₹${calc.taxAmount.toFixed(2)}</div>` : ''}
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">Grand Total</div>
+        <div class="grand-amt">₹${calc.grandTotal.toFixed(2)}</div>
+      </div>
+    </div>
+    ${sec.showAmountInWords ? `<div style="margin-top:7px; padding-top:6px; border-top:1px dashed #cbd5e1; font-size:10.5px;"><strong>Amount in words:</strong> ${escapeBillHtml(numberToWordsINR(calc.grandTotal))}</div>` : ''}
+  </div>
+
+  ${(sec.showBankDetails || sec.showSignatureStamp) ? `
+  <div style="display:flex; justify-content:space-between; gap:16px; margin-bottom:12px; align-items:flex-end;">
+    ${sec.showBankDetails ? `
+    <div style="flex:1; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:9px 12px; font-size:10.3px;">
+      <div class="c-title">Bank &amp; Settlement Details</div>
+      <div><strong>Bank:</strong> ${escapeBillHtml(tpl.bankName)} &nbsp;|&nbsp; <strong>Branch:</strong> ${escapeBillHtml(tpl.bankBranch)}</div>
+      <div><strong>Account #:</strong> ${escapeBillHtml(tpl.bankAccount)} &nbsp;|&nbsp; <strong>IFSC:</strong> ${escapeBillHtml(tpl.bankIfsc)}</div>
+      ${tpl.legalEntity ? `<div><strong>Entity:</strong> ${escapeBillHtml(tpl.legalEntity)}</div>` : ''}
+    </div>` : '<div></div>'}
+    ${sec.showSignatureStamp ? `
+    <div style="width:170px; text-align:center; flex-shrink:0;">
+      <div style="font-size:10px; font-weight:800; color:${secondary};">For ${escapeBillHtml(tpl.companyName)}</div>
+      <div class="stamp-circle">
+        <div style="font-size:7px; font-weight:900; color:${primary};">VERIFIED</div>
+        <div style="font-family:cursive; font-size:12px; color:${secondary};">Authorized</div>
+        <div style="font-size:6px; font-weight:700; color:#64748b;">DIGITAL STAMP</div>
+      </div>
+      <div style="font-size:10px; font-weight:700; color:#475569; margin-top:4px;">${escapeBillHtml(tpl.signatoryName || 'Authorized Signatory')}</div>
+    </div>` : ''}
+  </div>` : ''}
+
+  ${(sec.showNotes && notesLines.length > 0) ? `
+  <div style="background:#f1f5f9; border-left:3px solid ${primary}; padding:8px 11px; border-radius:4px; margin-bottom:10px; font-size:10.5px;">
+    <div style="font-weight:800; color:${secondary}; margin-bottom:2px;">Notes:</div>
+    ${notesLines.map(l => `<div>${escapeBillHtml(l)}</div>`).join('')}
+  </div>` : ''}
+
+  ${(sec.showTerms && termsLines.length > 0) ? `
+  <div style="border:1px solid #e2e8f0; border-radius:6px; padding:9px 12px; margin-bottom:10px; font-size:10px; color:#475569;">
+    <div style="font-weight:800; color:${secondary}; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px;">Terms &amp; Conditions</div>
+    ${termsLines.map(l => `<div>• ${escapeBillHtml(l)}</div>`).join('')}
+  </div>` : ''}
+
+  ${(sec.showProofPhotos && (billData.beforePhoto || billData.afterPhoto)) ? `
+  <div style="border-top:1px solid #e2e8f0; padding-top:10px; margin-bottom:10px;">
+    <div class="c-title">Verified Service Proof Photos</div>
+    <div style="display:flex; gap:10px;">
+      ${billData.beforePhoto ? `<div style="flex:1; text-align:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:6px;"><div style="font-size:9px; font-weight:800; color:#475569; margin-bottom:4px;">BEFORE SERVICE</div><img src="${escapeBillHtml(billData.beforePhoto)}" style="width:100%; max-height:110px; object-fit:cover; border-radius:4px;"/></div>` : ''}
+      ${billData.afterPhoto ? `<div style="flex:1; text-align:center; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px;"><div style="font-size:9px; font-weight:800; color:#15803d; margin-bottom:4px;">AFTER SERVICE</div><img src="${escapeBillHtml(billData.afterPhoto)}" style="width:100%; max-height:110px; object-fit:cover; border-radius:4px;"/></div>` : ''}
+    </div>
+  </div>` : ''}
+
+  ${footerHtml}
+</body>
+</html>`;
+    }
+
+    function setBillTemplateStatus(isDirty, alertMsg, isError) {
+      _billTemplateDirty = isDirty;
+      const unsavedEl = document.getElementById('billUnsavedBadge');
+      const savedEl = document.getElementById('billSavedBadge');
+      if (unsavedEl) unsavedEl.style.display = isDirty ? 'inline-flex' : 'none';
+      if (savedEl) savedEl.style.display = isDirty ? 'none' : 'inline-flex';
+
+      const alertBox = document.getElementById('billTemplateAlertBox');
+      if (alertBox) {
+        if (alertMsg) {
+          alertBox.style.display = 'block';
+          alertBox.style.background = isError ? '#fef2f2' : '#ecfdf5';
+          alertBox.style.border = '1px solid ' + (isError ? '#fecaca' : '#a7f3d0');
+          alertBox.style.color = isError ? '#b91c1c' : '#065f46';
+          alertBox.textContent = alertMsg;
+        } else {
+          alertBox.style.display = 'none';
+        }
+      }
+    }
+
+    function populateBillEditorForm(tpl) {
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+      const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+
+      setVal('bt_companyName', tpl.companyName);
+      setVal('bt_legalEntity', tpl.legalEntity);
+      setVal('bt_logoUrl', tpl.logoUrl);
+      setVal('bt_companyAddress', tpl.companyAddress);
+      setVal('bt_contactPhone', tpl.contactPhone);
+      setVal('bt_contactEmail', tpl.contactEmail);
+      setVal('bt_website', tpl.website);
+      setVal('bt_invoiceTitle', tpl.invoiceTitle);
+      setVal('bt_recipientTag', tpl.recipientTag);
+      setVal('bt_invoiceNumberFormat', tpl.invoiceNumberFormat);
+      setVal('bt_billHeaderText', tpl.billHeaderText);
+      setVal('bt_billFooterText', tpl.billFooterText);
+
+      setVal('bt_taxLabel', tpl.taxLabel);
+      setVal('bt_taxRate', tpl.taxRate);
+      setVal('bt_taxMode', tpl.taxMode);
+      setVal('bt_gstNumber', tpl.gstNumber);
+      setVal('bt_panNumber', tpl.panNumber);
+      setVal('bt_hsnSacCode', tpl.hsnSacCode);
+      setVal('bt_platformFee', tpl.platformFee);
+      setVal('bt_defaultServiceName', tpl.defaultServiceName);
+      setVal('bt_defaultServiceDescription', tpl.defaultServiceDescription);
+      setVal('bt_defaultQuantity', tpl.defaultQuantity);
+      setVal('bt_defaultUnitLabel', tpl.defaultUnitLabel);
+      setVal('bt_defaultUnitPrice', tpl.defaultUnitPrice);
+      setVal('bt_defaultDiscount', tpl.defaultDiscount);
+      setVal('bt_defaultPaymentStatus', tpl.defaultPaymentStatus);
+      setVal('bt_defaultPaymentMethod', tpl.defaultPaymentMethod);
+      setVal('bt_bankName', tpl.bankName);
+      setVal('bt_bankAccount', tpl.bankAccount);
+      setVal('bt_bankIfsc', tpl.bankIfsc);
+      setVal('bt_bankBranch', tpl.bankBranch);
+      setVal('bt_signatoryName', tpl.signatoryName);
+
+      setVal('bt_primaryColor', tpl.primaryColor);
+      setVal('bt_primaryColorPicker', tpl.primaryColor);
+      setVal('bt_secondaryColor', tpl.secondaryColor);
+      setVal('bt_secondaryColorPicker', tpl.secondaryColor);
+      setVal('bt_fontStyle', tpl.fontStyle);
+      setVal('bt_fontSize', tpl.fontSize);
+      setVal('bt_invoiceLayout', tpl.invoiceLayout);
+      setVal('bt_headerLayout', tpl.headerLayout);
+      setVal('bt_footerLayout', tpl.footerLayout);
+      setVal('bt_logoSize', tpl.logoSize);
+
+      setVal('bt_additionalNotes', tpl.additionalNotes);
+      setVal('bt_termsAndConditions', tpl.termsAndConditions);
+
+      const sec = tpl.sections || {};
+      Object.keys(DEFAULT_BILL_TEMPLATE.sections).forEach((k) => {
+        setChk('bt_' + k, sec[k] !== false);
+      });
+
+      updateBillLogoPreviewUi(tpl.logoUrl);
+    }
+
+    function readBillEditorForm() {
+      const getVal = (id, fb = '') => { const el = document.getElementById(id); return el ? el.value : fb; };
+      const getNum = (id, fb = 0) => { const n = Number(getVal(id, fb)); return isNaN(n) ? fb : n; };
+      const getChk = (id) => { const el = document.getElementById(id); return el ? Boolean(el.checked) : true; };
+
+      const sections = {};
+      Object.keys(DEFAULT_BILL_TEMPLATE.sections).forEach((k) => {
+        sections[k] = getChk('bt_' + k);
+      });
+
+      return {
+        companyName: getVal('bt_companyName').trim(),
+        legalEntity: getVal('bt_legalEntity').trim(),
+        logoUrl: getVal('bt_logoUrl').trim(),
+        logoSize: getVal('bt_logoSize', 'md'),
+        companyAddress: getVal('bt_companyAddress').trim(),
+        contactPhone: getVal('bt_contactPhone').trim(),
+        contactEmail: getVal('bt_contactEmail').trim(),
+        website: getVal('bt_website').trim(),
+        invoiceTitle: getVal('bt_invoiceTitle').trim(),
+        recipientTag: getVal('bt_recipientTag').trim(),
+        invoiceNumberFormat: getVal('bt_invoiceNumberFormat').trim() || 'INV-UH-{ID}',
+        billHeaderText: getVal('bt_billHeaderText').trim(),
+        billFooterText: getVal('bt_billFooterText').trim(),
+        taxLabel: getVal('bt_taxLabel').trim() || 'GST',
+        taxRate: getNum('bt_taxRate', 18),
+        taxMode: getVal('bt_taxMode', 'inclusive'),
+        gstNumber: getVal('bt_gstNumber').trim(),
+        panNumber: getVal('bt_panNumber').trim(),
+        hsnSacCode: getVal('bt_hsnSacCode').trim(),
+        platformFee: getNum('bt_platformFee', 0),
+        defaultServiceName: getVal('bt_defaultServiceName').trim(),
+        defaultServiceDescription: getVal('bt_defaultServiceDescription').trim(),
+        defaultQuantity: Math.max(1, Math.round(getNum('bt_defaultQuantity', 1))),
+        defaultUnitLabel: getVal('bt_defaultUnitLabel').trim() || 'JOBS',
+        defaultUnitPrice: getNum('bt_defaultUnitPrice', 0),
+        defaultDiscount: getNum('bt_defaultDiscount', 0),
+        defaultPaymentStatus: getVal('bt_defaultPaymentStatus', 'PAID ONLINE'),
+        defaultPaymentMethod: getVal('bt_defaultPaymentMethod', 'UPI / Online'),
+        bankName: getVal('bt_bankName').trim(),
+        bankAccount: getVal('bt_bankAccount').trim(),
+        bankIfsc: getVal('bt_bankIfsc').trim(),
+        bankBranch: getVal('bt_bankBranch').trim(),
+        signatoryName: getVal('bt_signatoryName').trim(),
+        primaryColor: getVal('bt_primaryColor', '#059669').trim(),
+        secondaryColor: getVal('bt_secondaryColor', '#0f172a').trim(),
+        fontStyle: getVal('bt_fontStyle', 'sans'),
+        fontSize: getVal('bt_fontSize', 'medium'),
+        invoiceLayout: getVal('bt_invoiceLayout', 'classic'),
+        headerLayout: getVal('bt_headerLayout', 'split'),
+        footerLayout: getVal('bt_footerLayout', 'centered'),
+        additionalNotes: getVal('bt_additionalNotes'),
+        termsAndConditions: getVal('bt_termsAndConditions'),
+        sections
+      };
+    }
+
+    function updateBillLogoPreviewUi(logoUrl) {
+      const img = document.getElementById('bt_logoPreviewImg');
+      if (!img) return;
+      if (logoUrl) {
+        img.src = logoUrl;
+        img.style.display = 'block';
+      } else {
+        img.style.display = 'none';
+      }
+    }
+
+    function updateLiveCalculationDisplay(tpl) {
+      const sample = resolveSampleBillData(tpl);
+      const calc = computeBillTotals(sample, tpl);
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setTxt('bt_calcSubtotal', '₹' + calc.subtotal.toFixed(2));
+      setTxt('bt_calcDiscount', '-₹' + calc.discount.toFixed(2));
+      setTxt('bt_calcTax', '₹' + calc.taxAmount.toFixed(2));
+      setTxt('bt_calcTotal', '₹' + calc.grandTotal.toFixed(2));
+      setTxt('bt_invoiceFmtPreview', formatInvoiceNumFromTemplate('UH99999ABC', 'RO', tpl));
+    }
+
+    function getPreviewBookingSelection() {
+      const sel = document.getElementById('billPreviewBookingSelect');
+      if (!sel || sel.value === '__sample__') return null;
+      return (_allBookings || []).find(b => b.id === sel.value) || null;
+    }
+
+    window.renderLiveBillPreview = function() {
+      const frame = document.getElementById('billTemplatePreviewFrame');
+      if (!frame) return;
+      const booking = getPreviewBookingSelection();
+      const billData = booking
+        ? resolveBillDataFromBooking(booking, _draftBillTemplate)
+        : resolveSampleBillData(_draftBillTemplate);
+      const html = buildInvoiceDocumentHtml(billData, _draftBillTemplate);
+      frame.srcdoc = html;
+      updateLiveCalculationDisplay(_draftBillTemplate);
+      updateBillPreviewScale();
+    };
+
+    window.updateBillPreviewScale = function() {
+      const vp = document.getElementById('billPreviewViewport');
+      const wrap = document.getElementById('billPreviewScaleWrap');
+      const sel = document.getElementById('billPreviewZoomSelect');
+      if (!vp || !wrap) return;
+      const mode = sel ? sel.value : 'fit';
+      let scale = 1;
+      if (mode === 'fit') {
+        const avail = Math.max(300, vp.clientWidth - 40);
+        scale = Math.min(1, avail / 794);
+      } else {
+        scale = Number(mode) || 0.75;
+      }
+      wrap.style.transform = `scale(${scale.toFixed(3)})`;
+      wrap.style.width = '794px';
+      wrap.style.height = Math.round(1123 * scale) + 'px';
+    };
+
+    window.onBillTemplateInput = function() {
+      _draftBillTemplate = readBillEditorForm();
+      updateBillLogoPreviewUi(_draftBillTemplate.logoUrl);
+      const dirty = JSON.stringify(_draftBillTemplate) !== JSON.stringify(_savedBillTemplate);
+      setBillTemplateStatus(dirty, '', false);
+      renderLiveBillPreview();
+    };
+
+    window.switchBillEditorTab = function(tabKey, btn) {
+      document.querySelectorAll('.bill-tab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.querySelectorAll('.bill-tab-pane').forEach(p => p.classList.remove('active'));
+      const pane = document.getElementById('billPane-' + tabKey);
+      if (pane) pane.classList.add('active');
+    };
+
+    window.syncBillColorPicker = function(textId, pickerId) {
+      const val = document.getElementById(textId)?.value.trim();
+      const picker = document.getElementById(pickerId);
+      if (picker && /^#[0-9A-Fa-f]{6}$/.test(val)) {
+        picker.value = val;
+      }
+    };
+
+    window.applyBillColorPreset = function(primary, secondary) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      set('bt_primaryColor', primary);
+      set('bt_primaryColorPicker', primary);
+      set('bt_secondaryColor', secondary);
+      set('bt_secondaryColorPicker', secondary);
+      onBillTemplateInput();
+    };
+
+    window.insertInvoiceFormatToken = function(token) {
+      const input = document.getElementById('bt_invoiceNumberFormat');
+      if (!input) return;
+      input.value = (input.value || '') + token;
+      onBillTemplateInput();
+    };
+
+    window.handleBillLogoUpload = async function(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressCategoryPhoto(file, 320, 0.85);
+        const input = document.getElementById('bt_logoUrl');
+        if (input) input.value = compressed;
+        onBillTemplateInput();
+      } catch (err) {
+        alert('Could not load logo image: ' + err.message);
+      } finally {
+        event.target.value = '';
+      }
+    };
+
+    window.resetBillLogoDefault = function() {
+      const input = document.getElementById('bt_logoUrl');
+      if (input) input.value = 'logo.jpg';
+      onBillTemplateInput();
+    };
+
+    window.clearBillLogo = function() {
+      const input = document.getElementById('bt_logoUrl');
+      if (input) input.value = '';
+      onBillTemplateInput();
+    };
+
+    function validateBillTemplate(tpl) {
+      if (!tpl.companyName) return 'Business / Company Name is required.';
+      if (!tpl.companyAddress) return 'Company Address is required.';
+      if (!tpl.contactPhone) return 'Contact Number is required.';
+      if (!tpl.contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(tpl.contactEmail)) {
+        return 'Please enter a valid Email Address.';
+      }
+      if (!tpl.invoiceTitle) return 'Invoice Title is required.';
+      if (!tpl.invoiceNumberFormat) return 'Invoice Number Format is required.';
+      if (tpl.taxRate < 0 || tpl.taxRate > 100) return 'Tax / GST Rate must be between 0 and 100%.';
+      if (tpl.defaultQuantity < 1) return 'Quantity must be at least 1.';
+      if (tpl.defaultUnitPrice < 0 || tpl.platformFee < 0 || tpl.defaultDiscount < 0) {
+        return 'Unit Price, Platform Fee, and Discount cannot be negative.';
+      }
+      if (!/^#[0-9A-Fa-f]{6}$/.test(tpl.primaryColor) || !/^#[0-9A-Fa-f]{6}$/.test(tpl.secondaryColor)) {
+        return 'Primary and Secondary colors must be valid 6-digit hex colors (e.g. #059669).';
+      }
+      return null;
+    }
+
+    window.loadBillTemplateFromFirestore = async function() {
+      try {
+        // Hydrate from local cache immediately while Firestore loads
+        const cachedRaw = localStorage.getItem(BILL_TEMPLATE_CACHE_KEY);
+        if (cachedRaw) {
+          _savedBillTemplate = cloneBillTemplate(JSON.parse(cachedRaw));
+          _draftBillTemplate = cloneBillTemplate(_savedBillTemplate);
+        }
+      } catch (_) {}
+
+      if (!db) return _savedBillTemplate;
+      try {
+        const snap = await getDoc(doc(db, 'bill_templates', 'default'));
+        if (snap.exists()) {
+          const data = snap.data();
+          _savedBillTemplate = cloneBillTemplate(data);
+          if (!_billTemplateDirty) {
+            _draftBillTemplate = cloneBillTemplate(data);
+          }
+          try {
+            localStorage.setItem(BILL_TEMPLATE_CACHE_KEY, JSON.stringify(_savedBillTemplate));
+          } catch (_) {}
+        }
+      } catch (err) {
+        console.warn('[BillTemplate] Firestore load warning:', err);
+      }
+
+      if (_currentSection === 'bill-template' && !_billTemplateDirty) {
+        populateBillEditorForm(_draftBillTemplate);
+        renderLiveBillPreview();
+      }
+      return _savedBillTemplate;
+    };
+
+    window.saveBillTemplateToFirestore = async function() {
+      if (window._currentRole === 'staff') {
+        alert('Access Restricted: Only Super Admin can modify the global bill template.');
+        return;
+      }
+      const candidate = readBillEditorForm();
+      const validationErr = validateBillTemplate(candidate);
+      if (validationErr) {
+        setBillTemplateStatus(true, 'Validation Error: ' + validationErr, true);
+        return;
+      }
+
+      const btn = document.getElementById('btnSaveBillTemplate');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+      }
+
+      try {
+        if (!db) throw new Error('Firestore database is not initialized.');
+        const payload = {
+          ...candidate,
+          templateId: 'default',
+          updatedAt: serverTimestamp(),
+          updatedBy: window._currentUserName || 'Super Admin'
+        };
+        await setDoc(doc(db, 'bill_templates', 'default'), payload, { merge: true });
+        _savedBillTemplate = cloneBillTemplate(candidate);
+        _draftBillTemplate = cloneBillTemplate(candidate);
+        try {
+          localStorage.setItem(BILL_TEMPLATE_CACHE_KEY, JSON.stringify(_savedBillTemplate));
+        } catch (_) {}
+        setBillTemplateStatus(false, '✅ Bill template saved to Firestore! All future customer bills and PDFs will use this template.', false);
+        showAdminToast('✅ Bill Template Saved to Firestore');
+      } catch (err) {
+        console.error('[BillTemplate] Save error:', err);
+        setBillTemplateStatus(true, 'Failed to save template to Firestore: ' + err.message, true);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    };
+
+    window.resetBillTemplateToDefault = async function() {
+      if (!confirm('Reset the global bill template back to Urban Helpers default settings?')) return;
+      _draftBillTemplate = cloneBillTemplate(DEFAULT_BILL_TEMPLATE);
+      populateBillEditorForm(_draftBillTemplate);
+      renderLiveBillPreview();
+      const dirty = JSON.stringify(_draftBillTemplate) !== JSON.stringify(_savedBillTemplate);
+      setBillTemplateStatus(dirty, 'Default template loaded into editor. Click "Save Template" to persist.', false);
+    };
+
+    window.initBillTemplateEditorView = async function() {
+      if (!_billTemplateDirty) {
+        await loadBillTemplateFromFirestore();
+        populateBillEditorForm(_draftBillTemplate);
+        setBillTemplateStatus(false, '', false);
+      }
+
+      // Populate booking selector for realistic live previews
+      const sel = document.getElementById('billPreviewBookingSelect');
+      if (sel) {
+        const prevVal = sel.value;
+        const opts = ['<option value="__sample__">Preview: Template Sample Data</option>'];
+        (_allBookings || []).slice(0, 25).forEach(b => {
+          const shortId = (b.id || '').slice(-8).toUpperCase();
+          opts.push(`<option value="${escapeBillHtml(b.id)}">#${shortId} · ${escapeBillHtml(b.customerName || 'Customer')} (${escapeBillHtml(b.subServiceName || b.serviceCategory || 'Service')})</option>`);
+        });
+        sel.innerHTML = opts.join('');
+        if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+      }
+
+      renderLiveBillPreview();
+      setTimeout(updateBillPreviewScale, 60);
+    };
+
+    window.openBillFullPreviewModal = function() {
+      const modal = document.getElementById('billFullPreviewModal');
+      const frame = document.getElementById('billFullPreviewFrame');
+      if (!modal || !frame) return;
+      const booking = getPreviewBookingSelection();
+      const billData = booking
+        ? resolveBillDataFromBooking(booking, _draftBillTemplate)
+        : resolveSampleBillData(_draftBillTemplate);
+      frame.srcdoc = buildInvoiceDocumentHtml(billData, _draftBillTemplate);
+      modal.style.display = 'flex';
+    };
+
+    window.closeBillFullPreviewModal = function() {
+      const modal = document.getElementById('billFullPreviewModal');
+      if (modal) modal.style.display = 'none';
+    };
+
+    function printHtmlDocument(html) {
+      const win = window.open('', '_blank', 'width=900,height=1080');
+      if (win) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+        win.focus();
+        setTimeout(() => { win.print(); }, 350);
+      } else {
+        // Fallback to iframe print if popups blocked
+        const frame = document.getElementById('billTemplatePreviewFrame');
+        if (frame && frame.contentWindow) {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
+        }
+      }
+    }
+
+    window.printCurrentTemplatePreview = function() {
+      const booking = getPreviewBookingSelection();
+      const billData = booking
+        ? resolveBillDataFromBooking(booking, _draftBillTemplate)
+        : resolveSampleBillData(_draftBillTemplate);
+      printHtmlDocument(buildInvoiceDocumentHtml(billData, _draftBillTemplate));
+    };
+
+    window.confirmLeaveBillTemplate = function() {
+      if (!_billTemplateDirty) return true;
+      return confirm('You have unsaved changes in the Bill Template Editor. Leave without saving?');
+    };
+
+    window.addEventListener('beforeunload', (e) => {
+      if (_billTemplateDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (_currentSection === 'bill-template') updateBillPreviewScale();
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // INDIVIDUAL BILL VIEWER & EDITOR (SEPARATE FROM GLOBAL TEMPLATE)
+    // ─────────────────────────────────────────────────────────────────────────
+    window.openIndividualBillModal = async function(bookingId) {
+      const b = (_allBookings || []).find(x => x.id === bookingId);
+      if (!b) {
+        alert('Booking record not found.');
+        return;
+      }
+      await loadBillTemplateFromFirestore();
+
+      _currentIndBillBooking = b;
+      // Use booking's frozen snapshot if it already has one, otherwise current global template
+      const hasFrozen = Boolean(b.invoiceTemplateSnapshot && typeof b.invoiceTemplateSnapshot === 'object');
+      _currentIndBillTemplate = cloneBillTemplate(hasFrozen ? b.invoiceTemplateSnapshot : _savedBillTemplate);
+
+      const snapBadge = document.getElementById('indBillSnapshotBadge');
+      if (snapBadge) {
+        snapBadge.textContent = hasFrozen ? 'Frozen Issued Snapshot' : 'Using Current Default Template';
+        snapBadge.className = 'status-badge ' + (hasFrozen ? 'badge-purple' : 'badge-blue');
+      }
+
+      const shortId = (b.id || '').slice(-8).toUpperCase();
+      document.getElementById('indBillBookingLabel').textContent = '#' + shortId;
+      document.getElementById('ind_bookingId').value = b.id;
+
+      const resolved = resolveBillDataFromBooking(b, _currentIndBillTemplate);
+      document.getElementById('ind_invoiceNumber').value = resolved.invoiceNumber;
+      document.getElementById('ind_serviceName').value = resolved.serviceName;
+      document.getElementById('ind_serviceDescription').value = resolved.serviceDescription;
+      document.getElementById('ind_quantity').value = resolved.quantity;
+      document.getElementById('ind_unitPrice').value = resolved.unitPrice;
+      document.getElementById('ind_platformFee').value = resolved.platformFee;
+      document.getElementById('ind_discount').value = resolved.discount;
+      document.getElementById('ind_taxRate').value = resolved.taxRate;
+      document.getElementById('ind_paymentStatus').value = resolved.paymentStatus;
+      document.getElementById('ind_paymentMethod').value = resolved.paymentMethod;
+      document.getElementById('ind_additionalNotes').value = resolved.additionalNotes || '';
+      document.getElementById('ind_termsAndConditions').value = resolved.termsAndConditions || '';
+
+      const isOwner = window._currentRole !== 'staff';
+      const roNote = document.getElementById('indBillReadOnlyNote');
+      const saveBtn = document.getElementById('indBillSaveBtn');
+      const resetBtn = document.getElementById('indBillResetBtn');
+      if (roNote) roNote.style.display = isOwner ? 'none' : 'inline-flex';
+      if (saveBtn) saveBtn.style.display = isOwner ? 'inline-flex' : 'none';
+      if (resetBtn) resetBtn.style.display = isOwner ? 'inline-flex' : 'none';
+
+      document.querySelectorAll('#indBillForm input, #indBillForm select, #indBillForm textarea').forEach(el => {
+        if (el.type !== 'hidden') el.disabled = !isOwner;
+      });
+
+      document.getElementById('individualBillModal').style.display = 'flex';
+      onIndividualBillInput();
+    };
+
+    window.closeIndividualBillModal = function() {
+      const m = document.getElementById('individualBillModal');
+      if (m) m.style.display = 'none';
+    };
+
+    function readIndividualBillFormData() {
+      const b = _currentIndBillBooking;
+      const tpl = _currentIndBillTemplate || _savedBillTemplate;
+      const base = resolveBillDataFromBooking(b, tpl);
+      return {
+        ...base,
+        invoiceNumber: document.getElementById('ind_invoiceNumber').value.trim() || base.invoiceNumber,
+        serviceName: document.getElementById('ind_serviceName').value.trim() || base.serviceName,
+        serviceDescription: document.getElementById('ind_serviceDescription').value.trim(),
+        quantity: Math.max(1, Math.round(Number(document.getElementById('ind_quantity').value) || 1)),
+        unitPrice: Math.max(0, Number(document.getElementById('ind_unitPrice').value) || 0),
+        platformFee: Math.max(0, Number(document.getElementById('ind_platformFee').value) || 0),
+        discount: Math.max(0, Number(document.getElementById('ind_discount').value) || 0),
+        taxRate: Math.max(0, Math.min(100, Number(document.getElementById('ind_taxRate').value) || 0)),
+        paymentStatus: document.getElementById('ind_paymentStatus').value,
+        paymentMethod: document.getElementById('ind_paymentMethod').value,
+        additionalNotes: document.getElementById('ind_additionalNotes').value,
+        termsAndConditions: document.getElementById('ind_termsAndConditions').value
+      };
+    }
+
+    window.onIndividualBillInput = function() {
+      if (!_currentIndBillBooking || !_currentIndBillTemplate) return;
+      const billData = readIndividualBillFormData();
+      const calc = computeBillTotals(billData, _currentIndBillTemplate);
+
+      const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+      setTxt('ind_calcSubtotal', '₹' + calc.subtotal.toFixed(2));
+      setTxt('ind_calcDiscount', '-₹' + calc.discount.toFixed(2));
+      setTxt('ind_calcTax', '₹' + calc.taxAmount.toFixed(2));
+      setTxt('ind_calcTotal', '₹' + calc.grandTotal.toFixed(2));
+
+      const frame = document.getElementById('indBillPreviewFrame');
+      if (frame) {
+        frame.srcdoc = buildInvoiceDocumentHtml(billData, _currentIndBillTemplate);
+      }
+      const vp = document.getElementById('indBillPreviewViewport');
+      const wrap = document.getElementById('indBillPreviewScaleWrap');
+      if (vp && wrap) {
+        const avail = Math.max(300, vp.clientWidth - 36);
+        const scale = Math.min(1, avail / 794);
+        wrap.style.transform = `scale(${scale.toFixed(3)})`;
+        wrap.style.width = '794px';
+        wrap.style.height = Math.round(1123 * scale) + 'px';
+      }
+    };
+
+    window.saveIndividualBillToFirestore = async function(e) {
+      e.preventDefault();
+      if (window._currentRole === 'staff') {
+        alert('Only Super Admin can modify individual bill fields.');
+        return;
+      }
+      const b = _currentIndBillBooking;
+      if (!b || !db) return;
+
+      const billData = readIndividualBillFormData();
+      const calc = computeBillTotals(billData, _currentIndBillTemplate);
+      const btn = document.getElementById('indBillSaveBtn');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...'; }
+
+      try {
+        const overridePayload = {
+          invoiceNumber: billData.invoiceNumber,
+          serviceName: billData.serviceName,
+          serviceDescription: billData.serviceDescription,
+          quantity: billData.quantity,
+          unitPrice: billData.unitPrice,
+          platformFee: billData.platformFee,
+          discount: billData.discount,
+          taxRate: billData.taxRate,
+          subtotal: calc.subtotal,
+          taxAmount: calc.taxAmount,
+          grandTotal: calc.grandTotal,
+          paymentStatus: billData.paymentStatus,
+          paymentMethod: billData.paymentMethod,
+          additionalNotes: billData.additionalNotes,
+          termsAndConditions: billData.termsAndConditions,
+          editedAt: new Date().toISOString(),
+          editedBy: window._currentUserName || 'Super Admin'
+        };
+
+        const updatePayload = {
+          invoiceNumber: billData.invoiceNumber,
+          invoiceOverride: overridePayload,
+          price: calc.grandTotal,
+          priceLabel: '₹' + Math.round(calc.grandTotal),
+          discountAmount: calc.discount,
+          paymentStatus: billData.paymentStatus,
+          paymentMethod: billData.paymentMethod,
+          updatedAt: serverTimestamp()
+        };
+
+        // Freeze template snapshot onto this individual booking so future global template edits do not alter it
+        if (!b.invoiceTemplateSnapshot) {
+          updatePayload.invoiceTemplateSnapshot = cloneBillTemplate(_currentIndBillTemplate);
+        }
+
+        await updateDoc(doc(db, 'bookings', b.id), updatePayload);
+        Object.assign(b, updatePayload);
+        if (typeof renderBookingsTableOnly === 'function') renderBookingsTableOnly();
+        if (_currentSection === 'revenue') renderRevenue('all');
+        showAdminToast(`✅ Bill #${billData.invoiceNumber} updated for this booking only`);
+        closeIndividualBillModal();
+      } catch (err) {
+        alert('Failed to update individual bill: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+      }
+    };
+
+    window.resetIndividualBillOverrides = async function() {
+      const b = _currentIndBillBooking;
+      if (!b || !db) return;
+      if (!confirm('Revert custom bill overrides for this booking back to its original booking values?')) return;
+      try {
+        await updateDoc(doc(db, 'bookings', b.id), {
+          invoiceOverride: null,
+          updatedAt: serverTimestamp()
+        });
+        delete b.invoiceOverride;
+        openIndividualBillModal(b.id);
+        showAdminToast('Individual bill overrides cleared.');
+      } catch (err) {
+        alert('Failed to revert individual bill: ' + err.message);
+      }
+    };
+
+    window.printIndividualBill = function() {
+      if (!_currentIndBillBooking || !_currentIndBillTemplate) return;
+      const billData = readIndividualBillFormData();
+      printHtmlDocument(buildInvoiceDocumentHtml(billData, _currentIndBillTemplate));
     };
 
     window.updateStaffCredentialsPrompt = function() {

@@ -123,6 +123,12 @@ service cloud.firestore {
       );
     }
 
+    // ── bill_templates (Global Invoice Templates) ─────────────────────────────
+    match /bill_templates/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
     // ── health_records (Strict Privacy: Owner & Admin Only) ────────────────────
     match /health_records/{docId} {
       allow read, write: if isSignedIn() && (

@@ -28,6 +28,15 @@ import {
   subscribeToUserBookings,
 } from "@/services/bookingService";
 import { SERVICE_CATEGORIES } from "./servicesData";
+import {
+  BillTemplate,
+  DEFAULT_BILL_TEMPLATE,
+  computeCustomerBillTotals,
+  fetchActiveBillTemplate,
+  formatInvoiceNumber,
+  mergeBillTemplate,
+  resolveCustomerBillData,
+} from "@/services/billTemplateService";
 
 type Props = NativeStackScreenProps<RootStackParamList, "MyBookings">;
 
@@ -117,6 +126,17 @@ export default function MyBookingsScreen({ navigation }: Props) {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>("All");
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [selectedInvoiceBooking, setSelectedInvoiceBooking] = useState<Booking | null>(null);
+  const [billTemplate, setBillTemplate] = useState<BillTemplate>(DEFAULT_BILL_TEMPLATE);
+
+  useEffect(() => {
+    let active = true;
+    fetchActiveBillTemplate().then((tpl) => {
+      if (active) setBillTemplate(tpl);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // ── Cancellation state ────────────────────────────────────────────────────
   const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
@@ -627,58 +647,90 @@ export default function MyBookingsScreen({ navigation }: Props) {
         onRequestClose={() => setSelectedInvoiceBooking(null)}
       >
         <View style={s.modalOverlay}>
-          <View style={s.invoiceCard}>
-            <View style={s.invoiceHeader}>
-              <View>
-                <Text style={s.invoiceBrand}>URBAN HELPERS INVOICE</Text>
-                <Text style={s.invoiceRef}>
-                  INV-#{selectedInvoiceBooking?.id.slice(-8).toUpperCase()}
-                </Text>
-              </View>
-              <Pressable onPress={() => setSelectedInvoiceBooking(null)} style={s.modalCloseBtn}>
-                <Ionicons name="close" size={20} color="#64748b" />
-              </Pressable>
-            </View>
+          {(() => {
+            const bAny = selectedInvoiceBooking as any;
+            const tpl = bAny?.invoiceTemplateSnapshot
+              ? mergeBillTemplate(bAny.invoiceTemplateSnapshot)
+              : billTemplate;
+            const resolved = selectedInvoiceBooking
+              ? resolveCustomerBillData(selectedInvoiceBooking, tpl, {
+                  customerName: bAny?.customerName || "Customer",
+                  customerPhone: bAny?.customerPhone || "",
+                  formattedDate: formatScheduledAt(selectedInvoiceBooking.scheduledAt),
+                })
+              : null;
+            const calc = resolved ? computeCustomerBillTotals(resolved, tpl) : null;
+            const invNo =
+              resolved?.invoiceNumber ||
+              formatInvoiceNumber(selectedInvoiceBooking?.id || "99999", selectedInvoiceBooking?.serviceCategory, tpl);
 
-            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
-              <View style={s.invoiceMeta}>
-                <Text style={s.metaLine}><Text style={s.metaBold}>Service: </Text>{selectedInvoiceBooking?.serviceCategory} - {selectedInvoiceBooking?.subServiceName}</Text>
-                <Text style={s.metaLine}><Text style={s.metaBold}>Date: </Text>{selectedInvoiceBooking ? formatScheduledAt(selectedInvoiceBooking.scheduledAt) : ""}</Text>
-                <Text style={s.metaLine}><Text style={s.metaBold}>Status: </Text>{selectedInvoiceBooking?.status.toUpperCase()}</Text>
-                <Text style={s.metaLine}><Text style={s.metaBold}>Service Partner: </Text>{selectedInvoiceBooking?.vendorName || "Verified Professional"}</Text>
-              </View>
+            return (
+              <View style={s.invoiceCard}>
+                <View style={s.invoiceHeader}>
+                  <View>
+                    <Text style={s.invoiceBrand}>{tpl.companyName} INVOICE</Text>
+                    <Text style={s.invoiceRef}>{invNo}</Text>
+                  </View>
+                  <Pressable onPress={() => setSelectedInvoiceBooking(null)} style={s.modalCloseBtn}>
+                    <Ionicons name="close" size={20} color="#64748b" />
+                  </Pressable>
+                </View>
 
-              <View style={s.itemizedTable}>
-                <View style={s.tableHeader}>
-                  <Text style={s.tableHeadTitle}>Description</Text>
-                  <Text style={s.tableHeadAmount}>Amount</Text>
-                </View>
-                <View style={s.tableRow}>
-                  <Text style={s.tableItemTitle}>{selectedInvoiceBooking?.subServiceName || "Service"}</Text>
-                  <Text style={s.tableItemPrice}>{selectedInvoiceBooking?.priceLabel || "₹499"}</Text>
-                </View>
-                <View style={s.tableRow}>
-                  <Text style={s.tableItemTitle}>Safety & Platform Fee</Text>
-                  <Text style={s.tableItemPrice}>₹29</Text>
-                </View>
-                <View style={s.tableRow}>
-                  <Text style={s.tableItemTitle}>Taxes & GST (18%)</Text>
-                  <Text style={s.tableItemPrice}>₹45</Text>
-                </View>
-                <View style={[s.tableRow, s.tableTotalRow]}>
-                  <Text style={s.totalTitle}>Total Paid</Text>
-                  <Text style={s.totalAmount}>{selectedInvoiceBooking?.priceLabel || "₹573"}</Text>
-                </View>
-              </View>
-            </ScrollView>
+                <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 380 }}>
+                  <View style={s.invoiceMeta}>
+                    <Text style={s.metaLine}><Text style={s.metaBold}>Service: </Text>{selectedInvoiceBooking?.serviceCategory} - {resolved?.serviceName || selectedInvoiceBooking?.subServiceName}</Text>
+                    <Text style={s.metaLine}><Text style={s.metaBold}>Date: </Text>{selectedInvoiceBooking ? formatScheduledAt(selectedInvoiceBooking.scheduledAt) : ""}</Text>
+                    <Text style={s.metaLine}><Text style={s.metaBold}>Status: </Text>{resolved?.paymentStatus || selectedInvoiceBooking?.status.toUpperCase()}</Text>
+                    <Text style={s.metaLine}><Text style={s.metaBold}>Service Partner: </Text>{selectedInvoiceBooking?.vendorName || "Verified Professional"}</Text>
+                  </View>
 
-            <Pressable
-              style={s.invoiceDoneBtn}
-              onPress={() => setSelectedInvoiceBooking(null)}
-            >
-              <Text style={s.invoiceDoneText}>Close Invoice</Text>
-            </Pressable>
-          </View>
+                  <View style={s.itemizedTable}>
+                    <View style={s.tableHeader}>
+                      <Text style={s.tableHeadTitle}>Description</Text>
+                      <Text style={s.tableHeadAmount}>Amount</Text>
+                    </View>
+                    <View style={s.tableRow}>
+                      <Text style={s.tableItemTitle}>
+                        {resolved?.serviceName || selectedInvoiceBooking?.subServiceName || "Service"} ({calc?.qty || 1} {resolved?.unitLabel || "JOBS"})
+                      </Text>
+                      <Text style={s.tableItemPrice}>₹{(calc?.lineTotal ?? 499).toFixed(2)}</Text>
+                    </View>
+                    {tpl.sections.showPlatformFee && (calc?.platformFee ?? 0) > 0 && (
+                      <View style={s.tableRow}>
+                        <Text style={s.tableItemTitle}>Safety & Platform Fee</Text>
+                        <Text style={s.tableItemPrice}>₹{(calc?.platformFee ?? 29).toFixed(2)}</Text>
+                      </View>
+                    )}
+                    {tpl.sections.showTaxDetails && (calc?.taxRate ?? 0) > 0 && (
+                      <View style={s.tableRow}>
+                        <Text style={s.tableItemTitle}>
+                          Taxes ({tpl.taxLabel} {calc?.taxRate}%)
+                        </Text>
+                        <Text style={s.tableItemPrice}>₹{(calc?.taxAmount ?? 0).toFixed(2)}</Text>
+                      </View>
+                    )}
+                    {tpl.sections.showDiscountRow && (calc?.discount ?? 0) > 0 && (
+                      <View style={s.tableRow}>
+                        <Text style={[s.tableItemTitle, { color: "#059669" }]}>Discount Applied</Text>
+                        <Text style={[s.tableItemPrice, { color: "#059669" }]}>-₹{(calc?.discount ?? 0).toFixed(2)}</Text>
+                      </View>
+                    )}
+                    <View style={[s.tableRow, s.tableTotalRow]}>
+                      <Text style={s.totalTitle}>Total Paid</Text>
+                      <Text style={s.totalAmount}>₹{(calc?.grandTotal ?? 0).toFixed(2)}</Text>
+                    </View>
+                  </View>
+                </ScrollView>
+
+                <Pressable
+                  style={s.invoiceDoneBtn}
+                  onPress={() => setSelectedInvoiceBooking(null)}
+                >
+                  <Text style={s.invoiceDoneText}>Close Invoice</Text>
+                </Pressable>
+              </View>
+            );
+          })()}
         </View>
       </Modal>
     </View>
