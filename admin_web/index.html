@@ -1965,11 +1965,9 @@
       font-size: 11.5px;
       font-weight: 800;
     }
-    body.auth-initializing .sidebar,
-    body.auth-initializing .main-wrapper,
-    body.auth-unauthenticated .sidebar,
-    body.auth-unauthenticated .main-wrapper {
-      visibility: hidden;
+    body.auth-initializing .admin-section,
+    body.auth-unauthenticated .admin-section {
+      display: none !important;
     }
   </style>
 </head>
@@ -8971,8 +8969,40 @@ window.loadActivityFeed = async function() {
     window.saveDiagStep = async function(e) {
       e.preventDefault();
       const catKey = document.getElementById('diagStepCatKey').value;
-      const stepIdx = parseInt(document.getElementById('diagStepIndex').value);
+      const stepIdx = parseInt(document.getElementById('diagStepIndex').value, 10);
       const title = document.getElementById('diagStepTitle').value.trim();
+      const icon = document.getElementById('diagStepIcon').value || 'speedometer-outline';
+      const desc = document.getElementById('diagStepDesc').value.trim();
+      const expected = document.getElementById('diagStepExpected').value.trim();
+      if (!catKey || !title) return;
+
+      const cat = (window._allDiagnostics && window._allDiagnostics[catKey]) || {};
+      const steps = Array.isArray(cat.steps) ? [...cat.steps] : [];
+      const newStep = { title, icon, desc, expected };
+      if (!isNaN(stepIdx) && stepIdx >= 0 && stepIdx < steps.length) {
+        steps[stepIdx] = newStep;
+      } else {
+        steps.push(newStep);
+      }
+
+      try {
+        await setDoc(doc(db, 'diagnostics', catKey), { steps, updatedAt: serverTimestamp() }, { merge: true });
+        if (window._allDiagnostics && window._allDiagnostics[catKey]) {
+          window._allDiagnostics[catKey].steps = steps;
+        }
+        closeDiagStepModal();
+        const area = document.getElementById('servicesContentArea') || document.getElementById('servicesDynamicContainer');
+        if (area && typeof renderDiagnosticsManagerView === 'function') {
+          await renderDiagnosticsManagerView(area);
+        }
+      } catch (err) {
+        console.warn('saveDiagStep error:', err);
+        alert('Could not save diagnostic step. Please verify your admin permissions.');
+      }
+    };
+
+    const DEFAULT_ADMIN_TOOL_HUBS = [
+      {
         id: 'hub_powergrid_electric',
         name: 'PowerGrid Electricals & Wire Supplies',
         category: 'electrical',
@@ -13588,59 +13618,74 @@ window.loadActivityFeed = async function() {
     // Auto-check Firebase Auth session on startup with 3 explicit states (initializing -> authenticated | unauthenticated)
     (function checkInitialAuth() {
       setAuthUiState('initializing');
-      const authInst = getFirebaseAuthInstance();
-      onAuthStateChanged(authInst, async (fbUser) => {
-        if (fbUser) {
-          const authorized = await isAuthorizedAdminUser(fbUser);
-          if (!authorized) {
-            await signOut(authInst).catch(() => {});
+      try {
+        const authInst = getFirebaseAuthInstance();
+        onAuthStateChanged(authInst, async (fbUser) => {
+          try {
+            if (fbUser) {
+              const authorized = await isAuthorizedAdminUser(fbUser);
+              if (!authorized) {
+                await signOut(authInst).catch(() => {});
+                try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+                _dashboardInitialized = false;
+                setAuthUiState('unauthenticated', 'Access denied: This account does not have Urban Helpers administrator privileges.');
+                return;
+              }
+
+              let storedRole = 'owner';
+              let storedName = 'Admin (Owner)';
+              try {
+                const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+                if (raw) {
+                  const session = JSON.parse(raw);
+                  if (session?.role) storedRole = session.role;
+                  if (session?.name) storedName = session.name;
+                }
+              } catch (e) {}
+              if (String(fbUser.email || '').toLowerCase().startsWith('staff@')) {
+                storedRole = 'staff';
+                storedName = 'Company Staff (Operations)';
+              }
+              window._currentRole = storedRole;
+              window._currentUserName = storedName;
+
+              // Restore exact requested route & sidebar state and reveal content immediately
+              setAuthUiState('authenticated');
+              restoreRouteFromHash();
+              applyUserRolePermissions(storedRole, storedName);
+
+              if (!_dashboardInitialized) {
+                _dashboardInitialized = true;
+                initDashboard();
+                listenToSosAlerts();
+              }
+              return;
+            }
+
+            // Unauthenticated: clear stale local metadata and show login page
             try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
             _dashboardInitialized = false;
-            setAuthUiState('unauthenticated', 'Access denied: This account does not have Urban Helpers administrator privileges.');
-            return;
+            setAuthUiState('unauthenticated');
+          } catch (err) {
+            console.warn('Auth state verification error:', err);
+            _dashboardInitialized = false;
+            setAuthUiState('unauthenticated', 'Unable to verify session. Please sign in again.');
           }
+        }, (err) => {
+          console.warn('onAuthStateChanged listener error:', err);
+          _dashboardInitialized = false;
+          setAuthUiState('unauthenticated', 'Authentication service unavailable. Please sign in again.');
+        });
 
-          let storedRole = 'owner';
-          let storedName = 'Admin (Owner)';
-          try {
-            const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-            if (raw) {
-              const session = JSON.parse(raw);
-              if (session?.role) storedRole = session.role;
-              if (session?.name) storedName = session.name;
-            }
-          } catch (e) {}
-          if (String(fbUser.email || '').toLowerCase().startsWith('staff@')) {
-            storedRole = 'staff';
-            storedName = 'Company Staff (Operations)';
+        window.addEventListener('hashchange', () => {
+          if (authInst.currentUser && _dashboardInitialized) {
+            restoreRouteFromHash();
           }
-          window._currentRole = storedRole;
-          window._currentUserName = storedName;
-
-          // Restore exact requested route & sidebar state before showing content
-          restoreRouteFromHash();
-          applyUserRolePermissions(storedRole, storedName);
-          setAuthUiState('authenticated');
-
-          if (!_dashboardInitialized) {
-            _dashboardInitialized = true;
-            initDashboard();
-            listenToSosAlerts();
-          }
-          return;
-        }
-
-        // Unauthenticated: clear stale local metadata and show login page
-        try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
-        _dashboardInitialized = false;
-        setAuthUiState('unauthenticated');
-      });
-
-      window.addEventListener('hashchange', () => {
-        if (authInst.currentUser && _dashboardInitialized) {
-          restoreRouteFromHash();
-        }
-      });
+        });
+      } catch (initErr) {
+        console.warn('Firebase Auth initialization error:', initErr);
+        setAuthUiState('unauthenticated', 'Authentication failed to initialize. Please reload.');
+      }
     })();
   </script>
 
