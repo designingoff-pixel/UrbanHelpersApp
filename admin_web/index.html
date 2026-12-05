@@ -1965,6 +1965,204 @@
       font-size: 11.5px;
       font-weight: 800;
     }
+    /* ── Premium Split-Screen Admin Login Page ── */
+    #adminAuthOverlay.uh-login-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: radial-gradient(circle at 18% 20%, rgba(16, 185, 129, 0.10), transparent 45%),
+                  radial-gradient(circle at 84% 82%, rgba(5, 150, 105, 0.10), transparent 45%),
+                  #eef2ef;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .uh-login-shell {
+      width: 100%;
+      max-width: 960px;
+      min-height: 580px;
+      background: #ffffff;
+      border-radius: 26px;
+      padding: 18px;
+      display: flex;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #e5eae7;
+      box-shadow: 0 28px 70px -18px rgba(6, 78, 59, 0.16), 0 4px 20px rgba(15, 23, 42, 0.05);
+    }
+    .uh-login-glow {
+      position: absolute;
+      top: -90px;
+      right: -90px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0) 70%);
+      pointer-events: none;
+    }
+    .uh-login-promo {
+      flex: 1.04;
+      border-radius: 22px;
+      background: linear-gradient(155deg, #10b981 0%, #059669 52%, #064e3b 100%);
+      padding: 38px 34px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+    }
+    .uh-login-promo-title {
+      font-size: 29px;
+      font-weight: 800;
+      line-height: 1.22;
+      letter-spacing: -0.5px;
+      margin: 0;
+    }
+    .uh-login-promo-sub {
+      font-size: 13.5px;
+      color: rgba(255, 255, 255, 0.88);
+      line-height: 1.55;
+      margin-top: 12px;
+      max-width: 340px;
+    }
+    .uh-login-art-wrap {
+      margin-top: 10px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      flex: 1;
+    }
+    .uh-login-hero-img {
+      width: 100%;
+      max-width: 310px;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      filter: drop-shadow(0 14px 24px rgba(2, 44, 34, 0.28));
+    }
+    .uh-login-form-pane {
+      flex: 1;
+      padding: 28px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+    }
+    .uh-login-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .uh-login-brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      object-fit: cover;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.2);
+    }
+    .uh-login-brand span {
+      font-size: 16px;
+      font-weight: 800;
+      color: #064e3b;
+      letter-spacing: -0.2px;
+    }
+    .uh-login-heading {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+      letter-spacing: -0.4px;
+      margin: 0;
+    }
+    .uh-login-subheading {
+      font-size: 12.5px;
+      color: #64748b;
+      text-align: center;
+      margin-top: 5px;
+      margin-bottom: 18px;
+    }
+    .uh-login-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 40px 0 40px;
+      background: #f4f6f5;
+      border: 1.5px solid #e5eae7;
+      border-radius: 12px;
+      font-size: 13.5px;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .uh-login-input:focus {
+      border-color: #10b981;
+      background: #ffffff;
+    }
+    .uh-login-submit {
+      height: 48px;
+      width: 100%;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 14px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px -4px rgba(5, 150, 105, 0.38);
+      transition: transform 0.15s, box-shadow 0.15s;
+      margin-top: 4px;
+    }
+    .uh-login-submit:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px -4px rgba(5, 150, 105, 0.48);
+    }
+    @media (max-width: 900px) {
+      .uh-login-shell {
+        flex-direction: column;
+        max-width: 520px;
+        min-height: auto;
+        padding: 14px;
+        gap: 14px;
+      }
+      .uh-login-promo {
+        padding: 26px 24px 16px;
+      }
+      .uh-login-promo-title {
+        font-size: 24px;
+      }
+      .uh-login-hero-img {
+        max-width: 210px;
+      }
+      .uh-login-form-pane {
+        padding: 18px 20px 22px;
+      }
+    }
+    @media (max-width: 520px) {
+      #adminAuthOverlay.uh-login-backdrop {
+        padding: 12px;
+      }
+      .uh-login-promo-title {
+        font-size: 21px;
+      }
+      .uh-login-art-wrap {
+        display: none;
+      }
+      .uh-login-form-pane {
+        padding: 16px 12px 18px;
+      }
+    }
+
     body.auth-initializing .admin-section,
     body.auth-unauthenticated .admin-section {
       display: none !important;
@@ -8871,99 +9069,9 @@ window.loadActivityFeed = async function() {
       document.getElementById('diagWfKey').value = catKey;
       document.getElementById('diagWfKey').readOnly = true;
       document.getElementById('diagWfKey').style.background = '#f1f5f9';
-      document.getElementById('diagWfName').value = cat.categoryName || '';
-      document.getElementById('diagWfTab').value = cat.tabLabel || '';
-      document.getElementById('diagWfColor').value = cat.color || '#0284C7';
-      document.getElementById('diagWfColorText').value = cat.color || '#0284C7';
-      document.getElementById('diagWfIcon').value = cat.icon || 'construct-outline';
-      document.getElementById('diagWfKeywords').value = (cat.matchKeywords || []).join(', ');
-      document.getElementById('diagWfOrder').value = cat.order ?? 1;
+      document.getElementById('diagWfKeywords').value = Array.isArray(cat.matchKeywords) ? cat.matchKeywords.join(', ') : (cat.matchKeywords || '');
+      document.getElementById('diagWfOrder').value = cat.order || 1;
       document.getElementById('diagWorkflowModal').style.display = 'flex';
-    };
-
-    window.closeDiagWorkflowModal = function() {
-      document.getElementById('diagWorkflowModal').style.display = 'none';
-    };
-
-    window.saveDiagWorkflow = async function(e) {
-      e.preventDefault();
-      const isEdit = document.getElementById('diagWfIsEdit').value === '1';
-      const key = document.getElementById('diagWfKey').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      if (!key) {
-        alert('Please enter a valid key (e.g. electrical)');
-        return;
-      }
-      const categoryName = document.getElementById('diagWfName').value.trim();
-      const tabLabel = document.getElementById('diagWfTab').value.trim() || categoryName.split(' ')[0];
-      const color = document.getElementById('diagWfColor').value || '#0284C7';
-      const icon = document.getElementById('diagWfIcon').value || 'construct-outline';
-      const rawKeywords = document.getElementById('diagWfKeywords').value;
-      const matchKeywords = rawKeywords.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-      const order = parseInt(document.getElementById('diagWfOrder').value) || 1;
-
-      const existingSteps = (window._allDiagnostics && window._allDiagnostics[key]?.steps) || [];
-
-      try {
-        await setDoc(doc(db, 'diagnostics', key), {
-          categoryName,
-          tabLabel,
-          color,
-          icon,
-          matchKeywords,
-          order,
-          steps: existingSteps,
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-
-        closeDiagWorkflowModal();
-        window._activeDiagCategoryKey = key;
-        alert(`Diagnostic Workflow "${categoryName}"saved successfully!`);
-        renderServices('diagnostics');
-      } catch (err) {
-        alert('Error saving workflow: ' + err.message);
-      }
-    };
-
-    window.deleteDiagWorkflow = async function(catKey) {
-      if (!confirm(`Are you sure you want to delete the diagnostic workflow "${catKey}"and all its inspection steps? This cannot be undone.`)) return;
-      try {
-        await deleteDoc(doc(db, 'diagnostics', catKey));
-        window._activeDiagCategoryKey = null;
-        alert(`Deleted workflow "${catKey}" .`);
-        renderServices('diagnostics');
-      } catch(err) {
-        alert('Error deleting workflow: ' + err.message);
-      }
-    };
-
-    // Step Modal Handlers
-    window.openAddDiagStepModal = function(catKey) {
-      document.getElementById('diagStepCatKey').value = catKey;
-      document.getElementById('diagStepIndex').value = '-1';
-      const nextStepNum = ((window._allDiagnostics && window._allDiagnostics[catKey]?.steps?.length) || 0) + 1;
-      document.getElementById('diagStepModalTitle').innerHTML = `<i class="fa-solid fa-plus" style="color:#10b981;"></i> Add Step ${nextStepNum} to ${catKey.toUpperCase()}`;
-      document.getElementById('diagStepTitle').value = `Step ${nextStepNum}: `;
-      document.getElementById('diagStepIcon').value = 'speedometer-outline';
-      document.getElementById('diagStepDesc').value = '';
-      document.getElementById('diagStepExpected').value = '';
-      document.getElementById('diagStepModal').style.display = 'flex';
-    };
-
-    window.openEditDiagStepModal = function(catKey, stepIdx) {
-      const cat = (window._allDiagnostics && window._allDiagnostics[catKey]) || {};
-      const st = (cat.steps && cat.steps[stepIdx]) || {};
-      document.getElementById('diagStepCatKey').value = catKey;
-      document.getElementById('diagStepIndex').value = String(stepIdx);
-      document.getElementById('diagStepModalTitle').innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:#10b981;"></i> Edit Step ${stepIdx + 1}: ${st.title || ''}`;
-      document.getElementById('diagStepTitle').value = st.title || '';
-      document.getElementById('diagStepIcon').value = st.icon || 'speedometer-outline';
-      document.getElementById('diagStepDesc').value = st.desc || '';
-      document.getElementById('diagStepExpected').value = st.expected || '';
-      document.getElementById('diagStepModal').style.display = 'flex';
-    };
-
-    window.closeDiagStepModal = function() {
-      document.getElementById('diagStepModal').style.display = 'none';
     };
 
     window.saveDiagStep = async function(e) {
@@ -13692,65 +13800,80 @@ window.loadActivityFeed = async function() {
   <!-- ═════════════════════════════════════════════════════════════════════════
        ADMIN AUTHENTICATION & LOGIN GATE OVERLAY (hidden until unauthenticated)
        ═════════════════════════════════════════════════════════════════════════ -->
-  <div id="adminAuthOverlay" class="modal-overlay" style="position:fixed; inset:0; z-index:99999; background:linear-gradient(135deg, rgba(6,78,59,0.96) 0%, rgba(2,44,34,0.98) 100%); backdrop-filter:blur(12px); display:none; align-items:center; justify-content:center; padding:20px;">
-    <div style="background:#ffffff; border-radius:20px; max-width:440px; width:100%; box-shadow:0 25px 60px -12px rgba(0,0,0,0.55); overflow:hidden; border:1px solid rgba(255,255,255,0.25); animation:modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
-      
-      <!-- Brand Header -->
-      <div style="background:linear-gradient(180deg, #064e3b 0%, #033a2c 100%); padding:28px 24px 22px; text-align:center; color:#ffffff;">
-        <img src="logo.jpg" alt="Urban Helpers" style="width:52px; height:52px; border-radius:12px; margin-bottom:12px; box-shadow:0 4px 12px rgba(0,0,0,0.3); object-fit:cover;">
-        <h2 style="font-size:20px; font-weight:800; letter-spacing:-0.3px; margin-bottom:4px;">Urban Helpers</h2>
-        <p style="font-size:12px; color:#a7f3d0; font-weight:700; text-transform:uppercase; letter-spacing:0.6px;">Admin Control Center</p>
+  <div id="adminAuthOverlay" class="uh-login-backdrop">
+    <div class="uh-login-shell">
+      <div class="uh-login-glow"></div>
+
+      <!-- Left Promotional Panel -->
+      <div class="uh-login-promo">
+        <div>
+          <h2 class="uh-login-promo-title">Manage Your Services.<br>Simplify Your Operations.</h2>
+          <p class="uh-login-promo-sub">Manage bookings, customers, vendors and daily operations seamlessly with the Urban Helpers Admin Console.</p>
+        </div>
+
+        <!-- 3D Operations Dashboard Illustration -->
+        <div class="uh-login-art-wrap">
+          <img src="login-hero-3d.png" alt="Urban Helpers Admin Operations" class="uh-login-hero-img">
+        </div>
       </div>
 
-      <!-- Content Area -->
-      <div style="padding:24px 24px 16px;">
+      <!-- Right-Side Login Form -->
+      <div class="uh-login-form-pane">
+        <div class="uh-login-brand">
+          <img src="logo.jpg" alt="Urban Helpers">
+          <span>Urban Helpers</span>
+        </div>
+
+        <h1 class="uh-login-heading">Welcome Back</h1>
+        <p class="uh-login-subheading">Please sign in to your admin account</p>
+
         <!-- Role Selector Tabs -->
-        <div style="display:flex; background:#f1f5f9; padding:4px; border-radius:10px; margin-bottom:16px;">
-          <button id="roleBtnOwner" type="button" onclick="switchLoginRole('owner')"style="flex:1; padding:9px 12px; border:none; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; background:#ffffff; color:#0f172a; box-shadow:0 2px 6px rgba(0,0,0,0.06); transition:all 0.2s;">
+        <div style="display:flex; background:#f4f6f5; padding:4px; border-radius:11px; margin-bottom:14px; border:1px solid #e5eae7;">
+          <button id="roleBtnOwner" type="button" onclick="switchLoginRole('owner')" style="flex:1; padding:8px 12px; border:none; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; background:#ffffff; color:#0f172a; box-shadow:0 2px 6px rgba(0,0,0,0.06); transition:all 0.2s;">
             <i class="fa-solid fa-crown" style="color:#f59e0b; margin-right:4px;"></i> Super Admin
           </button>
-          <button id="roleBtnStaff" type="button" onclick="switchLoginRole('staff')"style="flex:1; padding:9px 12px; border:none; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; background:transparent; color:#64748b; box-shadow:none; transition:all 0.2s;">
+          <button id="roleBtnStaff" type="button" onclick="switchLoginRole('staff')" style="flex:1; padding:8px 12px; border:none; border-radius:8px; font-size:12.5px; font-weight:700; cursor:pointer; background:transparent; color:#64748b; box-shadow:none; transition:all 0.2s;">
             <i class="fa-solid fa-user-tie" style="color:#10b981; margin-right:4px;"></i> Staff
           </button>
         </div>
 
         <!-- Role Info Banner -->
-        <div id="roleInfoBanner" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:8px; padding:10px 12px; font-size:11.5px; line-height:1.45; margin-bottom:18px;">
+        <div id="roleInfoBanner" style="background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; border-radius:10px; padding:9px 12px; font-size:11.5px; line-height:1.45; margin-bottom:14px;">
           <i class="fa-solid fa-crown" style="color:#f59e0b;"></i> <strong>Super Admin (Owner)</strong>: Full access to platform KPIs, bookings, vendor assignments, payouts, and configurations.
         </div>
 
         <!-- Error Message Banner -->
-        <div id="loginErrorMsg" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:8px; padding:10px 12px; font-size:12px; font-weight:600; margin-bottom:16px;"></div>
+        <div id="loginErrorMsg" style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:10px; padding:10px 12px; font-size:12px; font-weight:600; margin-bottom:14px;"></div>
 
         <!-- Login Form -->
-        <form onsubmit="handlePortalLogin(event)" style="display:flex; flex-direction:column; gap:14px;">
+        <form onsubmit="handlePortalLogin(event)" style="display:flex; flex-direction:column; gap:13px;">
           <input type="hidden" id="loginSelectedRole" value="owner">
 
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.3px;">Email or Username</label>
+            <label style="display:block; font-size:11px; font-weight:700; color:#475569; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;">Email or Username</label>
             <div style="position:relative;">
-              <i class="fa-solid fa-envelope" style="position:absolute; left:14px; top:14px; color:#94a3b8; font-size:14px;"></i>
-              <input type="text" id="loginUsername" placeholder="admin@urbanhelpers.in"value="admin@urbanhelpers.in"required style="width:100%; height:44px; padding:0 14px 0 38px; border:1.5px solid #e2e8f0; border-radius:10px; font-size:13.5px; color:#0f172a; outline:none; transition:border-color 0.2s;"onfocus="this.style.borderColor='#10b981'"onblur="this.style.borderColor='#e2e8f0'">
+              <i class="fa-solid fa-envelope" style="position:absolute; left:14px; top:17px; color:#94a3b8; font-size:14px;"></i>
+              <input type="text" id="loginUsername" class="uh-login-input" placeholder="admin@urbanhelpers.in" value="admin@urbanhelpers.in" required>
             </div>
           </div>
 
           <div>
-            <label style="display:block; font-size:11.5px; font-weight:700; color:#475569; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.3px;">Password</label>
+            <label style="display:block; font-size:11px; font-weight:700; color:#475569; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;">Password</label>
             <div style="position:relative;">
-              <i class="fa-solid fa-lock" style="position:absolute; left:14px; top:14px; color:#94a3b8; font-size:14px;"></i>
-              <input type="password" id="loginPassword" placeholder="••••••••"required style="width:100%; height:44px; padding:0 38px 0 38px; border:1.5px solid #e2e8f0; border-radius:10px; font-size:13.5px; color:#0f172a; outline:none; transition:border-color 0.2s;"onfocus="this.style.borderColor='#10b981'"onblur="this.style.borderColor='#e2e8f0'">
-              <button type="button" onclick="const p = document.getElementById('loginPassword'); p.type = p.type==='password'?'text':'password'; this.querySelector('i').classList.toggle('fa-eye'); this.querySelector('i').classList.toggle('fa-eye-slash');" style="position:absolute; right:12px; top:13px; background:none; border:none; color:#94a3b8; cursor:pointer; font-size:14px;">
+              <i class="fa-solid fa-lock" style="position:absolute; left:14px; top:17px; color:#94a3b8; font-size:14px;"></i>
+              <input type="password" id="loginPassword" class="uh-login-input" placeholder="••••••••" required>
+              <button type="button" onclick="const p = document.getElementById('loginPassword'); p.type = p.type==='password'?'text':'password'; this.querySelector('i').classList.toggle('fa-eye'); this.querySelector('i').classList.toggle('fa-eye-slash');" style="position:absolute; right:12px; top:15px; background:none; border:none; color:#94a3b8; cursor:pointer; font-size:14px;" aria-label="Toggle password visibility">
                 <i class="fa-solid fa-eye"></i>
               </button>
             </div>
           </div>
 
-          <button type="submit" id="loginSubmitBtn" style="height:46px; border-radius:10px; background:#10b981; color:#ffffff; font-weight:800; font-size:14px; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 12px rgba(16,185,129,0.3); transition:all 0.2s; margin-top:6px;"onmouseover="this.style.background='#059669'"onmouseout="this.style.background='#10b981'">
+          <button type="submit" id="loginSubmitBtn" class="uh-login-submit">
             <i class="fa-solid fa-shield-halved"></i> Sign In to Control Center
           </button>
         </form>
 
-        <div style="text-align:center; margin-top:16px; padding-bottom:6px;">
+        <div style="text-align:center; margin-top:16px;">
           <span style="font-size:11.5px; color:#94a3b8;">Restricted Access • Authorized Personnel Only</span>
         </div>
       </div>
