@@ -4125,6 +4125,12 @@
       ref as storageRef,
       getDownloadURL
     } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-storage.js';
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js';
 
     // ─────────────────────────────────────────────
     // FIREBASE INITIALIZATION (Live Urban Helpers Project)
@@ -4139,6 +4145,9 @@
     };
 
     let db = null;
+    let auth = null;
+    let _authReadyPromise = null;
+    let _dashboardInitialized = false;
     let _allBookings = [];
     let _currentBookingsFilter = 'all';
     let _currentBookingsSearch = '';
@@ -4563,21 +4572,64 @@
     // ─────────────────────────────────────────────
     // HELPER: safe count / sum a collection
     // ─────────────────────────────────────────────
+    function getFirebaseAuthInstance() {
+      const app = getApps().length ? getApp() : initializeApp(DEFAULT_FIREBASE_CONFIG);
+      if (!db) db = getFirestore(app);
+      if (!auth) auth = getAuth(app);
+      return auth;
+    }
+
+    async function isAuthorizedAdminUser(fbUser) {
+      if (!fbUser) return false;
+      try {
+        const tokenRes = await fbUser.getIdTokenResult();
+        const claims = tokenRes?.claims || {};
+        if (claims.admin === true || claims.role === 'admin' || claims.role === 'staff') {
+          return true;
+        }
+      } catch (_) {}
+      const email = String(fbUser.email || '').toLowerCase();
+      return (
+        email === 'urbanadmin@gmail.com' ||
+        email === 'vichuvisweswaran82@gmail.com' ||
+        email.endsWith('@urbanhelpers.in')
+      );
+    }
+
+    function ensureFirebaseAuthReady() {
+      const authInst = getFirebaseAuthInstance();
+      if (authInst.currentUser) return Promise.resolve(authInst.currentUser);
+      if (_authReadyPromise) return _authReadyPromise;
+      _authReadyPromise = new Promise((resolve) => {
+        const unsub = onAuthStateChanged(authInst, (user) => {
+          unsub();
+          resolve(user || null);
+        }, () => resolve(null));
+      });
+      return _authReadyPromise;
+    }
+
     async function countCollection(colName) {
       try {
+        await ensureFirebaseAuthReady();
         const snap = await getDocs(collection(db, colName));
         return snap.size;
       } catch { return null; }
     }
 
-    async function getDocs2(colName, qArr) {
+    async function getDocs2(colName, qArr, opts = {}) {
       try {
+        await ensureFirebaseAuthReady();
         const ref = collection(db, colName);
         const q2 = qArr ? query(ref, ...qArr) : ref;
         return await getDocs(q2);
       } catch (e) {
-        console.warn('getDocs2 error for', colName, e);
-        return { docs: [], size: 0, empty: true };
+        const code = e?.code || 'unknown';
+        console.warn('getDocs2 error for', colName, code);
+        if (opts && opts.throwOnError) {
+          throw e;
+        }
+        return { docs: [], size: 0, empty: true, error: e, isPermissionError: code === 'permission-denied' || code === 'unauthenticated' };
       }
     }
 
@@ -6828,8 +6880,9 @@ window.loadActivityFeed = async function() {
       tb.innerHTML = '<tr><td colspan="5"><div class="loading-state"><div class="spinner"></div>Loading health data…</div></td></tr>';
 
       try {
+        await ensureFirebaseAuthReady();
         let qArr = [orderBy('timestamp', 'desc'), limit(50)];
-        const snap = await getDocs2('health_logs', qArr);
+        const snap = await getDocs2('health_logs', qArr, { throwOnError: true });
 
         document.getElementById('healthWearablesBadge').textContent = snap.size + 'LOG ENTRIES';
 
@@ -6889,7 +6942,17 @@ window.loadActivityFeed = async function() {
           </tr>`;
         }).join('');
       } catch (e) {
-        tb.innerHTML = `<tr><td colspan="5"><div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><div class="empty-state-title">Error loading health data</div><div class="empty-state-sub">${e.message}</div></div></td></tr>`;
+        const code = e?.code || '';
+        const isPerm = code === 'permission-denied' || code === 'unauthenticated';
+        const badgeEl = document.getElementById('healthWearablesBadge');
+        if (badgeEl) badgeEl.textContent = isPerm ? 'AUTH REQUIRED' : 'ERROR';
+        ['hAvgSteps', 'hAvgHR', 'hAvgSpO2'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = '—';
+        });
+        const totalEl = document.getElementById('hTotalLogs');
+        if (totalEl) totalEl.textContent = '0';
+        tb.innerHTML = `<tr><td colspan="5"><div class="empty-state"><i class="fa-solid ${isPerm ? 'fa-shield-halved' : 'fa-triangle-exclamation'}"></i><div class="empty-state-title">${isPerm ? 'Authorization Required' : 'Unable to Load Health Data'}</div><div class="empty-state-sub">${isPerm ? 'Please sign in with an authorized administrator account to view health telemetry.' : 'Could not retrieve health logs right now. Please try again.'}</div><button class="btn-sm-action" onclick="renderHealth('${escapeHtml(subKey)}')" style="margin-top:10px; padding:6px 14px; font-size:12px;"><i class="fa-solid fa-arrows-rotate"></i> Retry</button></div></td></tr>`;
       }
     };
 
@@ -9433,8 +9496,10 @@ window.loadActivityFeed = async function() {
 
       let categories = {};
       let isFromFirestore = false;
+      let checklistLoadError = '';
 
       try {
+        await ensureFirebaseAuthReady();
         const snap = await getDocs(collection(db, 'service_checklists'));
         if (!snap.empty) {
           isFromFirestore = true;
@@ -9443,7 +9508,11 @@ window.loadActivityFeed = async function() {
           });
         }
       } catch (err) {
-        console.warn('[renderChecklistsManagerView] Firestore read error:', err);
+        const code = err?.code || '';
+        console.warn('[renderChecklistsManagerView] Firestore read error:', code || err?.message || err);
+        checklistLoadError = (code === 'permission-denied' || code === 'unauthenticated')
+          ? 'Authorization required: Sign in with an authorized admin account to sync live SOP checklists.'
+          : 'Could not load live SOP checklists from Firestore. Showing default templates.';
       }
 
       // If Firestore is empty, fallback to DEFAULT_SERVICE_CHECKLISTS
@@ -9501,6 +9570,12 @@ window.loadActivityFeed = async function() {
 
       container.innerHTML = `
         <div style="display:flex; flex-direction:column; gap:20px;">
+          ${checklistLoadError ? `
+            <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12.5px; font-weight:600;">
+              <span><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>${escapeHtml(checklistLoadError)}</span>
+              <button onclick="renderChecklistsManagerView(this.closest('#servicesContentArea') || document.getElementById('servicesContentArea'))" class="btn-sm-action" style="padding:5px 12px; font-size:11.5px; background:#fff; border:1px solid #fca5a5; color:#991b1b; border-radius:6px; cursor:pointer;"><i class="fa-solid fa-arrows-rotate"></i> Retry</button>
+            </div>
+          ` : ''}
           <!-- Top Header -->
           <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">
             <div>
@@ -11711,67 +11786,91 @@ window.loadActivityFeed = async function() {
       window.switchLoginRole(role);
     };
 
-    window.handlePortalLogin = function(e) {
+    window.handlePortalLogin = async function(e) {
       e.preventDefault();
       const role = document.getElementById('loginSelectedRole').value;
       const u = (document.getElementById('loginUsername').value || '').trim();
       const p = (document.getElementById('loginPassword').value || '').trim();
       const creds = getPortalCredentials();
       const errBox = document.getElementById('loginErrorMsg');
+      const submitBtn = document.getElementById('loginSubmitBtn');
 
-      let isValid = false;
-      let userName = 'Staff Member';
+      const lowerU = u.toLowerCase();
+      let loginEmail = u;
+      if (lowerU === 'admin') loginEmail = creds.ownerEmail;
+      else if (lowerU === 'staff' || lowerU === 'operations') loginEmail = creds.staffEmail;
 
-      if (role === 'owner') {
-        const lowerU = u.toLowerCase();
-        if (
-          (lowerU === creds.ownerEmail.toLowerCase() || lowerU === 'admin' || lowerU === 'urbanadmin@gmail.com' || lowerU === 'vichuvisweswaran82@gmail.com') &&
-          (p === creds.ownerPass || p === 'admin123' || p === 'Admin@123' || p === 'Urban@2026')
-        ) {
-          isValid = true;
-          userName = 'Admin (Owner)';
-        }
-      } else {
-        const lowerU = u.toLowerCase();
-        if (
-          (lowerU === creds.staffEmail.toLowerCase() || lowerU === 'staff' || lowerU === 'operations') &&
-          (p === creds.staffPass || p === 'staff123' || p === 'Staff@123')
-        ) {
-          isValid = true;
-          userName = 'Company Staff (Operations)';
-        }
-      }
-
-      if (!isValid) {
-        errBox.textContent = 'Invalid credentials for ' + (role === 'owner' ? 'Owner / Super Admin' : 'Company Employee') + '. Please check username and password.';
+      if (!loginEmail || !loginEmail.includes('@') || !p) {
+        errBox.textContent = 'Please enter a valid admin email and password.';
         errBox.style.display = 'block';
         return;
       }
 
-      errBox.style.display = 'none';
-      const session = {
-        role: role,
-        name: userName,
-        email: u,
-        signedInAt: new Date().toISOString()
-      };
-      try {
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-      } catch (err) {}
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Verifying Firebase Auth...';
+      }
 
-      window._currentRole = role;
-      window._currentUserName = userName;
-      document.getElementById('adminAuthOverlay').style.display = 'none';
-      applyUserRolePermissions(role, userName);
-      initDashboard();
-      listenToSosAlerts();
+      try {
+        const authInst = getFirebaseAuthInstance();
+        const userCred = await signInWithEmailAndPassword(authInst, loginEmail, p);
+        const authorized = await isAuthorizedAdminUser(userCred.user);
+        if (!authorized) {
+          await signOut(authInst).catch(() => {});
+          errBox.textContent = 'Access denied: This account does not have Urban Helpers administrator privileges.';
+          errBox.style.display = 'block';
+          return;
+        }
+
+        const userName = role === 'owner' ? 'Admin (Owner)' : 'Company Staff (Operations)';
+        errBox.style.display = 'none';
+        const session = {
+          role: role,
+          name: userName,
+          email: userCred.user.email || loginEmail,
+          uid: userCred.user.uid,
+          signedInAt: new Date().toISOString()
+        };
+        try {
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+        } catch (err) {}
+
+        window._currentRole = role;
+        window._currentUserName = userName;
+        document.getElementById('adminAuthOverlay').style.display = 'none';
+        applyUserRolePermissions(role, userName);
+        if (!_dashboardInitialized) {
+          _dashboardInitialized = true;
+          initDashboard();
+          listenToSosAlerts();
+        }
+      } catch (authErr) {
+        const code = authErr?.code || '';
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          errBox.textContent = 'Invalid email or password for Firebase Admin Authentication.';
+        } else if (code === 'auth/too-many-requests') {
+          errBox.textContent = 'Too many failed sign-in attempts. Please wait a moment and try again.';
+        } else if (code === 'auth/network-request-failed') {
+          errBox.textContent = 'Network error while contacting Firebase Authentication. Please check your connection.';
+        } else {
+          errBox.textContent = 'Authentication failed. Please sign in with an authorized administrator account.';
+        }
+        errBox.style.display = 'block';
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Sign In to Control Center';
+        }
+      }
     };
 
-    window.adminLogout = function() {
+    window.adminLogout = async function() {
       if (confirm('Are you sure you want to sign out or switch accounts?')) {
         try {
           localStorage.removeItem(AUTH_STORAGE_KEY);
+          await signOut(getFirebaseAuthInstance());
         } catch (e) {}
+        _dashboardInitialized = false;
         window._currentRole = null;
         document.getElementById('adminAuthOverlay').style.display = 'flex';
       }
@@ -13308,27 +13407,42 @@ window.loadActivityFeed = async function() {
       }
     };
 
-    // Auto-check session on startup
+    // Auto-check Firebase Auth session on startup before issuing Firestore queries
     (function checkInitialAuth() {
-      try {
-        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
-        if (raw) {
-          const session = JSON.parse(raw);
-          if (session && session.role) {
-            window._currentRole = session.role;
-            window._currentUserName = session.name;
-            const overlay = document.getElementById('adminAuthOverlay');
-            if (overlay) overlay.style.display = 'none';
-            applyUserRolePermissions(session.role, session.name);
+      const authInst = getFirebaseAuthInstance();
+      onAuthStateChanged(authInst, async (fbUser) => {
+        const overlay = document.getElementById('adminAuthOverlay');
+        if (fbUser && await isAuthorizedAdminUser(fbUser)) {
+          let storedRole = 'owner';
+          let storedName = 'Admin (Owner)';
+          try {
+            const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+            if (raw) {
+              const session = JSON.parse(raw);
+              if (session?.role) storedRole = session.role;
+              if (session?.name) storedName = session.name;
+            }
+          } catch (e) {}
+          if (String(fbUser.email || '').toLowerCase().startsWith('staff@')) {
+            storedRole = 'staff';
+            storedName = 'Company Staff (Operations)';
+          }
+          window._currentRole = storedRole;
+          window._currentUserName = storedName;
+          if (overlay) overlay.style.display = 'none';
+          applyUserRolePermissions(storedRole, storedName);
+          if (!_dashboardInitialized) {
+            _dashboardInitialized = true;
             initDashboard();
             listenToSosAlerts();
-            return;
           }
+          return;
         }
-      } catch (e) {}
-      // If no valid session, ensure overlay is visible and DO NOT query database
-      const overlay = document.getElementById('adminAuthOverlay');
-      if (overlay) overlay.style.display = 'flex';
+        // Not signed in to Firebase Auth as an authorized admin: clear stale local session and gate UI
+        try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+        _dashboardInitialized = false;
+        if (overlay) overlay.style.display = 'flex';
+      });
     })();
   </script>
 

@@ -16,9 +16,16 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (
         request.auth.token.admin == true ||
-        request.auth.token.email == 'urbanadmin@gmail.com' ||
-        request.auth.token.email == 'vichuvisweswaran82@gmail.com' ||
-        request.auth.token.email.matches('.*@urbanhelpers\\.in')
+        request.auth.token.role == 'admin' ||
+        (
+          'email' in request.auth.token &&
+          request.auth.token.email != null &&
+          (
+            request.auth.token.email == 'urbanadmin@gmail.com' ||
+            request.auth.token.email == 'vichuvisweswaran82@gmail.com' ||
+            request.auth.token.email.matches('.*@urbanhelpers\\.in')
+          )
+        )
       );
     }
 
@@ -109,6 +116,24 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ── service_checklists (SOP Checklists: Signed-in App Read, Admin Write) ──
+    match /service_checklists/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // ── diagnostics (AR Diagnostic Workflows: Signed-in App Read, Admin Write) ──
+    match /diagnostics/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // ── tool_hubs (Partner Tools & Suppliers Hub: Signed-in App Read, Admin Write) ──
+    match /tool_hubs/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
     match /pricing_rules/{docId} {
       allow read: if true;
       allow write: if isAdmin();
@@ -149,11 +174,17 @@ service cloud.firestore {
 
     // ── health_logs (Strict Privacy: Owner & Admin Only) ───────────────────────
     match /health_logs/{docId} {
-      allow read, write: if isSignedIn() && (
-        resource == null ||
-        resource.data.userId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid ||
-        isAdmin()
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow update, delete: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid)
       );
     }
 
@@ -165,11 +196,17 @@ service cloud.firestore {
 
     // ── health_records (Strict Privacy: Owner & Admin Only) ────────────────────
     match /health_records/{docId} {
-      allow read, write: if isSignedIn() && (
-        resource == null ||
-        resource.data.userId == request.auth.uid ||
-        request.resource.data.userId == request.auth.uid ||
-        isAdmin()
+      allow read: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
+      allow create: if isSignedIn() && (
+        isAdmin() ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow update, delete: if isSignedIn() && (
+        isAdmin() ||
+        (resource != null && resource.data.userId == request.auth.uid && request.resource.data.userId == request.auth.uid)
       );
     }
   }
