@@ -4748,6 +4748,122 @@
     // ─────────────────────────────────────────────
     // HELPER: safe count / sum a collection
     // ─────────────────────────────────────────────
+    function setAuthUiState(state, errorMessage = '') {
+      const splash = document.getElementById('authBootSplash');
+      const overlay = document.getElementById('adminAuthOverlay');
+      const errBox = document.getElementById('loginErrorMsg');
+
+      if (state === 'initializing') {
+        if (splash) splash.style.display = 'flex';
+        if (overlay) overlay.style.display = 'none';
+      } else if (state === 'authenticated') {
+        if (splash) splash.style.display = 'none';
+        if (overlay) overlay.style.display = 'none';
+      } else {
+        if (splash) splash.style.display = 'none';
+        if (overlay) overlay.style.display = 'flex';
+        if (errBox) {
+          if (errorMessage) {
+            errBox.textContent = errorMessage;
+            errBox.style.display = 'block';
+          } else {
+            errBox.style.display = 'none';
+          }
+        }
+      }
+    }
+
+    function syncRouteHash(sec, subKey) {
+      if (!sec) return;
+      const hash = subKey ? `#${sec}/${subKey}` : `#${sec}`;
+      try {
+        if (window.location.hash !== hash) {
+          window.history.replaceState(null, '', hash);
+        }
+      } catch (_) {
+        window.location.hash = hash;
+      }
+    }
+
+    function expandSidebarGroupForSubmenu(submenuId, parentNavId) {
+      document.querySelectorAll('.submenu-list').forEach(s => s.classList.remove('open'));
+      document.querySelectorAll('.has-submenu').forEach(n => n.classList.remove('open'));
+      const sub = document.getElementById(submenuId);
+      const parentNav = document.getElementById(parentNavId);
+      if (sub) sub.classList.add('open');
+      if (parentNav) parentNav.classList.add('open');
+    }
+
+    function restoreRouteFromHash() {
+      const rawHash = String(window.location.hash || '').replace(/^#\/?/, '').trim();
+      if (!rawHash || rawHash === 'overview' || rawHash === 'dashboard') {
+        navigateTo('dashboard');
+        return;
+      }
+
+      const [rawSec, rawSub] = rawHash.split('/');
+      const sec = (rawSec || '').toLowerCase();
+      const subKey = rawSub || '';
+
+      if (sec === 'bookings' || (sec === 'services' && (!subKey || subKey === 'bookings'))) {
+        navigateTo('bookings');
+        return;
+      }
+      if (sec === 'users' || sec === 'customers') {
+        navigateTo('customers');
+        return;
+      }
+      if (sec === 'vendors') {
+        navigateTo('vendors');
+        return;
+      }
+      if (sec === 'bill-template' || sec === 'billtemplate') {
+        navigateTo('billTemplate');
+        return;
+      }
+      if (sec === 'services' && subKey) {
+        expandSidebarGroupForSubmenu('servicesSubmenu', 'nav-services');
+        const subEl = Array.from(document.querySelectorAll('#servicesSubmenu .submenu-item')).find(el => (el.getAttribute('onclick') || '').includes(`'${subKey}'`));
+        navigateToSub('services', subKey, subEl);
+        return;
+      }
+      if ((sec === 'safety' || sec === 'health')) {
+        expandSidebarGroupForSubmenu('healthSafetySubmenu', 'nav-health-safety');
+        const targetSub = subKey || 'all';
+        const subEl = Array.from(document.querySelectorAll('#healthSafetySubmenu .submenu-item')).find(el => {
+          const oc = el.getAttribute('onclick') || '';
+          return oc.includes(`'${sec}'`) && oc.includes(`'${targetSub}'`);
+        });
+        navigateToSub(sec, targetSub, subEl);
+        return;
+      }
+      if (sec === 'revenue') {
+        expandSidebarGroupForSubmenu('financeShopSubmenu', 'nav-finance-shop');
+        const targetSub = subKey || 'all';
+        const subEl = Array.from(document.querySelectorAll('#financeShopSubmenu .submenu-item')).find(el => (el.getAttribute('onclick') || '').includes(`'${targetSub}'`));
+        navigateToSub('revenue', targetSub, subEl);
+        return;
+      }
+      if (sec === 'shop' || sec === 'orders') {
+        expandSidebarGroupForSubmenu('financeShopSubmenu', 'nav-finance-shop');
+        const subEl = Array.from(document.querySelectorAll('#financeShopSubmenu .submenu-item')).find(el => (el.getAttribute('onclick') || '').includes(`'${sec}'`));
+        navigateTo(sec, subEl);
+        return;
+      }
+      if (sec === 'resolution' || sec === 'analytics' || sec === 'ai') {
+        expandSidebarGroupForSubmenu('managementSubmenu', 'nav-management');
+        const subEl = Array.from(document.querySelectorAll('#managementSubmenu .submenu-item')).find(el => (el.getAttribute('onclick') || '').includes(`'${sec}'`));
+        navigateTo(sec, subEl);
+        return;
+      }
+      if (sec === 'settings') {
+        navigateTo('settings');
+        return;
+      }
+
+      navigateTo('dashboard');
+    }
+
     function getFirebaseAuthInstance() {
       const app = getApps().length ? getApp() : initializeApp(DEFAULT_FIREBASE_CONFIG);
       if (!db) db = getFirestore(app);
@@ -8855,135 +8971,6 @@ window.loadActivityFeed = async function() {
       const expected = document.getElementById('diagStepExpected').value.trim();
 
       const cat = (window._allDiagnostics && window._allDiagnostics[catKey]) || {};
-      let steps = Array.isArray(cat.steps) ? [...cat.steps] : [];
-
-      const newStep = { title, icon, desc, expected };
-
-      if (stepIdx >= 0 && stepIdx < steps.length) {
-        steps[stepIdx] = newStep;
-      } else {
-        steps.push(newStep);
-      }
-
-      try {
-        await setDoc(doc(db, 'diagnostics', catKey), {
-          ...cat,
-          steps: steps,
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-
-        closeDiagStepModal();
-        alert('Step saved! Updated live in technician mobile apps.');
-        renderServices('diagnostics');
-      } catch(err) {
-        alert('Error saving step: ' + err.message);
-      }
-    };
-
-    window.deleteDiagStep = async function(catKey, stepIdx) {
-      if (!confirm(`Are you sure you want to delete Step ${stepIdx + 1}?`)) return;
-      const cat = (window._allDiagnostics && window._allDiagnostics[catKey]) || {};
-      let steps = Array.isArray(cat.steps) ? [...cat.steps] : [];
-      steps.splice(stepIdx, 1);
-
-      try {
-        await setDoc(doc(db, 'diagnostics', catKey), {
-          ...cat,
-          steps: steps,
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-        renderServices('diagnostics');
-      } catch(err) {
-        alert('Error deleting step: ' + err.message);
-      }
-    };
-
-    window.moveDiagStep = async function(catKey, stepIdx, dir) {
-      const cat = (window._allDiagnostics && window._allDiagnostics[catKey]) || {};
-      let steps = Array.isArray(cat.steps) ? [...cat.steps] : [];
-      const targetIdx = stepIdx + dir;
-      if (targetIdx < 0 || targetIdx >= steps.length) return;
-
-      const temp = steps[stepIdx];
-      steps[stepIdx] = steps[targetIdx];
-      steps[targetIdx] = temp;
-
-      try {
-        await setDoc(doc(db, 'diagnostics', catKey), {
-          ...cat,
-          steps: steps,
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-        renderServices('diagnostics');
-      } catch(err) {
-        alert('Error reordering step: ' + err.message);
-      }
-    };
-
-    // ─────────────────────────────────────────────
-    // 6. AUTHORIZED TOOLS & SUPPLIERS HUB MANAGER
-    // ─────────────────────────────────────────────
-    const DEFAULT_ADMIN_TOOL_HUBS = [
-      {
-        id: 'hub_aquatech_ro',
-        name: 'AquaTech RO Spares & Membrane Depot',
-        category: 'ro',
-        categoryLabel: 'RO Water & Filter Spares',
-        phone: '+91 98427 44123',
-        address: 'Shop 4, Ground Floor, Opp. New Bus Stand, Suramangalam Main Road, Salem - 636005',
-        city: 'Salem',
-        latitude: 11.6685,
-        longitude: 78.1321,
-        partnerDiscount: '15% Off for Urban Helpers on Sediment, Carbon & Dow Membranes',
-        operatingHours: '8:30 AM - 9:00 PM',
-        verified: true,
-        rating: 4.9,
-      },
-      {
-        id: 'hub_coolbreeze_ac',
-        name: 'CoolBreeze AC Spares & Refrigeration Hub',
-        category: 'ac',
-        categoryLabel: 'AC & Appliance Spare Parts',
-        phone: '+91 94432 88214',
-        address: '128/B, Omalur Main Road, Near Five Roads Junction, Salem - 636004',
-        city: 'Salem',
-        latitude: 11.6742,
-        longitude: 78.1398,
-        partnerDiscount: '₹150 Flat Off per R32/R410A Gas Can + 10% on Capacitors & Motors',
-        operatingHours: '8:00 AM - 9:30 PM',
-        verified: true,
-        rating: 4.8,
-      },
-      {
-        id: 'hub_apex_hardware',
-        name: 'Apex Industrial Hardware & Fasteners Hub',
-        category: 'hardware',
-        categoryLabel: 'Hardware & Tools Shops',
-        phone: '+91 98941 55678',
-        address: '45, Junction Main Road, State Bank Colony, Salem - 636005',
-        city: 'Salem',
-        latitude: 11.6621,
-        longitude: 78.1287,
-        partnerDiscount: '10% Discount on Bosch/Makita power tools, drill bits & safety gear',
-        operatingHours: '8:00 AM - 9:00 PM',
-        verified: true,
-        rating: 4.9,
-      },
-      {
-        id: 'hub_balaji_plumbing',
-        name: 'Sri Balaji Sanitary & CPVC Plumbing Depot',
-        category: 'plumbing',
-        categoryLabel: 'Sanitary & Plumbing Supplies',
-        phone: '+91 97894 11234',
-        address: '12, Cherry Road, Hasthampatti, Salem - 636007',
-        city: 'Salem',
-        latitude: 11.6710,
-        longitude: 78.1560,
-        partnerDiscount: 'Wholesale rates on Ashirvad/Astral CPVC pipes & brass valves',
-        operatingHours: '8:00 AM - 9:00 PM',
-        verified: true,
-        rating: 4.8,
-      },
       {
         id: 'hub_powergrid_electric',
         name: 'PowerGrid Electricals & Wire Supplies',
@@ -11823,6 +11810,7 @@ window.loadActivityFeed = async function() {
       if (sec === 'safety') renderSafety(subKey);
       if (sec === 'health') renderHealth(subKey);
       if (sec === 'revenue') renderRevenue(subKey);
+      syncRouteHash(sec, subKey);
     };
 
     const titles = {
@@ -11867,6 +11855,7 @@ window.loadActivityFeed = async function() {
       const curTitle = sectionNameMap[sec] || 'Dashboard';
       const tgt = document.getElementById('topGreetingTitle');
       if (tgt) tgt.textContent = curTitle;
+      syncRouteHash(sec);
 
       if (sec === 'services') {
         _currentServicesSubKey = 'bookings';
@@ -11914,22 +11903,18 @@ window.loadActivityFeed = async function() {
     const CREDS_STORAGE_KEY = '@urban_helpers_portal_creds_v1';
 
     function getPortalCredentials() {
+      // Never store passwords in localStorage; keep only non-sensitive email hints
       try {
-        const raw = localStorage.getItem(CREDS_STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        localStorage.removeItem(CREDS_STORAGE_KEY);
       } catch (e) {}
       return {
         ownerEmail: 'admin@urbanhelpers.in',
-        ownerPass: 'admin123',
-        staffEmail: 'staff@urbanhelpers.in',
-        staffPass: 'staff123'
+        staffEmail: 'staff@urbanhelpers.in'
       };
     }
 
-    function savePortalCredentials(creds) {
-      try {
-        localStorage.setItem(CREDS_STORAGE_KEY, JSON.stringify(creds));
-      } catch (e) {}
+    function savePortalCredentials() {
+      // No-op: passwords are never persisted in localStorage
     }
 
     window.switchLoginRole = function(role) {
@@ -11955,7 +11940,7 @@ window.loadActivityFeed = async function() {
         info.style.color = '#1e40af';
         info.innerHTML = '<i class="fa-solid fa-crown" style="color:#f59e0b;"></i> <strong>Super Admin (Owner)</strong>: Full access to all features, gross revenue, vendor payouts, platform analytics, system settings, and employee permissions.';
         uInput.value = creds.ownerEmail;
-        pInput.value = creds.ownerPass;
+        if (pInput) pInput.value = '';
       } else {
         btnStaff.style.background = '#ffffff';
         btnStaff.style.color = '#0f172a';
@@ -11968,7 +11953,7 @@ window.loadActivityFeed = async function() {
         info.style.color = '#166534';
         info.innerHTML = '<i class="fa-solid fa-user-tie" style="color:#10b981;"></i> <strong>Company Employee (Staff)</strong>: Access to Bookings, Assigning Vendors, Unblocking Vendors, Live Services, and Resolution Support. <span style="color:#dc2626; font-weight:700;">Revenue, Payouts, &amp; Settings are confidential and hidden.</span>';
         uInput.value = creds.staffEmail;
-        pInput.value = creds.staffPass;
+        if (pInput) pInput.value = '';
       }
       document.getElementById('loginErrorMsg').style.display = 'none';
     };
@@ -12028,8 +12013,9 @@ window.loadActivityFeed = async function() {
 
         window._currentRole = role;
         window._currentUserName = userName;
-        document.getElementById('adminAuthOverlay').style.display = 'none';
+        restoreRouteFromHash();
         applyUserRolePermissions(role, userName);
+        setAuthUiState('authenticated');
         if (!_dashboardInitialized) {
           _dashboardInitialized = true;
           initDashboard();
@@ -12063,7 +12049,7 @@ window.loadActivityFeed = async function() {
         } catch (e) {}
         _dashboardInitialized = false;
         window._currentRole = null;
-        document.getElementById('adminAuthOverlay').style.display = 'flex';
+        setAuthUiState('unauthenticated');
       }
     };
 
@@ -13598,12 +13584,21 @@ window.loadActivityFeed = async function() {
       }
     };
 
-    // Auto-check Firebase Auth session on startup before issuing Firestore queries
+    // Auto-check Firebase Auth session on startup with 3 explicit states (initializing -> authenticated | unauthenticated)
     (function checkInitialAuth() {
+      setAuthUiState('initializing');
       const authInst = getFirebaseAuthInstance();
       onAuthStateChanged(authInst, async (fbUser) => {
-        const overlay = document.getElementById('adminAuthOverlay');
-        if (fbUser && await isAuthorizedAdminUser(fbUser)) {
+        if (fbUser) {
+          const authorized = await isAuthorizedAdminUser(fbUser);
+          if (!authorized) {
+            await signOut(authInst).catch(() => {});
+            try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
+            _dashboardInitialized = false;
+            setAuthUiState('unauthenticated', 'Access denied: This account does not have Urban Helpers administrator privileges.');
+            return;
+          }
+
           let storedRole = 'owner';
           let storedName = 'Admin (Owner)';
           try {
@@ -13620,8 +13615,12 @@ window.loadActivityFeed = async function() {
           }
           window._currentRole = storedRole;
           window._currentUserName = storedName;
-          if (overlay) overlay.style.display = 'none';
+
+          // Restore exact requested route & sidebar state before showing content
+          restoreRouteFromHash();
           applyUserRolePermissions(storedRole, storedName);
+          setAuthUiState('authenticated');
+
           if (!_dashboardInitialized) {
             _dashboardInitialized = true;
             initDashboard();
@@ -13629,18 +13628,37 @@ window.loadActivityFeed = async function() {
           }
           return;
         }
-        // Not signed in to Firebase Auth as an authorized admin: clear stale local session and gate UI
+
+        // Unauthenticated: clear stale local metadata and show login page
         try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) {}
         _dashboardInitialized = false;
-        if (overlay) overlay.style.display = 'flex';
+        setAuthUiState('unauthenticated');
+      });
+
+      window.addEventListener('hashchange', () => {
+        if (authInst.currentUser && _dashboardInitialized) {
+          restoreRouteFromHash();
+        }
       });
     })();
   </script>
 
+  <!-- Branded Auth Session Verification Splash (shown only while Firebase Auth restores session) -->
+  <div id="authBootSplash" style="position:fixed; inset:0; z-index:99998; background:linear-gradient(135deg, #064e3b 0%, #033a2c 100%); display:flex; align-items:center; justify-content:center; padding:20px;">
+    <div style="text-align:center; color:#ffffff;">
+      <img src="logo.jpg" alt="Urban Helpers" style="width:56px; height:56px; border-radius:14px; margin:0 auto 14px; display:block; box-shadow:0 6px 18px rgba(0,0,0,0.35); object-fit:cover;">
+      <div style="font-size:18px; font-weight:800; letter-spacing:-0.2px; margin-bottom:6px;">Urban Helpers</div>
+      <div style="display:inline-flex; align-items:center; gap:8px; font-size:12.5px; color:#a7f3d0; font-weight:600;">
+        <i class="fa-solid fa-circle-notch fa-spin" style="color:#10b981;"></i>
+        <span>Verifying session…</span>
+      </div>
+    </div>
+  </div>
+
   <!-- ═════════════════════════════════════════════════════════════════════════
-       ADMIN AUTHENTICATION & LOGIN GATE OVERLAY
+       ADMIN AUTHENTICATION & LOGIN GATE OVERLAY (hidden until unauthenticated)
        ═════════════════════════════════════════════════════════════════════════ -->
-  <div id="adminAuthOverlay" class="modal-overlay" style="position:fixed; inset:0; z-index:99999; background:linear-gradient(135deg, rgba(6,78,59,0.96) 0%, rgba(2,44,34,0.98) 100%); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; padding:20px;">
+  <div id="adminAuthOverlay" class="modal-overlay" style="position:fixed; inset:0; z-index:99999; background:linear-gradient(135deg, rgba(6,78,59,0.96) 0%, rgba(2,44,34,0.98) 100%); backdrop-filter:blur(12px); display:none; align-items:center; justify-content:center; padding:20px;">
     <div style="background:#ffffff; border-radius:20px; max-width:440px; width:100%; box-shadow:0 25px 60px -12px rgba(0,0,0,0.55); overflow:hidden; border:1px solid rgba(255,255,255,0.25); animation:modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);">
       
       <!-- Brand Header -->
