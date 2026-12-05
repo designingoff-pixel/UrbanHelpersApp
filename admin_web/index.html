@@ -1227,6 +1227,182 @@
       background: #f9fbfa;
     }
 
+    /* ── Bookings Page Scoped Layout, Sticky Table & Responsive Rules ── */
+    .bookings-board-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .bookings-board-stack > .admin-section-card {
+      padding: 18px 20px;
+      border-radius: 16px;
+      min-width: 0;
+    }
+    .bookings-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .bookings-flow-ribbon {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .bookings-dispatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .bookings-dispatch-card {
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 112px;
+      min-width: 0;
+    }
+    .bookings-pipeline-track {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+    }
+    .bookings-pipeline-stage {
+      flex: 1 0 78px;
+      min-width: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
+    }
+    .bookings-pipeline-sep {
+      display: flex;
+      align-items: center;
+      color: #cbd5e1;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+    .bookings-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .bookings-pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 0;
+      padding-bottom: 0;
+      overflow-x: visible;
+    }
+    .bookings-pills-row .cat-pill-btn {
+      height: 32px;
+      padding: 0 12px;
+      font-size: 11.5px;
+      border-radius: 16px;
+    }
+    .bookings-table-scroll {
+      max-height: 540px;
+      overflow: auto;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: #ffffff;
+      position: relative;
+    }
+    .bookings-table {
+      width: 100%;
+      min-width: 1080px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .bookings-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 12px;
+    }
+    .bookings-table tbody td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f3;
+      background: #ffffff;
+      vertical-align: middle;
+    }
+    .bookings-table tbody tr:hover td {
+      background: #f8fafc;
+    }
+    .bookings-table tbody tr.row-rejected td:first-child {
+      box-shadow: inset 3px 0 0 #ea580c;
+    }
+    .bookings-table tbody tr.row-cancelled td:first-child {
+      box-shadow: inset 3px 0 0 #dc2626;
+    }
+    .bookings-table th:last-child,
+    .bookings-table td:last-child {
+      position: sticky;
+      right: 0;
+      z-index: 3;
+      background: #ffffff;
+      box-shadow: -6px 0 12px -6px rgba(15, 23, 42, 0.1);
+    }
+    .bookings-table thead th:last-child {
+      z-index: 5;
+      background: #f8fafc;
+    }
+    .bookings-table tbody tr:hover td:last-child {
+      background: #f8fafc;
+    }
+    .bookings-actions-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .bookings-actions-cell .btn-sm-action {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 11px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    @media (max-width: 1080px) {
+      .bookings-dispatch-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 640px) {
+      .bookings-dispatch-grid {
+        grid-template-columns: 1fr;
+      }
+      .bookings-board-stack > .admin-section-card {
+        padding: 14px;
+      }
+    }
+
     /* Badges */
     .status-badge {
       display: inline-flex;
@@ -3303,16 +3479,16 @@
 
         <div class="form-group">
           <label>Select Vendor Partner *</label>
-          <select class="form-control" id="assignVendorSelect"required style="font-size:13px;padding:12px 14px;">
+          <select class="form-control" id="assignVendorSelect" required style="font-size:13px; padding:12px 14px;">
             <option value="">Loading active vendors…</option>
           </select>
         </div>
 
-        <div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#0369a1;">
+        <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:12px; color:#0369a1;">
           <i class="fa-solid fa-shield-check"></i> <strong>Dispatch Policy:</strong> Once assigned, the selected vendor will see this order in their app. Once the vendor accepts, they <strong>cannot cancel</strong> the order.
         </div>
 
-        <button type="submit" class="btn-submit" id="btnConfirmAssign"style="background:#10b981;">
+        <button type="submit" class="btn-submit" id="btnConfirmAssign" style="background:#10b981;">
           <i class="fa-solid fa-check"></i> Confirm Assignment
         </button>
       </form>
@@ -3596,14 +3772,14 @@
         <!-- Rendered dynamically by window.openBookingDetailsModal -->
       </div>
 
-      <div style="border-top:1px solid #e2e8f0; padding-top:14px; margin-top:20px; display:flex; justify-content:space-between; align-items:center;">
+      <div style="border-top:1px solid #e2e8f0; padding-top:14px; margin-top:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <span style="font-size:11.5px; color:#94a3b8;"><i class="fa-solid fa-shield-halved" style="color:#10b981;"></i> Verified Urban Helpers Service Record</span>
-        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-          <button type="button" id="bdmBillBtn" class="btn-outline-action"style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #ddd6fe; background:#f5f3ff; cursor:pointer; font-size:12px; color:#6d28d9;"onclick="if(window._currentBdmBookingId) openIndividualBillModal(window._currentBdmBookingId);"><i class="fa-solid fa-file-invoice"></i> View / Edit Bill</button>
-          <button type="button" id="bdmPrintBillBtn" class="btn-outline-action"style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #a7f3d0; background:#ecfdf5; cursor:pointer; font-size:12px; color:#047857;"onclick="if(window._currentBdmBookingId) printBookingInvoiceDirect(window._currentBdmBookingId);"><i class="fa-solid fa-print"></i> Print / PDF Bill</button>
-          <button type="button" id="bdmCancelBtn" class="btn-danger-action"style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #fecaca; background:#fef2f2; cursor:pointer; font-size:12px; color:#dc2626;"onclick="if(window._currentBdmBookingId) adminCancelBooking(window._currentBdmBookingId);"><i class="fa-solid fa-ban"></i> Cancel Booking</button>
-          <button type="button" class="btn-outline-action" style="padding:8px 16px; border-radius:8px; font-weight:700; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-size:12px; color:#0f172a;"onclick="closeBookingDetailsModal(); if(window._currentBdmBookingId) openStatusModal(window._currentBdmBookingId);"><i class="fa-solid fa-pen-to-square"></i> Change Status</button>
-          <button type="button" class="btn-primary-action" onclick="closeBookingDetailsModal()"style="background:#0f172a; color:#fff; border:none; padding:8px 20px; border-radius:8px; font-weight:700; cursor:pointer;">Close</button>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" id="bdmBillBtn" class="btn-outline-action" style="padding:8px 14px; border-radius:8px; font-weight:700; border:1px solid #ddd6fe; background:#f5f3ff; cursor:pointer; font-size:12px; color:#6d28d9;" onclick="if(window._currentBdmBookingId) openIndividualBillModal(window._currentBdmBookingId);"><i class="fa-solid fa-file-invoice"></i> View / Edit Bill</button>
+          <button type="button" id="bdmPrintBillBtn" class="btn-outline-action" style="padding:8px 14px; border-radius:8px; font-weight:700; border:1px solid #a7f3d0; background:#ecfdf5; cursor:pointer; font-size:12px; color:#047857;" onclick="if(window._currentBdmBookingId) printBookingInvoiceDirect(window._currentBdmBookingId);"><i class="fa-solid fa-print"></i> Print / PDF Bill</button>
+          <button type="button" id="bdmCancelBtn" class="btn-danger-action" style="padding:8px 14px; border-radius:8px; font-weight:700; border:1px solid #fecaca; background:#fef2f2; cursor:pointer; font-size:12px; color:#dc2626;" onclick="if(window._currentBdmBookingId) adminCancelBooking(window._currentBdmBookingId);"><i class="fa-solid fa-ban"></i> Cancel Booking</button>
+          <button type="button" class="btn-outline-action" style="padding:8px 14px; border-radius:8px; font-weight:700; border:1px solid #cbd5e1; background:#f8fafc; cursor:pointer; font-size:12px; color:#0f172a;" onclick="closeBookingDetailsModal(); if(window._currentBdmBookingId) openStatusModal(window._currentBdmBookingId);"><i class="fa-solid fa-pen-to-square"></i> Change Status</button>
+          <button type="button" class="btn-primary-action" onclick="closeBookingDetailsModal()" style="background:#0f172a; color:#fff; border:none; padding:8px 18px; border-radius:8px; font-weight:700; cursor:pointer;">Close</button>
         </div>
       </div>
     </div>
@@ -7317,23 +7493,23 @@ window.loadActivityFeed = async function() {
       };
 
       container.innerHTML = `
-        <div class="admin-table-wrap">
-          <table class="admin-table">
+        <div class="bookings-table-scroll">
+          <table class="admin-table bookings-table">
             <thead>
               <tr>
-                <th>Booking #</th>
-                <th>Customer &amp; Address</th>
-                <th>Service &amp; Package</th>
-                <th>Scheduled</th>
-                <th>Assigned Tech</th>
-                <th>OTP</th>
-                <th>Price</th>
-                <th>Status</th>
-                <th>Action</th>
+                <th style="width:105px;">Booking #</th>
+                <th style="min-width:190px;">Customer &amp; Address</th>
+                <th style="min-width:165px;">Service &amp; Package</th>
+                <th style="width:120px;">Scheduled</th>
+                <th style="min-width:155px;">Assigned Tech</th>
+                <th style="width:78px; text-align:center;">OTP</th>
+                <th style="width:88px; text-align:right;">Price</th>
+                <th style="width:125px;">Status</th>
+                <th style="min-width:265px;">Action</th>
               </tr>
             </thead>
             <tbody>
-              ${filtered.slice(0, 80).map(b => {
+              ${filtered.map(b => {
                 const isCancelled = b.status === 'cancelled';
                 const isDoneOrCancelled = b.status === 'completed' || isCancelled;
                 const isUnassigned = !isDoneOrCancelled && (!b.vendorId || b.status === 'requested' || b.vendorName === 'Pending' || b.vendorName === 'Pending Admin Assignment' || b.vendorName === 'Vendor pending');
@@ -7346,61 +7522,63 @@ window.loadActivityFeed = async function() {
                 else if (b.cancellationReason && b.cancellationReason.toLowerCase().includes('admin')) cancelledByWhom = 'Admin';
                 else if (b.cancellationReason && b.cancellationReason.toLowerCase().includes('vendor')) cancelledByWhom = 'Vendor';
 
+                const safeReason = escapeHtml(b.cancellationReason || '');
                 const techHtml = isCancelled
-                  ? `<span class="status-badge" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; font-size:10.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+                  ? `<span class="status-badge badge-red" style="font-size:10px; font-weight:700;">
                       <i class="fa-solid fa-user-xmark"></i> Cancelled by ${cancelledByWhom}
-                    </span>${b.cancellationReason ? `<div style="font-size:10px; color:#ef4444; margin-top:2px; max-width:170px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${b.cancellationReason}">"${b.cancellationReason}"</div>` : ''}`
+                    </span>${safeReason ? `<div style="font-size:10.5px; color:#64748b; margin-top:3px; max-width:165px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${safeReason}">"${safeReason}"</div>` : ''}`
                   : (isRejectedBooking
-                    ? `<span class="status-badge badge-red badge-pulse" style="font-size:10px; font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> Rejected by Vendor</span><div style="font-size:10.5px;color:#c2410c;font-weight:700;margin-top:2px;">Needs Reassignment</div>`
+                    ? `<span class="status-badge badge-red badge-pulse" style="font-size:10px; font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> Rejected by Vendor</span><div style="font-size:10.5px; color:#c2410c; font-weight:700; margin-top:2px;">Needs Reassignment</div>`
                     : (isUnassigned
                       ? '<span class="status-badge badge-yellow" style="font-size:10px;"><i class="fa-solid fa-clock"></i> Pending Assignment</span>'
-                      : `<strong>${b.vendorName}</strong>${b.vendorId ? `<div style="font-size:11px;color:#0f8a5f;font-weight:700;">ID: ${b.vendorId}</div>` : ''}`));
+                      : `<div style="font-weight:700; color:#0f172a; line-height:1.25;">${escapeHtml(b.vendorName || 'Assigned')}</div>${b.vendorId ? `<div style="font-size:11px; color:#0f8a5f; font-weight:700; margin-top:2px;">ID: ${escapeHtml(b.vendorId)}</div>` : ''}`));
 
+                const safeId = escapeHtml(b.id || '');
                 const actionBtn = isDoneOrCancelled
                   ? ''
                   : (isRejectedBooking
-                    ? `<button class="btn-sm-action" style="background:#ea580c;color:#fff;border-color:#c2410c;font-weight:800;display:inline-flex;align-items:center;gap:4px;box-shadow:0 2px 8px rgba(234,88,12,0.35);animation:alertCardPulse 2s infinite ease-in-out;" onclick="openAssignModal('${b.id}')"><i class="fa-solid fa-user-plus"></i> Assign Vendor</button>`
+                    ? `<button class="btn-sm-action" style="background:#ea580c; color:#fff; border-color:#c2410c; font-weight:800; box-shadow:0 2px 6px rgba(234,88,12,0.28);" data-booking-id="${safeId}" onclick="openAssignModal(this.dataset.bookingId)"><i class="fa-solid fa-user-plus"></i> Assign</button>`
                     : (isUnassigned
-                      ? `<button class="btn-sm-action" style="background:#10b981;color:#fff;border-color:#059669;font-weight:700;display:inline-flex;align-items:center;gap:4px;" onclick="openAssignModal('${b.id}')"><i class="fa-solid fa-user-plus"></i> Assign Vendor</button>`
-                      : `<button class="btn-sm-action" style="display:inline-flex;align-items:center;gap:4px;" onclick="openAssignModal('${b.id}')"><i class="fa-solid fa-arrows-rotate"></i> Reassign</button>`));
+                      ? `<button class="btn-sm-action" style="background:#10b981; color:#fff; border-color:#059669; font-weight:700;" data-booking-id="${safeId}" onclick="openAssignModal(this.dataset.bookingId)"><i class="fa-solid fa-user-plus"></i> Assign</button>`
+                      : `<button class="btn-sm-action" data-booking-id="${safeId}" onclick="openAssignModal(this.dataset.bookingId)"><i class="fa-solid fa-arrows-rotate"></i> Reassign</button>`));
 
                 const dateStr = b.scheduledAt
                   ? (b.scheduledAt.includes('T') ? new Date(b.scheduledAt).toLocaleString('en-IN', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : b.scheduledAt)
                   : 'Immediate';
 
-                const rowBg = isRejectedBooking ? 'style="background:#fff7ed;"' : (isCancelled ? 'style="background:#fef2f2; opacity:0.92;"' : '');
+                const rowCls = isRejectedBooking ? 'class="row-rejected"' : (isCancelled ? 'class="row-cancelled"' : '');
 
                 return `
-                <tr ${rowBg}>
-                  <td><strong>#${b.id.slice(-8).toUpperCase()}</strong></td>
+                <tr ${rowCls}>
+                  <td style="font-family:monospace; font-weight:800; color:#0f172a; white-space:nowrap;">#${escapeHtml(String(b.id || '').slice(-8).toUpperCase())}</td>
                   <td>
-                    <strong>${b.customerName || 'Customer'}</strong>
-                    ${b.customerPhone ? `<span style="font-size:11px; color:#64748b; margin-left:4px;">(${b.customerPhone})</span>` : ''}
-                    <div style="font-size:11px; color:#64748b; max-width:220px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${b.address || '—'}</div>
+                    <div style="font-weight:700; color:#0f172a; line-height:1.3;">${escapeHtml(b.customerName || 'Customer')}</div>
+                    ${b.customerPhone ? `<div style="font-size:11px; color:#475569; margin-top:1px; font-variant-numeric:tabular-nums;">${escapeHtml(b.customerPhone)}</div>` : ''}
+                    <div style="font-size:11px; color:#64748b; max-width:210px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;" title="${escapeHtml(b.address || '')}">${escapeHtml(b.address || '—')}</div>
                   </td>
                   <td>
-                    <span class="status-badge badge-blue" style="font-size:10px;">${b.serviceCategory || 'Service'}</span>
-                    <div style="font-size:12px; font-weight:700; margin-top:3px; color:#0f172a;">${b.subServiceName || 'Standard Package'}</div>
+                    <span class="status-badge badge-blue" style="font-size:10px;">${escapeHtml(b.serviceCategory || 'Service')}</span>
+                    <div style="font-size:12px; font-weight:700; margin-top:3px; color:#0f172a; line-height:1.3; max-width:190px; white-space:normal; word-break:break-word;">${escapeHtml(b.subServiceName || 'Standard Package')}</div>
                   </td>
-                  <td style="font-size:12px; color:#334155;">${dateStr}</td>
+                  <td style="font-size:12px; color:#334155; white-space:nowrap;">${escapeHtml(dateStr)}</td>
                   <td>${techHtml}</td>
-                  <td><code style="background:#f1f5f9; padding:3px 7px; border-radius:6px; font-weight:800; color:#0f8a5f; font-size:12px;">${b.otp || '—'}</code></td>
-                  <td><strong style="color:#0f172a;">${b.priceLabel || fmtInr(b.price || 0)}</strong></td>
-                  <td><span class="status-badge ${statusMap[b.status] || 'badge-yellow'}">${(b.status || 'requested').toUpperCase()}</span></td>
+                  <td style="text-align:center;"><code style="background:#f1f5f9; padding:3px 7px; border-radius:6px; font-weight:800; color:#0f8a5f; font-size:12px; font-variant-numeric:tabular-nums;">${escapeHtml(b.otp || '—')}</code></td>
+                  <td style="text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;"><strong style="color:#0f172a;">${escapeHtml(b.priceLabel || fmtInr(b.price || 0))}</strong></td>
+                  <td><span class="status-badge ${statusMap[b.status] || 'badge-yellow'}">${escapeHtml((b.status || 'requested').toUpperCase())}</span></td>
                   <td>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                      <button class="btn-sm-action" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; font-weight:700; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; cursor:pointer;" onclick="openBookingDetailsModal('${b.id}')"title="View details, voice record, photos & review">
+                    <div class="bookings-actions-cell">
+                      <button class="btn-sm-action" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; font-weight:700; cursor:pointer;" data-booking-id="${safeId}" onclick="openBookingDetailsModal(this.dataset.bookingId)" title="View details, voice record, photos &amp; review">
                         <i class="fa-solid fa-eye" style="color:#0284c7;"></i> View
                       </button>
-                      <button class="btn-sm-action" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-weight:700; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; cursor:pointer;" onclick="openIndividualBillModal('${b.id}')"title="View or edit this booking's customer bill">
+                      <button class="btn-sm-action" style="background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; font-weight:700; cursor:pointer;" data-booking-id="${safeId}" onclick="openIndividualBillModal(this.dataset.bookingId)" title="View or edit this booking's customer bill">
                         <i class="fa-solid fa-file-invoice"></i> Bill
                       </button>
                       ${actionBtn}
                       ${b.status === 'completed'
-                        ? `<span style="font-size:10.5px; font-weight:700; color:#15803d; background:#dcfce7; border:1px solid #bbf7d0; padding:4px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:3px;"><i class="fa-solid fa-lock"></i> Completed</span>`
+                        ? `<span class="status-badge badge-green" style="font-size:10px; padding:4px 8px;"><i class="fa-solid fa-lock"></i> Done</span>`
                         : (b.status === 'cancelled'
-                          ? `<span style="font-size:10.5px; font-weight:700; color:#b91c1c; background:#fee2e2; border:1px solid #fecaca; padding:4px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:3px;"><i class="fa-solid fa-ban"></i> Cancelled</span>`
-                          : `<button class="btn-sm-action" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:700; display:inline-flex; align-items:center; gap:4px; padding:5px 10px; border-radius:8px; cursor:pointer;" onclick="adminCancelBooking('${b.id}')"title="Cancel this booking (Admin override)"><i class="fa-solid fa-ban"></i> Cancel</button>`
+                          ? `<span class="status-badge badge-red" style="font-size:10px; padding:4px 8px;"><i class="fa-solid fa-ban"></i> Cancelled</span>`
+                          : `<button class="btn-sm-action" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-weight:700; cursor:pointer;" data-booking-id="${safeId}" onclick="adminCancelBooking(this.dataset.bookingId)" title="Cancel this booking (Admin override)"><i class="fa-solid fa-ban"></i> Cancel</button>`
                         )
                       }
                     </div>
@@ -7468,22 +7646,22 @@ window.loadActivityFeed = async function() {
       updateBookingsKpisAndBadges();
 
       container.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="bookings-board-stack">
 
           <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
                1. DISPATCH OVERVIEW
                â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-          <div class="admin-section-card" style="padding:22px 24px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+          <div class="admin-section-card">
+            <div class="bookings-card-header">
               <div>
-                <h2 style="font-size:16px; font-weight:800; color:#0f172a;">Dispatch Overview</h2>
+                <h2 style="font-size:16px; font-weight:800; color:#0f172a; margin:0;">Dispatch Overview</h2>
                 <p style="font-size:12.5px; color:#64748b; margin-top:2px;">Auto-dispatch + admin assignment — both flows live</p>
               </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <button class="btn-outline-action" onclick="refreshServicesData(this)" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-weight:700; font-size:12px; color:#0f172a; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button class="btn-outline-action" onclick="refreshServicesData(this)" style="height:34px;">
                   <i class="fa-solid fa-arrows-rotate" style="color:#0f8a5f;"></i> Refresh
                 </button>
-                <div style="background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-size:11.5px; font-weight:700; padding:4px 12px; border-radius:20px; display:inline-flex; align-items:center; gap:6px;">
+                <div style="background:#fff7ed; color:#ea580c; border:1px solid #fed7aa; font-size:11.5px; font-weight:700; padding:0 12px; height:30px; border-radius:20px; display:inline-flex; align-items:center; gap:6px;">
                   <span style="width:6px; height:6px; border-radius:50%; background:#ea580c;"></span>
                   <span>${unassignedCount} need assignment</span>
                 </div>
@@ -7491,9 +7669,9 @@ window.loadActivityFeed = async function() {
             </div>
 
             <!-- Flow Step Ribbon -->
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; display:flex; align-items:center; gap:12px; font-size:12.5px; font-weight:600; color:#475569; margin-bottom:18px; flex-wrap:wrap;">
+            <div class="bookings-flow-ribbon">
               <span style="font-weight:700; color:#0f172a;">Customer Books</span>
-              <span style="color:#cbd5e1;">âž”</span>
+              <i class="fa-solid fa-arrow-right" style="color:#94a3b8; font-size:10px;"></i>
               <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:4px 10px; display:inline-flex; flex-direction:column; line-height:1.2;">
                 <span style="color:#1d4ed8; font-weight:700; font-size:11.5px;">Auto-Dispatch</span>
                 <span style="color:#64748b; font-size:10px;">Vendor grabs</span>
@@ -7503,56 +7681,64 @@ window.loadActivityFeed = async function() {
                 <span style="color:#15803d; font-weight:700; font-size:11.5px;">Admin Assigns</span>
                 <span style="color:#64748b; font-size:10px;">Manual dispatch</span>
               </div>
-              <span style="color:#cbd5e1;">âž”</span>
+              <i class="fa-solid fa-arrow-right" style="color:#94a3b8; font-size:10px;"></i>
               <span>En Route</span>
-              <span style="color:#cbd5e1;">âž”</span>
+              <i class="fa-solid fa-arrow-right" style="color:#94a3b8; font-size:10px;"></i>
               <span>OTP Verify</span>
-              <span style="color:#cbd5e1;">âž”</span>
+              <i class="fa-solid fa-arrow-right" style="color:#94a3b8; font-size:10px;"></i>
               <span style="color:#10b981; font-weight:800;">Complete</span>
             </div>
 
-            <!-- 4 Stat KPI cards in row -->
-            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+            <!-- 4 Stat KPI cards in equal-height responsive grid -->
+            <div class="bookings-dispatch-grid">
               <!-- 1. Unassigned -->
-              <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:14px; padding:18px; position:relative;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <i class="fa-solid fa-bolt" style="color:#ea580c; font-size:16px;"></i>
+              <div class="bookings-dispatch-card" style="background:#fff7ed; border:1px solid #fed7aa;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <i class="fa-solid fa-bolt" style="color:#ea580c; font-size:15px;"></i>
                   <span style="width:7px; height:7px; border-radius:50%; background:#ea580c;"></span>
                 </div>
-                <div style="font-size:32px; font-weight:900; color:#ea580c;">${unassignedCount}</div>
-                <div style="font-size:13.5px; font-weight:800; color:#9a3412; margin-top:3px;">Unassigned</div>
-                <div style="font-size:11.5px; color:#c2410c; margin-top:2px;">${rejectedCount > 0 ? `<i class="fa-solid fa-triangle-exclamation"></i> ${rejectedCount} rejected by vendor` : 'Waiting for a vendor'}</div>
+                <div style="font-size:28px; font-weight:900; color:#ea580c; line-height:1.1; margin:6px 0 2px; font-variant-numeric:tabular-nums;">${unassignedCount}</div>
+                <div>
+                  <div style="font-size:13px; font-weight:800; color:#9a3412;">Unassigned</div>
+                  <div style="font-size:11px; color:#c2410c; margin-top:1px;">${rejectedCount > 0 ? `<i class="fa-solid fa-triangle-exclamation"></i> ${rejectedCount} rejected by vendor` : 'Waiting for a vendor'}</div>
+                </div>
               </div>
 
               <!-- 2. Auto-Accepted -->
-              <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:14px; padding:18px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <i class="fa-solid fa-bolt" style="color:#2563eb; font-size:16px;"></i>
+              <div class="bookings-dispatch-card" style="background:#eff6ff; border:1px solid #bfdbfe;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <i class="fa-solid fa-bolt" style="color:#2563eb; font-size:15px;"></i>
                 </div>
-                <div style="font-size:32px; font-weight:900; color:#2563eb;">${autoAcceptedCount}</div>
-                <div style="font-size:13.5px; font-weight:800; color:#1e40af; margin-top:3px;">Auto-Accepted</div>
-                <div style="font-size:11.5px; color:#3b82f6; margin-top:2px;">Vendor grabbed directly</div>
+                <div style="font-size:28px; font-weight:900; color:#2563eb; line-height:1.1; margin:6px 0 2px; font-variant-numeric:tabular-nums;">${autoAcceptedCount}</div>
+                <div>
+                  <div style="font-size:13px; font-weight:800; color:#1e40af;">Auto-Accepted</div>
+                  <div style="font-size:11px; color:#3b82f6; margin-top:1px;">Vendor grabbed directly</div>
+                </div>
               </div>
 
               <!-- 3. Admin Assigned -->
-              <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:18px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <i class="fa-solid fa-shield-halved" style="color:#16a34a; font-size:16px;"></i>
+              <div class="bookings-dispatch-card" style="background:#f0fdf4; border:1px solid #bbf7d0;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <i class="fa-solid fa-shield-halved" style="color:#16a34a; font-size:15px;"></i>
                 </div>
-                <div style="font-size:32px; font-weight:900; color:#16a34a;">${adminAssignedCount}</div>
-                <div style="font-size:13.5px; font-weight:800; color:#166534; margin-top:3px;">Admin Assigned</div>
-                <div style="font-size:11.5px; color:#15803d; margin-top:2px;">Manually dispatched</div>
+                <div style="font-size:28px; font-weight:900; color:#16a34a; line-height:1.1; margin:6px 0 2px; font-variant-numeric:tabular-nums;">${adminAssignedCount}</div>
+                <div>
+                  <div style="font-size:13px; font-weight:800; color:#166534;">Admin Assigned</div>
+                  <div style="font-size:11px; color:#15803d; margin-top:1px;">Manually dispatched</div>
+                </div>
               </div>
 
               <!-- 4. Active Now -->
-              <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:18px; position:relative;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <i class="fa-solid fa-tower-broadcast" style="color:#16a34a; font-size:16px;"></i>
+              <div class="bookings-dispatch-card" style="background:#f0fdf4; border:1px solid #bbf7d0;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <i class="fa-solid fa-tower-broadcast" style="color:#16a34a; font-size:15px;"></i>
                   <span style="width:7px; height:7px; border-radius:50%; background:#16a34a;"></span>
                 </div>
-                <div style="font-size:32px; font-weight:900; color:#16a34a;">${activeNowCount}</div>
-                <div style="font-size:13.5px; font-weight:800; color:#166534; margin-top:3px;">Active Now</div>
-                <div style="font-size:11.5px; color:#15803d; margin-top:2px;">En route / In service</div>
+                <div style="font-size:28px; font-weight:900; color:#16a34a; line-height:1.1; margin:6px 0 2px; font-variant-numeric:tabular-nums;">${activeNowCount}</div>
+                <div>
+                  <div style="font-size:13px; font-weight:800; color:#166534;">Active Now</div>
+                  <div style="font-size:11px; color:#15803d; margin-top:1px;">En route / In service</div>
+                </div>
               </div>
             </div>
           </div>
@@ -7560,130 +7746,135 @@ window.loadActivityFeed = async function() {
           <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
                2. TODAY'S PIPELINE
                â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-          <div class="admin-section-card" style="padding:22px 24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <h2 style="font-size:16px; font-weight:800; color:#0f172a;">Today's pipeline</h2>
-              <span style="font-size:12px; color:#94a3b8; font-weight:600;">Request âž” Settlement</span>
-            </div>
-            <p style="font-size:12.5px; color:#64748b; margin-bottom:18px;">
-              ${totalBookings} bookings in the pipeline; ${pipeCompleted} have settled end to end.
-            </p>
-
-            <!-- Horizontal Stages Grid with > separator -->
-            <div style="display:flex; align-items:center; justify-content:space-between; overflow-x:auto; padding-bottom:10px;">
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeRequested}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Requested</span>
+          <div class="admin-section-card">
+            <div class="bookings-card-header" style="margin-bottom:6px;">
+              <div>
+                <h2 style="font-size:16px; font-weight:800; color:#0f172a; margin:0;">Today's pipeline</h2>
+                <p style="font-size:12.5px; color:#64748b; margin-top:2px;">
+                  ${totalBookings} bookings in the pipeline; ${pipeCompleted} have settled end to end.
+                </p>
               </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeAssigned}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Assigned</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeAccepted}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Accepted</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeEnRoute}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">En route</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeArrived}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Arrived</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:95px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeStarted}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">In progress</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:95px;">
-                <span style="font-size:22px; font-weight:900; color:#d97706;">${pipePendingReview}</span>
-                <span style="font-size:12px; font-weight:700; color:#b45309; margin-top:3px;">Pending review</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:95px;">
-                <span style="font-size:22px; font-weight:900; color:#0284c7;">${pipeReviewSubmitted}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Review done</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#10b981;">${pipeCompleted}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Completed</span>
-              </div>
-              <span style="color:#cbd5e1; font-weight:700;">&gt;</span>
-
-              <div style="display:flex; flex-direction:column; min-width:80px;">
-                <span style="font-size:22px; font-weight:900; color:#0f172a;">${pipeCancelled}</span>
-                <span style="font-size:12px; font-weight:600; color:#64748b; margin-top:3px;">Cancelled</span>
-              </div>
+              <span style="font-size:12px; color:#64748b; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                Request <i class="fa-solid fa-arrow-right" style="font-size:10px; color:#10b981;"></i> Settlement (${progressPct}%)
+              </span>
             </div>
 
-            <!-- Connected Rail with Active Markers -->
-            <div style="position:relative; width:100%; height:5px; background:#e2e8f0; border-radius:3px; margin-top:10px;">
-              <div style="position:absolute; left:0; top:0; height:100%; width:${progressPct}%; background:#10b981; border-radius:3px;"></div>
+            <!-- Horizontal Stages Track -->
+            <div class="bookings-pipeline-track">
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeRequested}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Requested</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeAssigned}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Assigned</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeAccepted}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Accepted</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeEnRoute}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">En route</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeArrived}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Arrived</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0f172a; font-variant-numeric:tabular-nums;">${pipeStarted}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">In progress</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#d97706; font-variant-numeric:tabular-nums;">${pipePendingReview}</span>
+                <span style="font-size:11px; font-weight:700; color:#b45309; margin-top:2px;">Pending review</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#0284c7; font-variant-numeric:tabular-nums;">${pipeReviewSubmitted}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Review done</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#10b981; font-variant-numeric:tabular-nums;">${pipeCompleted}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Completed</span>
+              </div>
+              <span class="bookings-pipeline-sep"><i class="fa-solid fa-chevron-right"></i></span>
+
+              <div class="bookings-pipeline-stage">
+                <span style="font-size:20px; font-weight:900; color:#dc2626; font-variant-numeric:tabular-nums;">${pipeCancelled}</span>
+                <span style="font-size:11px; font-weight:600; color:#64748b; margin-top:2px;">Cancelled</span>
+              </div>
+            </div>
+
+            <!-- Connected Rail with Active Progress -->
+            <div style="position:relative; width:100%; height:6px; background:#e2e8f0; border-radius:4px; margin-top:10px; overflow:hidden;">
+              <div style="position:absolute; left:0; top:0; height:100%; width:${progressPct}%; background:#10b981; border-radius:4px; transition:width 0.3s ease;"></div>
             </div>
           </div>
 
           <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
                3. BOOKINGS BOARD
                â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
-          <div class="admin-section-card" style="padding:22px 24px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:10px;">
+          <div class="admin-section-card">
+            <div class="bookings-card-header">
               <div>
-                <h2 style="font-size:16px; font-weight:800; color:#0f172a;">Bookings</h2>
+                <h2 style="font-size:16px; font-weight:800; color:#0f172a; margin:0;">Bookings</h2>
                 <p style="font-size:12.5px; color:#64748b; margin-top:2px;">Filter by stage or search for a specific booking, customer, or vendor</p>
               </div>
-              <button class="btn-outline-action" onclick="refreshServicesData(this)" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px; font-weight:700; font-size:12px; color:#0f172a; cursor:pointer; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-                <i class="fa-solid fa-arrows-rotate" style="color:#0f8a5f;"></i> Refresh Bookings
-              </button>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <div class="search-input-box" style="width:290px; max-width:100%; height:36px;">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" id="bookingsFilterSearchInput" value="${escapeHtml(_currentBookingsSearch)}" placeholder="Search booking, customer, vendor" oninput="setBookingsSearch(this.value)">
+                </div>
+                <button class="btn-outline-action" onclick="refreshServicesData(this)" style="height:36px;">
+                  <i class="fa-solid fa-arrows-rotate" style="color:#0f8a5f;"></i> Refresh Bookings
+                </button>
+              </div>
             </div>
 
-            <!-- Filter Pills + Search Input -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-              <div class="category-pills-row" style="margin-bottom:0; padding-bottom:0;" id="bookingsStagePills">
+            <!-- Filter Pills -->
+            <div class="bookings-toolbar">
+              <div class="category-pills-row bookings-pills-row" id="bookingsStagePills">
                 <button class="cat-pill-btn ${_currentBookingsFilter==='all'?'active':''}" onclick="setBookingsFilter('all', this)">All</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='active'?'active':''}" onclick="setBookingsFilter('active', this)">Active now</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='unassigned'?'active':''}" onclick="setBookingsFilter('unassigned', this)">
-                  Unassigned ${unassignedCount > 0 ? `<span style="background:#e11d48; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;">${unassignedCount}</span>` : ''}
+                  Unassigned ${unassignedCount > 0 ? `<span style="background:#e11d48; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">${unassignedCount}</span>` : ''}
                 </button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='rejected'?'active':''}" onclick="setBookingsFilter('rejected', this)" style="${rejectedCount > 0 ? 'border-color:#fed7aa; color:#c2410c; font-weight:800;' : ''}">
-                  <i class="fa-solid fa-triangle-exclamation" style="color:#ea580c;"></i> Rejected ${rejectedCount > 0 ? `<span style="background:#ea580c; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;" class="badge-pulse">${rejectedCount}</span>` : ''}
+                  <i class="fa-solid fa-triangle-exclamation" style="color:#ea580c;"></i> Rejected ${rejectedCount > 0 ? `<span style="background:#ea580c; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;" class="badge-pulse">${rejectedCount}</span>` : ''}
                 </button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='requested'?'active':''}" onclick="setBookingsFilter('requested', this)">Requested</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='assigned'?'active':''}" onclick="setBookingsFilter('assigned', this)">Assigned</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='en_route'?'active':''}" onclick="setBookingsFilter('en_route', this)">En route</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='in_progress'?'active':''}" onclick="setBookingsFilter('in_progress', this)">In progress</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='pending_customer_review'?'active':''}" onclick="setBookingsFilter('pending_customer_review', this)" style="${pipePendingReview > 0 ? 'border-color:#fde68a; color:#b45309; font-weight:800;' : ''}">
-                  <i class="fa-solid fa-clock-rotate-left" style="color:#d97706;"></i> Pending Review ${pipePendingReview > 0 ? `<span style="background:#d97706; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;">${pipePendingReview}</span>` : ''}
+                  <i class="fa-solid fa-clock-rotate-left" style="color:#d97706;"></i> Pending Review ${pipePendingReview > 0 ? `<span style="background:#d97706; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;">${pipePendingReview}</span>` : ''}
                 </button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='customer_review_submitted'?'active':''}" onclick="setBookingsFilter('customer_review_submitted', this)">Review Submitted</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='completed'?'active':''}" onclick="setBookingsFilter('completed', this)">Completed</button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='complaint_reported'?'active':''}" onclick="setBookingsFilter('complaint_reported', this)" style="${pipeComplaints > 0 ? 'border-color:#fecaca; color:#dc2626; font-weight:800;' : ''}">
-                  <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> Complaints ${pipeComplaints > 0 ? `<span style="background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px; margin-left:4px;" class="badge-pulse">${pipeComplaints}</span>` : ''}
+                  <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> Complaints ${pipeComplaints > 0 ? `<span style="background:#dc2626; color:white; font-size:10px; font-weight:800; padding:1px 6px; border-radius:10px;" class="badge-pulse">${pipeComplaints}</span>` : ''}
                 </button>
                 <button class="cat-pill-btn ${_currentBookingsFilter==='cancelled'?'active':''}" onclick="setBookingsFilter('cancelled', this)">Cancelled</button>
               </div>
-
-              <div class="search-input-box" style="width:280px;">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" id="bookingsFilterSearchInput" value="${_currentBookingsSearch}"placeholder="Search booking, customer, vendor"oninput="setBookingsSearch(this.value)">
-              </div>
             </div>
 
-            <!-- Table Container -->
+            <!-- Scrollable Table Container -->
             <div id="bookingsTableBodyContainer"></div>
           </div>
         </div>`;
@@ -9569,7 +9760,7 @@ window.loadActivityFeed = async function() {
       }
 
       container.innerHTML = `
-        <div style="display:flex; flex-direction:column; gap:20px;">
+        <div class="bookings-board-stack">
           ${checklistLoadError ? `
             <div style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12.5px; font-weight:600;">
               <span><i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>${escapeHtml(checklistLoadError)}</span>
