@@ -4581,6 +4581,16 @@
       }
     }
 
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    window.escapeHtml = escapeHtml;
+
     function fmtInr(n) {
       if (n === null || n === undefined || isNaN(n)) return '₹—';
       return '₹' + Number(n).toLocaleString('en-IN');
@@ -4670,58 +4680,64 @@
     window.renderOverviewRecentBookings = function() {
       const tb = document.getElementById('overviewRecentBookingsBody');
       if (!tb) return;
-      if (!_allBookings || _allBookings.length === 0) {
-        tb.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:28px 16px;"><i class="fa-solid fa-calendar-xmark" style="font-size:24px; color:#94a3b8; margin-bottom:8px;"></i><div class="empty-state-title" style="font-size:14px; font-weight:700; color:#475569;">No Bookings Found</div><div class="empty-state-sub" style="font-size:12px; color:#64748b;">Customer service requests will appear here in real time.</div></div></td></tr>';
-        return;
+      try {
+        if (!Array.isArray(_allBookings) || _allBookings.length === 0) {
+          tb.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:28px 16px;"><i class="fa-solid fa-calendar-xmark" style="font-size:24px; color:#94a3b8; margin-bottom:8px;"></i><div class="empty-state-title" style="font-size:14px; font-weight:700; color:#475569;">No Bookings Found</div><div class="empty-state-sub" style="font-size:12px; color:#64748b;">Customer service requests will appear here in real time.</div></div></td></tr>';
+          return;
+        }
+        const recent = _allBookings.slice(0, 8);
+        tb.innerHTML = recent.map(b => {
+          const bookingId = String(b?.id ?? '');
+          const cust = escapeHtml(b?.customerName || b?.userName || b?.name || 'Customer');
+          const serv = escapeHtml(b?.subServiceName || b?.serviceName || b?.serviceCategory || b?.categoryName || 'Service Booking');
+          const vend = escapeHtml(b?.vendorName || (['requested', 'new_request'].includes(String(b?.status || '').toLowerCase()) ? 'Pending Partner' : '—'));
+          const amt = escapeHtml(fmtInr(b?.amount || b?.totalPrice || b?.price || b?.totalAmount || 0));
+          let dateStr = 'Recent';
+          try {
+            if (b?.createdAt) {
+              dateStr = b.createdAt.toDate ? b.createdAt.toDate().toLocaleDateString('en-IN', {month:'short', day:'numeric'}) : new Date(b.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric'});
+            }
+          } catch (e) {}
+
+          const st = String(b?.status || 'requested').toLowerCase();
+          let badgeClass = 'badge-blue';
+          let statusLabel = st.toUpperCase();
+          if (st === 'completed') { badgeClass = 'badge-green'; statusLabel = 'COMPLETED'; }
+          else if (st === 'pending_customer_review' || b?.reviewStatus === 'pending_customer_review' || st === 'service_ended') { badgeClass = 'badge-purple'; statusLabel = 'REVIEW PENDING'; }
+          else if (['in_progress', 'arrived', 'en_route', 'navigating', 'customer_verified'].includes(st)) { badgeClass = 'badge-yellow'; statusLabel = 'IN PROGRESS'; }
+          else if (st === 'accepted' || st === 'vendor_accepted') { badgeClass = 'badge-green'; statusLabel = 'ACCEPTED'; }
+          else if (st === 'assigned' || st === 'admin_assigned') { badgeClass = 'badge-blue'; statusLabel = 'ASSIGNED'; }
+          else if (st === 'cancelled') { badgeClass = 'badge-red'; statusLabel = 'CANCELLED'; }
+          else { badgeClass = 'badge-yellow'; statusLabel = 'REQUESTED'; }
+
+          return `
+            <tr>
+              <td style="font-weight:700; color:#0f172a; font-family:monospace; font-size:12px;">#${escapeHtml(bookingId.slice(0,8).toUpperCase())}</td>
+              <td>
+                <div style="font-weight:700; color:#0f172a;">${cust}</div>
+                <div style="font-size:11px; color:#64748b;">${escapeHtml(dateStr)}</div>
+              </td>
+              <td style="font-weight:600; color:#334155;">${serv}</td>
+              <td>
+                <div style="font-size:12px; font-weight:600; color:${b?.vendorId ? '#0f172a' : '#d97706'}; display:flex; align-items:center; gap:5px;">
+                  ${b?.vendorId ? '<i class="fa-solid fa-circle-check" style="color:#10b981; font-size:11px;"></i>' : '<i class="fa-solid fa-clock" style="color:#f59e0b; font-size:11px;"></i>'}
+                  ${vend}
+                </div>
+              </td>
+              <td style="font-weight:800; color:#0f8a5f;">${amt}</td>
+              <td><span class="status-badge ${badgeClass}">${escapeHtml(statusLabel)}</span></td>
+              <td>
+                <button class="btn-sm-action" data-booking-id="${escapeHtml(bookingId)}" onclick="openBookingDetailsModal(this.dataset.bookingId)" title="View Booking Details &amp; Evidence" style="padding:5px 10px; font-size:11.5px; border-radius:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer;">
+                  <i class="fa-solid fa-eye" style="color:#0284c7;"></i> View
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.warn('Failed to render recent bookings:', err);
+        tb.innerHTML = '<tr><td colspan="7" style="padding:18px; text-align:center; color:#dc2626; font-size:12px; font-weight:600;">Could not load recent bookings. <button class="btn-sm-action" onclick="renderOverviewRecentBookings()" style="margin-left:8px; padding:4px 10px; font-size:11px;"><i class="fa-solid fa-arrows-rotate"></i> Retry</button></td></tr>';
       }
-      const recent = _allBookings.slice(0, 8);
-      tb.innerHTML = recent.map(b => {
-        const cust = escapeHtml(b.customerName || b.userName || b.name || 'Customer');
-        const serv = escapeHtml(b.subServiceName || b.serviceName || b.serviceCategory || b.categoryName || 'Service Booking');
-        const vend = escapeHtml(b.vendorName || (['requested', 'new_request'].includes(String(b.status || '').toLowerCase()) ? 'Pending Partner' : '—'));
-        const amt = fmtInr(b.amount || b.totalPrice || b.price || b.totalAmount || 0);
-        let dateStr = 'Recent';
-        try {
-          if (b.createdAt) {
-            dateStr = b.createdAt.toDate ? b.createdAt.toDate().toLocaleDateString('en-IN', {month:'short', day:'numeric'}) : new Date(b.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric'});
-          }
-        } catch (e) {}
-
-        const st = String(b.status || 'requested').toLowerCase();
-        let badgeClass = 'badge-blue';
-        let statusLabel = st.toUpperCase();
-        if (st === 'completed') { badgeClass = 'badge-green'; statusLabel = 'COMPLETED'; }
-        else if (st === 'pending_customer_review' || b.reviewStatus === 'pending_customer_review' || st === 'service_ended') { badgeClass = 'badge-purple'; statusLabel = 'REVIEW PENDING'; }
-        else if (['in_progress', 'arrived', 'en_route', 'navigating', 'customer_verified'].includes(st)) { badgeClass = 'badge-yellow'; statusLabel = 'IN PROGRESS'; }
-        else if (st === 'accepted' || st === 'vendor_accepted') { badgeClass = 'badge-green'; statusLabel = 'ACCEPTED'; }
-        else if (st === 'assigned' || st === 'admin_assigned') { badgeClass = 'badge-blue'; statusLabel = 'ASSIGNED'; }
-        else if (st === 'cancelled') { badgeClass = 'badge-red'; statusLabel = 'CANCELLED'; }
-        else { badgeClass = 'badge-yellow'; statusLabel = 'REQUESTED'; }
-
-        return `
-          <tr>
-            <td style="font-weight:700; color:#0f172a; font-family:monospace; font-size:12px;">#${escapeHtml((b.id || '').slice(0,8)).toUpperCase()}</td>
-            <td>
-              <div style="font-weight:700; color:#0f172a;">${cust}</div>
-              <div style="font-size:11px; color:#64748b;">${dateStr}</div>
-            </td>
-            <td style="font-weight:600; color:#334155;">${serv}</td>
-            <td>
-              <div style="font-size:12px; font-weight:600; color:${b.vendorId ? '#0f172a' : '#d97706'}; display:flex; align-items:center; gap:5px;">
-                ${b.vendorId ? '<i class="fa-solid fa-circle-check" style="color:#10b981; font-size:11px;"></i>' : '<i class="fa-solid fa-clock" style="color:#f59e0b; font-size:11px;"></i>'}
-                ${vend}
-              </div>
-            </td>
-            <td style="font-weight:800; color:#0f8a5f;">${amt}</td>
-            <td><span class="status-badge ${badgeClass}">${statusLabel}</span></td>
-            <td>
-              <button class="btn-sm-action" onclick="openBookingDetailsModal('${escapeHtml(b.id)}')" title="View Booking Details & Evidence" style="padding:5px 10px; font-size:11.5px; border-radius:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer;">
-                <i class="fa-solid fa-eye" style="color:#0284c7;"></i> View
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
     };
 
     window.renderOverviewPipeline = function() {
@@ -4779,21 +4795,24 @@
         }
         const topCats = SERVICE_CATEGORIES.slice(0, 6);
         container.innerHTML = topCats.map(c => {
-          const catName = (c.name || '').toLowerCase();
+          const catName = String(c?.name || '').toLowerCase();
+          const firstWord = catName.split(' ')[0];
           const bookingCount = (_allBookings || []).filter(b => {
-            const bCat = (b.serviceCategory || b.category || b.categoryName || '').toLowerCase();
-            const bServ = (b.subServiceName || b.serviceName || '').toLowerCase();
-            return bCat.includes(catName.split(' ')[0]) || bServ.includes(catName.split(' ')[0]);
+            if (!firstWord) return false;
+            const bCat = String(b?.serviceCategory || b?.category || b?.categoryName || '').toLowerCase();
+            const bServ = String(b?.subServiceName || b?.serviceName || '').toLowerCase();
+            return bCat.includes(firstWord) || bServ.includes(firstWord);
           }).length;
+          const safeIcon = String(c?.icon || 'fa-sparkles').replace(/[^a-zA-Z0-9_\-\s]/g, '').trim() || 'fa-sparkles';
           return `
             <div class="category-compact-item" onclick="navigateToSub('services', 'categories')">
               <div class="cat-compact-left">
                 <div class="cat-compact-icon" style="background:#f0fdf4; color:#0f8a5f;">
-                  <i class="fa-solid ${escapeHtml(c.icon || 'fa-sparkles')}"></i>
+                  <i class="fa-solid ${escapeHtml(safeIcon)}"></i>
                 </div>
                 <div>
-                  <div style="font-weight:700; font-size:13px; color:#0f172a;">${escapeHtml(c.name)}</div>
-                  <div style="font-size:11px; color:#64748b;">${escapeHtml(c.tagline || (c.subServices?.length ? c.subServices.length + ' sub-services' : 'Active Category'))}</div>
+                  <div style="font-weight:700; font-size:13px; color:#0f172a;">${escapeHtml(c?.name || 'Category')}</div>
+                  <div style="font-size:11px; color:#64748b;">${escapeHtml(c?.tagline || (c?.subServices?.length ? `${c.subServices.length} sub-services` : 'Active Category'))}</div>
                 </div>
               </div>
               <div style="text-align:right;">
@@ -11855,12 +11874,7 @@ window.loadActivityFeed = async function() {
     let _currentIndBillTemplate = null;
 
     function escapeBillHtml(str) {
-      return String(str == null ? '' : str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+      return escapeHtml(str);
     }
 
     function numberToWordsINR(amount) {
