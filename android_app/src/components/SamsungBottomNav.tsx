@@ -149,10 +149,10 @@ function NavTabButton({
     transform: [{ scale: interpolate(activeProgress.value, [0, 1], [0.2, 1]) }],
   }));
 
-  const activeColor = isDark ? "#FFFFFF" : "#6D28D9";
+  const activeColor = isDark ? "#FFFFFF" : "#059669";
   const inactiveColor = isDark ? "#8E93A4" : "#52525B";
   const labelInactiveColor = isDark ? "#8E93A4" : "#64748B";
-  const indicatorDotColor = isDark ? "#8B5CF6" : "#7C3AED";
+  const indicatorDotColor = isDark ? "#10B981" : "#059669";
 
   return (
     <Pressable
@@ -286,7 +286,7 @@ function CentralShopButton({
     onPress();
   };
 
-  const indicatorDotColor = isDark ? "#8B5CF6" : "#7C3AED";
+  const indicatorDotColor = isDark ? "#10B981" : "#059669";
 
   return (
     <View style={[s.fabSlot, { left }]} pointerEvents="box-none">
@@ -298,18 +298,18 @@ function CentralShopButton({
           {
             backgroundColor: isDark
               ? isActive
-                ? "rgba(139, 92, 246, 0.32)"
-                : "rgba(139, 92, 246, 0.22)"
+                ? "rgba(16, 185, 129, 0.32)"
+                : "rgba(16, 185, 129, 0.22)"
               : isActive
-                ? "rgba(124, 58, 237, 0.28)"
-                : "rgba(124, 58, 237, 0.20)",
+                ? "rgba(5, 150, 105, 0.28)"
+                : "rgba(5, 150, 105, 0.20)",
             borderColor: isDark
               ? isActive
-                ? "rgba(196, 181, 253, 0.52)"
-                : "rgba(167, 139, 250, 0.35)"
+                ? "rgba(110, 231, 183, 0.55)"
+                : "rgba(52, 211, 153, 0.38)"
               : isActive
-                ? "rgba(139, 92, 246, 0.42)"
-                : "rgba(139, 92, 246, 0.24)",
+                ? "rgba(16, 185, 129, 0.48)"
+                : "rgba(16, 185, 129, 0.28)",
           },
           auraAnimStyle,
         ]}
@@ -327,7 +327,7 @@ function CentralShopButton({
           style={[
             s.fabShadowWrap,
             {
-              shadowColor: isDark ? "#8B5CF6" : "#7C3AED",
+              shadowColor: isDark ? "#10B981" : "#059669",
               shadowOpacity: isDark
                 ? isActive
                   ? 0.8
@@ -346,8 +346,8 @@ function CentralShopButton({
             <LinearGradient
               colors={
                 isActive
-                  ? ["#DDD6FE", "#A78BFA", "#7C3AED"]
-                  : ["#A78BFA", "#7C3AED", "#6366F1"]
+                  ? ["#A7F3D0", "#34D399", "#059669"]
+                  : ["#6EE7B7", "#10B981", "#047857"]
               }
               start={{ x: 0.15, y: 0 }}
               end={{ x: 0.85, y: 1 }}
@@ -356,8 +356,8 @@ function CentralShopButton({
               <LinearGradient
                 colors={
                   isActive
-                    ? ["#8B5CF6", "#7C3AED", "#6D28D9"]
-                    : ["#242338", "#181922"]
+                    ? ["#10B981", "#059669", "#047857"]
+                    : ["#132620", "#0E1A16"]
                 }
                 start={{ x: 0.2, y: 0 }}
                 end={{ x: 0.8, y: 1 }}
@@ -366,19 +366,19 @@ function CentralShopButton({
                 <Ionicons
                   name={isActive ? item.activeIcon : item.icon}
                   size={22}
-                  color={isActive ? "#FFFFFF" : "#C4B5FD"}
+                  color={isActive ? "#FFFFFF" : "#6EE7B7"}
                 />
               </LinearGradient>
             </LinearGradient>
           ) : isActive ? (
             <LinearGradient
-              colors={["#DDD6FE", "#A78BFA", "#7C3AED"]}
+              colors={["#A7F3D0", "#34D399", "#059669"]}
               start={{ x: 0.15, y: 0 }}
               end={{ x: 0.85, y: 1 }}
               style={s.fabRing}
             >
               <LinearGradient
-                colors={["#7C3AED", "#6D28D9", "#5B21B6"]}
+                colors={["#10B981", "#059669", "#047857"]}
                 start={{ x: 0.15, y: 0 }}
                 end={{ x: 0.85, y: 1 }}
                 style={s.fabDarkCore}
@@ -388,7 +388,7 @@ function CentralShopButton({
             </LinearGradient>
           ) : (
             <LinearGradient
-              colors={["#8B5CF6", "#7C3AED", "#6D28D9"]}
+              colors={["#10B981", "#059669", "#047857"]}
               start={{ x: 0.15, y: 0 }}
               end={{ x: 0.85, y: 1 }}
               style={s.fabLightCore}
@@ -540,7 +540,7 @@ export default function SamsungBottomNav({
           {
             width: barWidth,
             height: TOTAL_HEIGHT,
-            shadowColor: isDark ? "#000000" : "#1E1B4B",
+            shadowColor: isDark ? "#000000" : "#064E3B",
             shadowOpacity: isDark ? 0.52 : 0.12,
           },
         ]}

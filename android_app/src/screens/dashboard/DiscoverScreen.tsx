@@ -15,6 +15,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { RootStackParamList } from "@/navigation/types";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SamsungBottomNav from "@/components/SamsungBottomNav";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Discover">;
@@ -23,6 +25,8 @@ const { width: SW } = Dimensions.get("window");
 const PROMO_CARD_W = SW * 0.78;
 
 export default function DiscoverScreen({ navigation }: Props) {
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const handleCarePress = (provider: string) => {
     Alert.alert(
       provider,
@@ -35,34 +39,34 @@ export default function DiscoverScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={s.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0c10" />
+    <View style={[s.root, { backgroundColor: tc.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={tc.background} />
 
       {/* ── Top Header ─────────────────────────────────────────── */}
-      <View style={s.header}>
-        <Text style={s.pageTitle}>Discover</Text>
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Text style={[s.pageTitle, { color: tc.text }]}>Discover</Text>
         <Pressable
-          style={s.menuBtn}
+          style={[s.menuBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}
           onPress={() => navigation.navigate("Notifications" as any)}
         >
-          <Ionicons name="ellipsis-vertical" size={20} color="rgba(255,255,255,0.85)" />
-          <View style={s.menuDotBadge} />
+          <Ionicons name="ellipsis-vertical" size={20} color={tc.text} />
+          <View style={[s.menuDotBadge, { borderColor: tc.card }]} />
         </Pressable>
       </View>
 
       {/* ── Universal Search Box (Page 2 Requirement) ─────────── */}
-      <View style={s.searchWrap}>
-        <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.4)" style={{ marginRight: 8 }} />
-        <Text style={s.searchInputPlaceholder}>Search healthy living, diets, workouts, care...</Text>
+      <View style={[s.searchWrap, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder, borderWidth: 1 }]}>
+        <Ionicons name="search-outline" size={18} color={tc.textMuted} style={{ marginRight: 8 }} />
+        <Text style={[s.searchInputPlaceholder, { color: tc.textMuted }]}>Search healthy living, diets, workouts, care...</Text>
       </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={s.scroll}
+        contentContainerStyle={[s.scroll, { paddingBottom: Math.max(insets.bottom, 16) + 96 }]}
       >
         {/* ── Section Title: For healthy living ──────────────────── */}
         <Animated.View entering={FadeInDown.duration(350).springify()}>
-          <Text style={s.sectionTitle}>For healthy living</Text>
+          <Text style={[s.sectionTitle, { color: tc.text }]}>For healthy living</Text>
         </Animated.View>
 
         {/* ── CARD 1: PharmEasy Find Care ────────────────────────── */}

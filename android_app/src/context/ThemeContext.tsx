@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { StatusBar } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type ThemeMode = "dark" | "light";
@@ -17,11 +18,21 @@ export interface ThemeColors {
   inputBg: string;
   inputBorder: string;
   primary: string;
+  primaryDark: string;
+  primaryTint: string;
+  primaryBorder: string;
   accent: string;
   divider: string;
   navBg: string;
   navBorder: string;
   badgeBg: string;
+  modalBg: string;
+  error: string;
+  errorBg: string;
+  warning: string;
+  warningBg: string;
+  success: string;
+  successBg: string;
   statusBar: "light" | "dark";
 }
 
@@ -38,34 +49,54 @@ const darkColors: ThemeColors = {
   textMuted: "#64748b",
   inputBg: "rgba(255, 255, 255, 0.07)",
   inputBorder: "rgba(255, 255, 255, 0.12)",
-  primary: "#00c6aa",
+  primary: "#10B981",
+  primaryDark: "#059669",
+  primaryTint: "rgba(16, 185, 129, 0.14)",
+  primaryBorder: "rgba(16, 185, 129, 0.30)",
   accent: "#38bdf8",
   divider: "rgba(255, 255, 255, 0.08)",
   navBg: "#111622",
   navBorder: "rgba(255, 255, 255, 0.1)",
   badgeBg: "rgba(255, 255, 255, 0.12)",
+  modalBg: "#141923",
+  error: "#f87171",
+  errorBg: "rgba(239, 68, 68, 0.16)",
+  warning: "#fbbf24",
+  warningBg: "rgba(245, 158, 11, 0.16)",
+  success: "#34d399",
+  successBg: "rgba(16, 185, 129, 0.16)",
   statusBar: "light",
 };
 
 const lightColors: ThemeColors = {
   isDark: false,
-  background: "#f4f6f9",
-  surface: "#ffffff",
-  card: "#ffffff",
-  cardAlt: "#f8fafc",
-  cardBorder: "#e2e8f0",
+  background: "#F7F8F6",
+  surface: "#FFFFFF",
+  card: "#FFFFFF",
+  cardAlt: "#F2F4F1",
+  cardBorder: "#E9EDE9",
   cardShadow: "rgba(0, 0, 0, 0.06)",
-  text: "#0f172a",
-  textSecondary: "#475569",
-  textMuted: "#94a3b8",
-  inputBg: "#ffffff",
-  inputBorder: "#e2e8f0",
+  text: "#202520",
+  textSecondary: "#5A625A",
+  textMuted: "#858B85",
+  inputBg: "#FFFFFF",
+  inputBorder: "#E2E8E2",
   primary: "#059669",
+  primaryDark: "#047857",
+  primaryTint: "#ECFDF5",
+  primaryBorder: "#A7F3D0",
   accent: "#0284c7",
-  divider: "#e2e8f0",
-  navBg: "#ffffff",
-  navBorder: "#e2e8f0",
-  badgeBg: "#e2e8f0",
+  divider: "#E5EAE5",
+  navBg: "#FFFFFF",
+  navBorder: "#E5EAE5",
+  badgeBg: "#E9EDE9",
+  modalBg: "#FFFFFF",
+  error: "#DC2626",
+  errorBg: "#FEF2F2",
+  warning: "#D97706",
+  warningBg: "#FFFBEB",
+  success: "#059669",
+  successBg: "#ECFDF5",
   statusBar: "dark",
 };
 
@@ -118,6 +149,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   const colors = theme === "dark" ? darkColors : lightColors;
+
+  useEffect(() => {
+    StatusBar.setBarStyle(theme === "dark" ? "light-content" : "dark-content", true);
+  }, [theme]);
 
   return (
     <ThemeContext.Provider

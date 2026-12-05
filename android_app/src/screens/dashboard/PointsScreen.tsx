@@ -19,6 +19,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/navigation/types";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { auth, db } from "@/services/firebase";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
@@ -118,6 +120,8 @@ interface RewardActivity {
 
 export default function PointsScreen({ navigation }: Props) {
   const { user } = useAuth();
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const activeUid = user?.uid || auth.currentUser?.uid;
 
   const [points, setPoints] = useState(100);
@@ -275,39 +279,39 @@ export default function PointsScreen({ navigation }: Props) {
   const progressRatio = Math.min(1, Math.max(0, points / nextTierGoal));
 
   return (
-    <View style={s.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#07090e" />
+    <View style={[s.root, { backgroundColor: tc.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={tc.background} />
 
       {/* ── Header ─────────────────────────────────────────────── */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color="#ffffff" />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[s.iconBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}>
+          <Ionicons name="arrow-back" size={22} color={tc.text} />
         </Pressable>
 
         <View style={s.headerTitleWrap}>
-          <Text style={s.headerTitle}>Points & Rewards</Text>
-          <Text style={s.headerSubtitle}>Earn  •  Redeem  •  Get More</Text>
+          <Text style={[s.headerTitle, { color: tc.text }]}>Points &amp; Rewards</Text>
+          <Text style={[s.headerSubtitle, { color: tc.textSecondary }]}>Earn  •  Redeem  •  Get More</Text>
         </View>
 
         <View style={s.headerRightIcons}>
           <Pressable
-            style={s.iconBtn}
-            onPress={() => Alert.alert("Notifications", "You have no unread reward alerts.")}
+            style={[s.iconBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}
+            onPress={() => navigation.navigate("Notifications" as any)}
           >
-            <Ionicons name="notifications-outline" size={20} color="#ffffff" />
+            <Ionicons name="notifications-outline" size={20} color={tc.text} />
             <View style={s.notifBadge} />
           </Pressable>
 
           <Pressable
-            style={s.iconBtn}
+            style={[s.iconBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}
             onPress={() => navigation.navigate("Profile" as any)}
           >
-            <Ionicons name="person-outline" size={19} color="#ffffff" />
+            <Ionicons name="person-outline" size={19} color={tc.text} />
           </Pressable>
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scroll, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}>
         {/* ── 1. Top Balance Hero Card ─────────────────────────── */}
         <LinearGradient
           colors={["#16192b", "#101323", "#0b0d18"]}

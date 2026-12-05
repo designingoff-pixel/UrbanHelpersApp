@@ -19,6 +19,8 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import {
   Booking,
@@ -121,6 +123,8 @@ function isCancellable(booking: Booking): boolean {
 
 export default function MyBookingsScreen({ navigation }: Props) {
   const { user } = useAuth();
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState<"All" | "Active" | "Completed" | "Cancelled">("All");
@@ -268,49 +272,53 @@ export default function MyBookingsScreen({ navigation }: Props) {
   }, [bookings, activeFilter, selectedCategoryFilter, searchQuery, billTemplate]);
 
   return (
-    <View style={s.root}>
+    <View style={[s.root, { backgroundColor: tc.background }]}>
       {/* Header */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[s.backBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
+          <Ionicons name="arrow-back" size={22} color={tc.text} />
         </Pressable>
-        <Text style={s.headerTitle}>My Bookings & Invoices</Text>
-        <Pressable style={s.filterTopBtn} onPress={() => setFilterModalVisible(true)}>
+        <Text style={[s.headerTitle, { color: tc.text }]}>My Bookings &amp; Invoices</Text>
+        <Pressable style={[s.filterTopBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]} onPress={() => setFilterModalVisible(true)}>
           <Ionicons
             name="options-outline"
             size={20}
-            color={selectedCategoryFilter !== "All" ? "#00bcd4" : colors.text.secondary}
+            color={selectedCategoryFilter !== "All" ? tc.primary : tc.textSecondary}
           />
-          {selectedCategoryFilter !== "All" && <View style={s.filterActiveDot} />}
+          {selectedCategoryFilter !== "All" && <View style={[s.filterActiveDot, { backgroundColor: tc.primary }]} />}
         </Pressable>
       </View>
 
       {/* Universal Search Bar with Working Filter Button */}
       <View style={s.searchRow}>
-        <View style={s.searchWrap}>
-          <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.4)" style={{ marginRight: 8 }} />
+        <View style={[s.searchWrap, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder }]}>
+          <Ionicons name="search-outline" size={18} color={tc.textMuted} style={{ marginRight: 8 }} />
           <TextInput
-            style={s.searchInput}
+            style={[s.searchInput, { color: tc.text }]}
             placeholder="Search by invoice ID, service name..."
-            placeholderTextColor="rgba(255,255,255,0.4)"
+            placeholderTextColor={tc.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery.length > 0 && (
             <Pressable onPress={() => setSearchQuery("")}>
-              <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.5)" />
+              <Ionicons name="close-circle" size={18} color={tc.textMuted} />
             </Pressable>
           )}
         </View>
 
         <Pressable
-          style={[s.filterIconBtn, selectedCategoryFilter !== "All" && s.filterIconBtnActive]}
+          style={[
+            s.filterIconBtn,
+            { backgroundColor: tc.card, borderColor: tc.cardBorder },
+            selectedCategoryFilter !== "All" && { backgroundColor: tc.primary, borderColor: tc.primary },
+          ]}
           onPress={() => setFilterModalVisible(true)}
         >
           <Ionicons
             name="funnel"
             size={16}
-            color={selectedCategoryFilter !== "All" ? "#ffffff" : "rgba(255,255,255,0.7)"}
+            color={selectedCategoryFilter !== "All" ? "#ffffff" : tc.textSecondary}
           />
         </Pressable>
       </View>
@@ -321,19 +329,23 @@ export default function MyBookingsScreen({ navigation }: Props) {
           <Pressable
             key={tab}
             onPress={() => setActiveFilter(tab)}
-            style={[s.filterTab, activeFilter === tab && s.filterTabActive]}
+            style={[
+              s.filterTab,
+              { backgroundColor: tc.card, borderColor: tc.cardBorder },
+              activeFilter === tab && { backgroundColor: tc.primaryTint, borderColor: tc.primary },
+            ]}
           >
-            <Text style={[s.filterTabText, activeFilter === tab && s.filterTabTextActive]}>{tab}</Text>
+            <Text style={[s.filterTabText, { color: tc.textSecondary }, activeFilter === tab && { color: tc.primary, fontWeight: "700" }]}>{tab}</Text>
           </Pressable>
         ))}
       </Animated.View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scroll, { paddingBottom: Math.max(insets.bottom, 16) + 24 }]}>
         {!user && (
           <View style={s.emptyHint}>
-            <Ionicons name="log-in-outline" size={40} color="rgba(255,255,255,0.2)" />
-            <Text style={s.emptyHintText}>Sign in to see your bookings</Text>
-            <Pressable onPress={() => navigation.navigate("SignIn")} style={s.signInBtn}>
+            <Ionicons name="log-in-outline" size={40} color={tc.textMuted} />
+            <Text style={[s.emptyHintText, { color: tc.textSecondary }]}>Sign in to see your bookings</Text>
+            <Pressable onPress={() => navigation.navigate("SignIn")} style={[s.signInBtn, { backgroundColor: tc.primary }]}>
               <Text style={s.signInBtnText}>Sign In</Text>
             </Pressable>
           </View>
@@ -341,7 +353,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
 
         {user && loading && (
           <View style={s.emptyHint}>
-            <ActivityIndicator color="#00bcd4" />
+            <ActivityIndicator color={tc.primary} />
           </View>
         )}
 

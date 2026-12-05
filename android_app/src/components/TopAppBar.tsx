@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { useTheme } from "@/context/ThemeContext";
 
 type Props = {
   title: string;
@@ -14,8 +15,10 @@ type Props = {
 /** Shared top app bar: optional back button, title, optional right action icon. */
 export function TopAppBar({ title, dark, showBack = true, rightIcon, onRightPress }: Props) {
   const navigation = useNavigation();
-  const textColor = dark ? "text-white" : "text-text-body";
-  const iconColor = dark ? "#FFFFFF" : "#111827";
+  const { isDark, colors } = useTheme();
+  const resolvedDark = dark ?? isDark;
+  const textColor = resolvedDark ? "text-white" : "text-text-body";
+  const iconColor = colors.text;
 
   return (
     <View className="flex-row items-center justify-between px-4 py-3">
@@ -31,7 +34,13 @@ export function TopAppBar({ title, dark, showBack = true, rightIcon, onRightPres
       ) : (
         <View className="w-10 h-10" />
       )}
-      <Text className={`font-heading-semibold text-lg flex-1 text-center ${textColor}`}>{title}</Text>
+      <Text
+        className={`font-heading-semibold text-lg flex-1 text-center ${textColor}`}
+        style={{ color: colors.text }}
+        numberOfLines={1}
+      >
+        {title}
+      </Text>
       {rightIcon ? (
         <Pressable
           accessibilityRole="button"

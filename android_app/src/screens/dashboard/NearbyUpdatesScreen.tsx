@@ -11,6 +11,8 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/navigation/types";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SamsungBottomNav from "@/components/SamsungBottomNav";
 
 type Props = NativeStackScreenProps<RootStackParamList, "NearbyUpdates">;
@@ -118,6 +120,8 @@ const ALERTS: HealthAlert[] = [
 ];
 
 export default function NearbyUpdatesScreen({ navigation }: Props) {
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const [selectedCat, setSelectedCat] = useState<UpdateCategory>("All");
   const [expandedId, setExpandedId] = useState<string | null>("env-1");
 
@@ -126,17 +130,17 @@ export default function NearbyUpdatesScreen({ navigation }: Props) {
   );
 
   return (
-    <View style={s.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#0c0e12" />
+    <View style={[s.root, { backgroundColor: tc.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={tc.background} />
 
       {/* Header */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color="#ffffff" />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[s.iconBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}>
+          <Ionicons name="arrow-back" size={22} color={tc.text} />
         </Pressable>
         <View style={{ flex: 1, marginLeft: 14 }}>
-          <Text style={s.headerSubtitle}>REGIONAL HEALTH RADAR</Text>
-          <Text style={s.headerTitle}>Nearby Updates</Text>
+          <Text style={[s.headerSubtitle, { color: tc.textMuted }]}>REGIONAL HEALTH RADAR</Text>
+          <Text style={[s.headerTitle, { color: tc.text }]}>Nearby Updates</Text>
         </View>
         <View style={s.liveBadge}>
           <View style={s.liveDot} />
@@ -262,7 +266,7 @@ export default function NearbyUpdatesScreen({ navigation }: Props) {
           })}
         </View>
 
-        <View style={{ height: 100 }} />
+        <View style={{ height: Math.max(insets.bottom, 16) + 96 }} />
       </ScrollView>
 
       {/* Bottom Nav */}

@@ -6,12 +6,16 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Offers">;
 
 import { OFFERS, setStoredCoupon } from "@/services/offersService";
 
 export default function OffersScreen({ navigation }: Props) {
+  const { colors: tc } = useTheme();
+  const insets = useSafeAreaInsets();
   const [copiedCode, setCopiedCode] = React.useState<string | null>(null);
 
   const handleCopy = (code: string) => {
@@ -20,13 +24,13 @@ export default function OffersScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={s.root}>
+    <View style={[s.root, { backgroundColor: tc.background }]}>
       {/* Header */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={colors.text.primary} />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[s.backBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
+          <Ionicons name="arrow-back" size={22} color={tc.text} />
         </Pressable>
-        <Text style={s.headerTitle}>Offers & Deals</Text>
+        <Text style={[s.headerTitle, { color: tc.text }]}>Offers &amp; Deals</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -47,13 +51,13 @@ export default function OffersScreen({ navigation }: Props) {
         </Animated.View>
 
         {/* Offers list */}
-        <Text style={s.sectionTitle}>Available Offers</Text>
+        <Text style={[s.sectionTitle, { color: tc.text }]}>Available Offers</Text>
         {OFFERS.map((offer, i) => (
           <Animated.View
             key={offer.id}
             entering={FadeInDown.delay(i * 70).duration(350)}
           >
-            <View style={s.offerCard}>
+            <View style={[s.offerCard, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
               {/* Top gradient stripe */}
               <LinearGradient
                 colors={offer.gradient}
@@ -68,14 +72,14 @@ export default function OffersScreen({ navigation }: Props) {
 
               {/* Content */}
               <View style={s.offerContent}>
-                <Text style={s.offerTitle}>{offer.title}</Text>
-                <Text style={s.offerDesc}>{offer.description}</Text>
+                <Text style={[s.offerTitle, { color: tc.text }]}>{offer.title}</Text>
+                <Text style={[s.offerDesc, { color: tc.textSecondary }]}>{offer.description}</Text>
 
                 <View style={s.offerBottom}>
                   {/* Code chip */}
                   <Pressable
                     onPress={() => handleCopy(offer.code)}
-                    style={s.codeChip}
+                    style={[s.codeChip, { backgroundColor: tc.cardAlt, borderColor: tc.cardBorder }]}
                   >
                     <Ionicons
                       name={copiedCode === offer.code ? "checkmark" : "copy-outline"}
@@ -88,8 +92,8 @@ export default function OffersScreen({ navigation }: Props) {
                   </Pressable>
 
                   <View style={s.validityChip}>
-                    <Ionicons name="time-outline" size={12} color={colors.text.secondary} />
-                    <Text style={s.validityText}>Valid till {offer.validTill}</Text>
+                    <Ionicons name="time-outline" size={12} color={tc.textSecondary} />
+                    <Text style={[s.validityText, { color: tc.textSecondary }]}>Valid till {offer.validTill}</Text>
                   </View>
                 </View>
 

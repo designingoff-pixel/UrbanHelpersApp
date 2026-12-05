@@ -17,6 +17,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { RootStackParamList } from "@/navigation/types";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SamsungBottomNav from "@/components/SamsungBottomNav";
 import { useSubscription } from "@/hooks/useSubscription";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
@@ -61,6 +63,8 @@ const INITIAL_FAMILY: FamilyMember[] = [
 ];
 
 export default function FamilyDashboardScreen({ navigation }: Props) {
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<SubTab>("live_track");
   const [searchQuery, setSearchQuery] = useState("");
   const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>(INITIAL_FAMILY);
@@ -139,14 +143,14 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={s.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B132B" />
+    <View style={[s.root, { backgroundColor: tc.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={tc.background} />
 
       {/* ── Top Bar ──────────────────────────────────────────── */}
-      <View style={s.header}>
-        <View>
-          <Text style={s.pageTitle}>Family & Safety</Text>
-          <Text style={s.pageSubtitle}>Live Protection & Medical Care Hub</Text>
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[s.pageTitle, { color: tc.text }]}>Family &amp; Safety</Text>
+          <Text style={[s.pageSubtitle, { color: tc.textSecondary }]}>Live Protection &amp; Medical Care Hub</Text>
         </View>
         <Pressable
           style={s.sosQuickBtn}
@@ -158,18 +162,18 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
       </View>
 
       {/* ── Universal Search Box ──────────────────────────────── */}
-      <View style={s.searchWrap}>
-        <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.4)" style={{ marginRight: 8 }} />
+      <View style={[s.searchWrap, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder }]}>
+        <Ionicons name="search-outline" size={18} color={tc.textMuted} style={{ marginRight: 8 }} />
         <TextInput
-          style={s.searchInput}
+          style={[s.searchInput, { color: tc.text }]}
           placeholder="Search family member, medical doc, nearby help..."
-          placeholderTextColor="rgba(255,255,255,0.4)"
+          placeholderTextColor={tc.textMuted}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
         {searchQuery.length > 0 && (
           <Pressable onPress={() => setSearchQuery("")}>
-            <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.5)" />
+            <Ionicons name="close-circle" size={18} color={tc.textMuted} />
           </Pressable>
         )}
       </View>
@@ -178,60 +182,76 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
       <View style={s.subTabsWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.subTabsList}>
           <Pressable
-            style={[s.subTabBtn, activeTab === "live_track" && s.subTabBtnActive]}
+            style={[
+              s.subTabBtn,
+              { backgroundColor: tc.card, borderColor: tc.cardBorder },
+              activeTab === "live_track" && { backgroundColor: tc.primaryTint, borderColor: tc.primary },
+            ]}
             onPress={() => setActiveTab("live_track")}
           >
             <Ionicons
               name="location"
               size={15}
-              color={activeTab === "live_track" ? "#00bcd4" : "rgba(255,255,255,0.6)"}
+              color={activeTab === "live_track" ? tc.primary : tc.textSecondary}
               style={{ marginRight: 6 }}
             />
-            <Text style={[s.subTabText, activeTab === "live_track" && s.subTabTextActive]}>Live Track</Text>
+            <Text style={[s.subTabText, { color: tc.textSecondary }, activeTab === "live_track" && { color: tc.primary, fontWeight: "700" }]}>Live Track</Text>
           </Pressable>
 
           <Pressable
-            style={[s.subTabBtn, activeTab === "sos_msg" && s.subTabBtnActive]}
+            style={[
+              s.subTabBtn,
+              { backgroundColor: tc.card, borderColor: tc.cardBorder },
+              activeTab === "sos_msg" && { backgroundColor: tc.primaryTint, borderColor: tc.primary },
+            ]}
             onPress={() => setActiveTab("sos_msg")}
           >
             <Ionicons
               name="radio"
               size={15}
-              color={activeTab === "sos_msg" ? "#00bcd4" : "rgba(255,255,255,0.6)"}
+              color={activeTab === "sos_msg" ? tc.primary : tc.textSecondary}
               style={{ marginRight: 6 }}
             />
-            <Text style={[s.subTabText, activeTab === "sos_msg" && s.subTabTextActive]}>SOS Msg</Text>
+            <Text style={[s.subTabText, { color: tc.textSecondary }, activeTab === "sos_msg" && { color: tc.primary, fontWeight: "700" }]}>SOS Msg</Text>
           </Pressable>
 
           <Pressable
-            style={[s.subTabBtn, activeTab === "nearby_help" && s.subTabBtnActive]}
+            style={[
+              s.subTabBtn,
+              { backgroundColor: tc.card, borderColor: tc.cardBorder },
+              activeTab === "nearby_help" && { backgroundColor: tc.primaryTint, borderColor: tc.primary },
+            ]}
             onPress={() => setActiveTab("nearby_help")}
           >
             <Ionicons
               name="shield-half"
               size={15}
-              color={activeTab === "nearby_help" ? "#00bcd4" : "rgba(255,255,255,0.6)"}
+              color={activeTab === "nearby_help" ? tc.primary : tc.textSecondary}
               style={{ marginRight: 6 }}
             />
-            <Text style={[s.subTabText, activeTab === "nearby_help" && s.subTabTextActive]}>Nearby Help</Text>
+            <Text style={[s.subTabText, { color: tc.textSecondary }, activeTab === "nearby_help" && { color: tc.primary, fontWeight: "700" }]}>Nearby Help</Text>
           </Pressable>
 
           <Pressable
-            style={[s.subTabBtn, activeTab === "family_health" && s.subTabBtnActive]}
+            style={[
+              s.subTabBtn,
+              { backgroundColor: tc.card, borderColor: tc.cardBorder },
+              activeTab === "family_health" && { backgroundColor: tc.primaryTint, borderColor: tc.primary },
+            ]}
             onPress={() => setActiveTab("family_health")}
           >
             <Ionicons
               name="heart-circle"
               size={15}
-              color={activeTab === "family_health" ? "#00bcd4" : "rgba(255,255,255,0.6)"}
+              color={activeTab === "family_health" ? tc.primary : tc.textSecondary}
               style={{ marginRight: 6 }}
             />
-            <Text style={[s.subTabText, activeTab === "family_health" && s.subTabTextActive]}>Family Health Data</Text>
+            <Text style={[s.subTabText, { color: tc.textSecondary }, activeTab === "family_health" && { color: tc.primary, fontWeight: "700" }]}>Family Health Data</Text>
           </Pressable>
         </ScrollView>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 96 }]}>
         {/* ═════════════════════════════════════════════════════════
             SUB-TAB 1: LIVE TRACK & SAFETY TOOLS
             ═════════════════════════════════════════════════════════ */}
@@ -602,43 +622,43 @@ export default function FamilyDashboardScreen({ navigation }: Props) {
         animationType="slide"
         onRequestClose={() => setAddMemberModalVisible(false)}
       >
-        <View style={s.modalOverlay}>
-          <View style={s.addMemberCard}>
-            <Text style={s.modalTitle}>Add Family Member</Text>
-            <Text style={s.modalSubtitle}>Link by phone number for live vitals and safety alerts</Text>
+        <View style={[s.modalOverlay]}>
+          <View style={[s.addMemberCard, { backgroundColor: tc.modalBg, borderColor: tc.cardBorder, borderWidth: 1 }]}>
+            <Text style={[s.modalTitle, { color: tc.text }]}>Add Family Member</Text>
+            <Text style={[s.modalSubtitle, { color: tc.textSecondary }]}>Link by phone number for live vitals and safety alerts</Text>
 
             <TextInput
-              style={s.modalInput}
+              style={[s.modalInput, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder, color: tc.text }]}
               placeholder="Full Name (e.g. Grandmother Lakshmi)"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={tc.textMuted}
               value={newMemberName}
               onChangeText={setNewMemberName}
             />
             <TextInput
-              style={s.modalInput}
+              style={[s.modalInput, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder, color: tc.text }]}
               placeholder="Phone Number (e.g. +91 98401 23456)"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={tc.textMuted}
               keyboardType="phone-pad"
               value={newMemberPhone}
               onChangeText={setNewMemberPhone}
             />
             <TextInput
-              style={s.modalInput}
+              style={[s.modalInput, { backgroundColor: tc.inputBg, borderColor: tc.inputBorder, color: tc.text }]}
               placeholder="Relationship (e.g. Mother, Father, Spouse)"
-              placeholderTextColor="#94a3b8"
+              placeholderTextColor={tc.textMuted}
               value={newMemberRelation}
               onChangeText={setNewMemberRelation}
             />
 
             <View style={s.modalActionRow}>
               <Pressable
-                style={[s.modalBtn, s.modalCancelBtn]}
+                style={[s.modalBtn, s.modalCancelBtn, { backgroundColor: tc.cardAlt, borderColor: tc.cardBorder, borderWidth: 1 }]}
                 onPress={() => setAddMemberModalVisible(false)}
               >
-                <Text style={s.modalCancelText}>Cancel</Text>
+                <Text style={[s.modalCancelText, { color: tc.text }]}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={[s.modalBtn, s.modalSaveBtn]}
+                style={[s.modalBtn, s.modalSaveBtn, { backgroundColor: tc.primary }]}
                 onPress={handleAddFamilyMember}
               >
                 <Text style={s.modalSaveText}>Save Member</Text>

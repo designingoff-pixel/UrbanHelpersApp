@@ -12,6 +12,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/navigation/types";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   InAppNotice,
   getInAppNotices,
@@ -23,6 +25,8 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, "Notifications">;
 
 export default function NotificationsScreen({ navigation }: Props) {
+  const { colors: tc, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
   const [notices, setNotices] = useState<InAppNotice[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedNotice, setSelectedNotice] = useState<InAppNotice | null>(null);
@@ -84,24 +88,24 @@ export default function NotificationsScreen({ navigation }: Props) {
   });
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+    <View style={[styles.container, { backgroundColor: tc.background }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={tc.background} />
 
       {/* ── Top Header with Back Button ── */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
         <TouchableOpacity
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.7}
         >
-          <Ionicons name="chevron-back" size={24} color="#ffffff" />
+          <Ionicons name="chevron-back" size={24} color={tc.text} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>Notifications & Notices</Text>
+          <Text style={[styles.headerTitle, { color: tc.text }]}>Notifications &amp; Notices</Text>
           {unreadCount > 0 && (
-            <View style={styles.unreadCountBadge}>
+            <View style={[styles.unreadCountBadge, { backgroundColor: tc.primary }]}>
               <Text style={styles.unreadCountText}>{unreadCount}</Text>
             </View>
           )}
@@ -109,11 +113,11 @@ export default function NotificationsScreen({ navigation }: Props) {
 
         {unreadCount > 0 ? (
           <TouchableOpacity
-            style={styles.markAllBtn}
+            style={[styles.markAllBtn, { backgroundColor: tc.primaryTint, borderColor: tc.primaryBorder }]}
             onPress={handleMarkAllRead}
             activeOpacity={0.7}
           >
-            <Text style={styles.markAllBtnText}>Read all</Text>
+            <Text style={[styles.markAllBtnText, { color: tc.primary }]}>Read all</Text>
           </TouchableOpacity>
         ) : (
           <View style={styles.headerRightSpace} />
@@ -123,33 +127,33 @@ export default function NotificationsScreen({ navigation }: Props) {
       {/* ── Filter Tabs ── */}
       <View style={styles.filterRow}>
         <TouchableOpacity
-          style={[styles.filterChip, filterTab === "ALL" && styles.filterChipActive]}
+          style={[styles.filterChip, { backgroundColor: tc.card, borderColor: tc.cardBorder }, filterTab === "ALL" && { backgroundColor: tc.primary, borderColor: tc.primary }]}
           onPress={() => setFilterTab("ALL")}
           activeOpacity={0.8}
         >
-          <Text style={[styles.filterChipText, filterTab === "ALL" && styles.filterChipTextActive]}>All</Text>
+          <Text style={[styles.filterChipText, { color: tc.textSecondary }, filterTab === "ALL" && styles.filterChipTextActive]}>All</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterChip, filterTab === "APPLIANCE" && styles.filterChipActive]}
+          style={[styles.filterChip, { backgroundColor: tc.card, borderColor: tc.cardBorder }, filterTab === "APPLIANCE" && { backgroundColor: tc.primary, borderColor: tc.primary }]}
           onPress={() => setFilterTab("APPLIANCE")}
           activeOpacity={0.8}
         >
-          <Ionicons name="sparkles" size={12} color={filterTab === "APPLIANCE" ? "#fff" : "#94A3B8"} style={{ marginRight: 4 }} />
-          <Text style={[styles.filterChipText, filterTab === "APPLIANCE" && styles.filterChipTextActive]}>Appliance Care</Text>
+          <Ionicons name="sparkles" size={12} color={filterTab === "APPLIANCE" ? "#fff" : tc.textSecondary} style={{ marginRight: 4 }} />
+          <Text style={[styles.filterChipText, { color: tc.textSecondary }, filterTab === "APPLIANCE" && styles.filterChipTextActive]}>Appliance Care</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterChip, filterTab === "ORDERS" && styles.filterChipActive]}
+          style={[styles.filterChip, { backgroundColor: tc.card, borderColor: tc.cardBorder }, filterTab === "ORDERS" && { backgroundColor: tc.primary, borderColor: tc.primary }]}
           onPress={() => setFilterTab("ORDERS")}
           activeOpacity={0.8}
         >
-          <Text style={[styles.filterChipText, filterTab === "ORDERS" && styles.filterChipTextActive]}>Orders</Text>
+          <Text style={[styles.filterChipText, { color: tc.textSecondary }, filterTab === "ORDERS" && styles.filterChipTextActive]}>Orders</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.filterChip, filterTab === "NOTICES" && styles.filterChipActive]}
+          style={[styles.filterChip, { backgroundColor: tc.card, borderColor: tc.cardBorder }, filterTab === "NOTICES" && { backgroundColor: tc.primary, borderColor: tc.primary }]}
           onPress={() => setFilterTab("NOTICES")}
           activeOpacity={0.8}
         >
-          <Text style={[styles.filterChipText, filterTab === "NOTICES" && styles.filterChipTextActive]}>Updates</Text>
+          <Text style={[styles.filterChipText, { color: tc.textSecondary }, filterTab === "NOTICES" && styles.filterChipTextActive]}>Updates</Text>
         </TouchableOpacity>
       </View>
 
@@ -168,11 +172,11 @@ export default function NotificationsScreen({ navigation }: Props) {
       >
         {filteredNotices.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="notifications-outline" size={42} color="rgba(255, 255, 255, 0.3)" />
+            <View style={[styles.emptyIconCircle, { backgroundColor: tc.card, borderColor: tc.cardBorder, borderWidth: 1 }]}>
+              <Ionicons name="notifications-outline" size={42} color={tc.textMuted} />
             </View>
-            <Text style={styles.emptyTitle}>No Notifications</Text>
-            <Text style={styles.emptySub}>
+            <Text style={[styles.emptyTitle, { color: tc.text }]}>No Notifications</Text>
+            <Text style={[styles.emptySub, { color: tc.textSecondary }]}>
               {filterTab === "APPLIANCE"
                 ? "No appliance reminders at the moment. Repeat maintenance alerts will appear here."
                 : "You're all caught up! Real-time alerts, medicine reminders, and service updates will appear here."}
@@ -188,28 +192,32 @@ export default function NotificationsScreen({ navigation }: Props) {
                 key={item.id || index}
                 style={[
                   styles.noticeRow,
-                  isUnread ? styles.noticeRowUnread : styles.noticeRowRead,
+                  isUnread
+                    ? { backgroundColor: tc.primaryTint, borderColor: tc.primaryBorder }
+                    : { backgroundColor: tc.card, borderColor: tc.cardBorder },
                 ]}
                 onPress={() => handlePressNotice(item)}
                 activeOpacity={0.7}
               >
                 {/* Unread indicator dot */}
-                {isUnread && <View style={styles.unreadDot} />}
+                {isUnread && <View style={[styles.unreadDot, { backgroundColor: tc.primary }]} />}
 
                 <View style={styles.noticeTextCol}>
                   <View style={styles.titleRow}>
                     <Text
                       style={[
                         styles.noticeTitle,
-                        isUnread ? styles.titleUnread : styles.titleRead,
-                        isImportant && styles.importantNoticeTitle,
+                        isUnread
+                          ? { color: tc.text, fontWeight: "600" }
+                          : { color: tc.textSecondary, fontWeight: "400" },
+                        isImportant && { color: tc.error },
                       ]}
-                      numberOfLines={1}
+                      numberOfLines={2}
                     >
                       <Text
                         style={[
                           styles.noticeTag,
-                          isUnread ? styles.tagUnread : styles.tagRead,
+                          { color: isUnread ? tc.primary : tc.textMuted },
                         ]}
                       >
                         {item.tag}{" "}
@@ -221,7 +229,7 @@ export default function NotificationsScreen({ navigation }: Props) {
                   <Text
                     style={[
                       styles.noticeDate,
-                      isUnread ? styles.dateUnread : styles.dateRead,
+                      { color: isUnread ? tc.textSecondary : tc.textMuted },
                     ]}
                   >
                     {item.date}
@@ -248,22 +256,22 @@ export default function NotificationsScreen({ navigation }: Props) {
             onPress={() => setSelectedNotice(null)}
           />
 
-          <View style={styles.modalBox}>
+          <View style={[styles.modalBox, { backgroundColor: tc.modalBg, borderColor: tc.cardBorder }]}>
             <View style={styles.modalHeaderRow}>
-              <View style={styles.modalTagBadge}>
-                <Text style={styles.modalTagText}>{selectedNotice?.tag || "[Notice]"}</Text>
+              <View style={[styles.modalTagBadge, { backgroundColor: tc.primaryTint }]}>
+                <Text style={[styles.modalTagText, { color: tc.primary }]}>{selectedNotice?.tag || "[Notice]"}</Text>
               </View>
               <TouchableOpacity onPress={() => setSelectedNotice(null)}>
-                <Ionicons name="close-circle" size={24} color="#94a3b8" />
+                <Ionicons name="close-circle" size={24} color={tc.textMuted} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.modalTitle}>{selectedNotice?.title}</Text>
-            <Text style={styles.modalDate}>{selectedNotice?.date}</Text>
+            <Text style={[styles.modalTitle, { color: tc.text }]}>{selectedNotice?.title}</Text>
+            <Text style={[styles.modalDate, { color: tc.textMuted }]}>{selectedNotice?.date}</Text>
 
-            <View style={styles.modalDivider} />
+            <View style={[styles.modalDivider, { backgroundColor: tc.divider }]} />
 
-            <Text style={styles.modalBody}>
+            <Text style={[styles.modalBody, { color: tc.textSecondary }]}>
               {selectedNotice?.body || "No additional details available."}
             </Text>
 

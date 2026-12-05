@@ -726,15 +726,28 @@ export default function ServicesDashboardScreen({ navigation }: Props) {
 
                 <View style={s.brandPillWrap}>
                   <Image source={APP_LOGO} style={s.brandLogoImg} />
-                  <View>
-                    <Text style={[s.brandName, { color: ui.text }]}>Urban Helpers</Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      style={[
+                        s.brandName,
+                        { color: ui.text, fontSize: screenWidth < 370 ? 14 : 15.5 },
+                      ]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.82}
+                    >
+                      Urban Helpers
+                    </Text>
                     <Pressable
                       style={s.locationRow}
                       onPress={() => setLocationModal(true)}
                       hitSlop={6}
                     >
                       <Ionicons name="location-sharp" size={11} color={ui.brand} />
-                      <Text style={[s.locationText, { color: ui.textSec }]} numberOfLines={1}>
+                      <Text
+                        style={[s.locationText, { color: ui.textSec, flexShrink: 1 }]}
+                        numberOfLines={1}
+                      >
                         {locationName}
                       </Text>
                       <Ionicons name="chevron-down" size={11} color={ui.textMuted} />
@@ -975,7 +988,12 @@ export default function ServicesDashboardScreen({ navigation }: Props) {
                   <View style={[s.quickAccessIconCircle, { backgroundColor: ui.sosBg }]}>
                     <Ionicons name="radio-outline" size={20} color={ui.sosText} />
                   </View>
-                  <Text style={[s.quickAccessLabel, { color: ui.text }]} numberOfLines={1}>
+                  <Text
+                    style={[s.quickAccessLabel, { color: ui.text }]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.84}
+                  >
                     Nearby Updates
                   </Text>
                 </Pressable>
@@ -1568,15 +1586,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 3,
     marginTop: 1,
+    minWidth: 0,
   },
   locationText: {
     fontSize: 11.5,
     fontWeight: "600",
+    flexShrink: 1,
   },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
+    flexShrink: 0,
   },
   sosBtn: {
     flexDirection: "row",

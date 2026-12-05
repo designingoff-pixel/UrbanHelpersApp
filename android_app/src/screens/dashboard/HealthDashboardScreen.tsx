@@ -5,6 +5,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "@/navigation/types";
 import { colors } from "@/theme/colors";
+import { useTheme } from "@/context/ThemeContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SamsungBottomNav from "@/components/SamsungBottomNav";
 import { BleManager } from "@/services/ble/BleManager";
 import { WearableHealthData } from "@/services/ble/types";
@@ -12,6 +14,8 @@ import { WearableHealthData } from "@/services/ble/types";
 type Props = NativeStackScreenProps<RootStackParamList, "HealthDashboard">;
 
 export default function HealthDashboardScreen({ navigation }: Props) {
+  const { colors: tc } = useTheme();
+  const insets = useSafeAreaInsets();
   const [wearableData, setWearableData] = useState<WearableHealthData>(BleManager.getHealthData());
   const [connState, setConnState] = useState(BleManager.getConnectionState());
   const [refreshing, setRefreshing] = useState(false);
@@ -51,27 +55,30 @@ export default function HealthDashboardScreen({ navigation }: Props) {
     { label: "PRESSURE", value: "120/80", unit: "", status: "Normal", gradient: ["#1e3a8a", "#4338ca"] as string[], icon: "pulse" },
   ];
   return (
-    <View style={s.root}>
+    <View style={[s.root, { backgroundColor: tc.background }]}>
       {/* Header */}
-      <View style={s.header}>
-        <Pressable onPress={() => navigation.goBack()} style={s.backBtn}>
-          <Ionicons name="chevron-back" size={22} color={colors.text.secondary} />
+      <View style={[s.header, { paddingTop: Math.max(insets.top + 8, 44) }]}>
+        <Pressable onPress={() => navigation.goBack()} style={[s.backBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
+          <Ionicons name="chevron-back" size={22} color={tc.text} />
         </Pressable>
         <View style={s.headerTitle}>
-          <Text style={s.title}>Health</Text>
-          <Text style={s.caption}>Everything about your wellness.</Text>
+          <Text style={[s.title, { color: tc.primary }]}>Health</Text>
+          <Text style={[s.caption, { color: tc.textSecondary }]}>Everything about your wellness.</Text>
         </View>
-        <Pressable style={s.iconBtn}>
-            <Ionicons name="notifications-outline" size={20} color={colors.text.secondary} />
-            <View style={s.badge} />
+        <Pressable
+          style={[s.iconBtn, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}
+          onPress={() => navigation.navigate("Notifications" as any)}
+        >
+            <Ionicons name="notifications-outline" size={20} color={tc.text} />
+            <View style={[s.badge, { backgroundColor: tc.error }]} />
           </Pressable>
       </View>
 
       {/* Tabs */}
-      <View style={s.tabRow}>
+      <View style={[s.tabRow, { backgroundColor: tc.card, borderColor: tc.cardBorder }]}>
         {["Overview", "Vitals", "Medication", "Reports"].map((t, i) => (
-          <Pressable key={t} style={[s.tab, i === 0 && s.tabActive]}>
-            <Text style={[s.tabText, i === 0 && s.tabTextActive]}>{t}</Text>
+          <Pressable key={t} style={[s.tab, i === 0 && [s.tabActive, { backgroundColor: tc.primaryTint }]]}>
+            <Text style={[s.tabText, { color: tc.textSecondary }, i === 0 && { color: tc.primary, fontWeight: "700" }]}>{t}</Text>
           </Pressable>
         ))}
       </View>
@@ -146,7 +153,7 @@ export default function HealthDashboardScreen({ navigation }: Props) {
         </Pressable>
 
         {/* Quick Actions */}
-        <Text style={s.sectionTitle}>Quick Access</Text>
+        <Text style={[s.sectionTitle, { color: tc.text }]}>Quick Access</Text>
         <View style={s.quickGrid}>
           {[
             { icon: "flask", label: "Lab Reports", route: "LabReportsHub", color: "#f43f5e" },
