@@ -55,6 +55,40 @@ service cloud.firestore {
         request.resource.data.endedBy != 'forcefully_ended' &&
         request.resource.data.cancelledBy != 'admin'
       );
+
+      // ── bookings/{bookingId}/evidence/{docId} ───────────────────────────────
+      // Stores beforePhoto, afterPhoto, photos, and audio proof metadata.
+      // Admins have full access; customers & assigned vendors can access their own booking evidence.
+      match /evidence/{docId} {
+        function parentBooking() {
+          return get(/databases/$(database)/documents/bookings/$(bookingId)).data;
+        }
+        function isBookingParticipant() {
+          return isSignedIn() && (
+            parentBooking().userId == request.auth.uid ||
+            parentBooking().customerId == request.auth.uid ||
+            parentBooking().vendorId == request.auth.uid ||
+            parentBooking().vendorUid == request.auth.uid ||
+            (resource != null && resource.data.uploadedByUid == request.auth.uid)
+          );
+        }
+        allow read: if isAdmin() || isBookingParticipant();
+        allow create: if isAdmin() || (
+          isSignedIn() && (
+            parentBooking().vendorId == request.auth.uid ||
+            parentBooking().vendorUid == request.auth.uid ||
+            (parentBooking().vendorId != null && request.resource.data.uploadedByUid == request.auth.uid)
+          )
+        );
+        allow update: if isAdmin() || (
+          isSignedIn() && (
+            parentBooking().vendorId == request.auth.uid ||
+            parentBooking().vendorUid == request.auth.uid ||
+            (resource != null && resource.data.uploadedByUid == request.auth.uid)
+          )
+        );
+        allow delete: if isAdmin();
+      }
     }
 
     // ── vendors ────────────────────────────────────────────────────────────────

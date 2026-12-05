@@ -27,6 +27,22 @@ service firebase.storage {
       allow read, write: if isSignedIn();
     }
 
+    // Vendor booking proof photos (before/after service images)
+    match /booking_proofs/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.resource.size < 15 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Vendor service completion audio proofs
+    match /audio_proofs/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+    }
+
     // Vendor partner KYC documents (Aadhaar, Driving License, selfie)
     match /vendors/{vendorId}/{allPaths=**} {
       allow read, write: if isSignedIn();

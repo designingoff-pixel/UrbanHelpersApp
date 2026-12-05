@@ -12,7 +12,7 @@ import {
   increment,
   runTransaction,
 } from "firebase/firestore";
-import { db } from "./firebase";
+import { db, auth, ensureAuthenticated } from "./firebase";
 import { sendPushToCustomer } from "./notificationService";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -715,85 +715,85 @@ export async function updateBookingPhotos(
   bookingId: string,
   photos: { beforePhoto?: string | null; afterPhoto?: string | null; beforePhotoPath?: string; afterPhotoPath?: string }
 ): Promise<void> {
+  await ensureAuthenticated().catch(() => null);
+  const uploaderUid = auth?.currentUser?.uid || null;
   const updateData: Record<string, any> = {};
+  if (uploaderUid) updateData.vendorUid = uploaderUid;
 
-  if (photos.beforePhoto !== undefined) {
-    if (typeof photos.beforePhoto === 'string' && photos.beforePhoto.startsWith('data:')) {
-      if (photos.beforePhoto.length < 900000) {
+  const persistSide = async (
+    side: "beforePhoto" | "afterPhoto",
+    photoVal: string | null | undefined,
+    pathVal?: string
+  ) => {
+    if (photoVal === undefined) return;
+    if (photoVal === null) {
+      updateData[side] = null;
+      return;
+    }
+
+    const cleanVal = String(photoVal);
+    const isDataUri = cleanVal.startsWith("data:");
+    const isHttpUrl = cleanVal.startsWith("http://") || cleanVal.startsWith("https://");
+
+    if (isDataUri) {
+      let savedToSubcollection = false;
+      if (cleanVal.length < 900000) {
         try {
-          await setDoc(doc(db, "bookings", bookingId, "evidence", "beforePhoto"), {
-            beforePhoto: photos.beforePhoto,
+          await setDoc(doc(db, "bookings", bookingId, "evidence", side), {
+            [side]: cleanVal,
+            storagePath: pathVal || null,
+            uploadedByUid: uploaderUid,
             updatedAt: new Date().toISOString(),
           }, { merge: true });
           await setDoc(doc(db, "bookings", bookingId, "evidence", "photos"), {
-            beforePhoto: photos.beforePhoto,
-          }, { merge: true }).catch(() => {});
-        } catch (e) {
-          console.warn('[updateBookingPhotos] beforePhoto subcollection error:', e);
-        }
-      }
-      // If small enough, store directly on main doc for instant web/app display
-      if (photos.beforePhoto.length < 300000) {
-        updateData.beforePhoto = photos.beforePhoto;
-      } else {
-        updateData.beforePhoto = 'subcollection:evidence/beforePhoto';
-      }
-      updateData.hasPhotoProof = true;
-    } else {
-      updateData.beforePhoto = photos.beforePhoto;
-      if (photos.beforePhoto) {
-        updateData.hasPhotoProof = true;
-        // Also sync remote URL to subcollection for dual compatibility
-        if (typeof photos.beforePhoto === 'string' && photos.beforePhoto.startsWith('http')) {
-          setDoc(doc(db, "bookings", bookingId, "evidence", "beforePhoto"), {
-            beforePhoto: photos.beforePhoto,
+            [side]: cleanVal,
+            [`${side}Path`]: pathVal || null,
+            uploadedByUid: uploaderUid,
             updatedAt: new Date().toISOString(),
           }, { merge: true }).catch(() => {});
-          setDoc(doc(db, "bookings", bookingId, "evidence", "photos"), {
-            beforePhoto: photos.beforePhoto,
-          }, { merge: true }).catch(() => {});
+          savedToSubcollection = true;
+        } catch (e) {
+          console.warn(`[updateBookingPhotos] ${side} subcollection error:`, e);
         }
       }
-    }
-  }
 
-  if (photos.afterPhoto !== undefined) {
-    if (typeof photos.afterPhoto === 'string' && photos.afterPhoto.startsWith('data:')) {
-      if (photos.afterPhoto.length < 900000) {
+      if (cleanVal.length < 300000) {
+        updateData[side] = cleanVal;
+      } else if (savedToSubcollection) {
+        updateData[side] = `subcollection:evidence/${side}`;
+      } else {
+        throw new Error(`${side} exceeds Firestore size limit and cloud storage upload did not complete.`);
+      }
+      updateData.hasPhotoProof = true;
+      return;
+    }
+
+    updateData[side] = cleanVal;
+    if (cleanVal) {
+      updateData.hasPhotoProof = true;
+      if (isHttpUrl) {
         try {
-          await setDoc(doc(db, "bookings", bookingId, "evidence", "afterPhoto"), {
-            afterPhoto: photos.afterPhoto,
+          await setDoc(doc(db, "bookings", bookingId, "evidence", side), {
+            [side]: cleanVal,
+            storagePath: pathVal || null,
+            uploadedByUid: uploaderUid,
             updatedAt: new Date().toISOString(),
           }, { merge: true });
           await setDoc(doc(db, "bookings", bookingId, "evidence", "photos"), {
-            afterPhoto: photos.afterPhoto,
-          }, { merge: true }).catch(() => {});
-        } catch (e) {
-          console.warn('[updateBookingPhotos] afterPhoto subcollection error:', e);
-        }
-      }
-      if (photos.afterPhoto.length < 300000) {
-        updateData.afterPhoto = photos.afterPhoto;
-      } else {
-        updateData.afterPhoto = 'subcollection:evidence/afterPhoto';
-      }
-      updateData.hasPhotoProof = true;
-    } else {
-      updateData.afterPhoto = photos.afterPhoto;
-      if (photos.afterPhoto) {
-        updateData.hasPhotoProof = true;
-        if (typeof photos.afterPhoto === 'string' && photos.afterPhoto.startsWith('http')) {
-          setDoc(doc(db, "bookings", bookingId, "evidence", "afterPhoto"), {
-            afterPhoto: photos.afterPhoto,
+            [side]: cleanVal,
+            [`${side}Path`]: pathVal || null,
+            uploadedByUid: uploaderUid,
             updatedAt: new Date().toISOString(),
           }, { merge: true }).catch(() => {});
-          setDoc(doc(db, "bookings", bookingId, "evidence", "photos"), {
-            afterPhoto: photos.afterPhoto,
-          }, { merge: true }).catch(() => {});
+        } catch (e) {
+          console.warn(`[updateBookingPhotos] ${side} metadata sync warning:`, e);
         }
       }
     }
-  }
+  };
+
+  await persistSide("beforePhoto", photos.beforePhoto, photos.beforePhotoPath);
+  await persistSide("afterPhoto", photos.afterPhoto, photos.afterPhotoPath);
 
   if (photos.beforePhotoPath) updateData.beforePhotoPath = photos.beforePhotoPath;
   if (photos.afterPhotoPath) updateData.afterPhotoPath = photos.afterPhotoPath;

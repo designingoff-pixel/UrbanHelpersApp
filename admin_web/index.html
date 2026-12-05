@@ -10897,38 +10897,32 @@ window.loadActivityFeed = async function() {
         }
       }
 
-      // Resolve before & after photo URLs across download URLs, storage paths and subcollections
-      let beforePhotoSrc = b.beforePhoto || null;
-      if ((!beforePhotoSrc || beforePhotoSrc.startsWith('subcollection:')) && b.beforePhotoPath) {
-        beforePhotoSrc = b.beforePhotoPath;
-      }
-      if (typeof beforePhotoSrc === 'string' && beforePhotoSrc.startsWith('storage:')) {
-        const sPath = beforePhotoSrc.replace(/^storage:/, '');
-        beforePhotoSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(sPath) + '?alt=media';
-      } else if (beforePhotoSrc && typeof beforePhotoSrc === 'string' && !beforePhotoSrc.startsWith('http') && !beforePhotoSrc.startsWith('data:') && !beforePhotoSrc.startsWith('file://') && !beforePhotoSrc.startsWith('subcollection:') && beforePhotoSrc !== 'photo_proof_captured') {
-        if (beforePhotoSrc.includes('/') || beforePhotoSrc.includes('.')) {
-          beforePhotoSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(beforePhotoSrc) + '?alt=media';
-        } else if (beforePhotoSrc.length > 50) {
-          beforePhotoSrc = 'data:image/jpeg;base64,' + beforePhotoSrc;
+      // Resolve before & after photo sources (keep storage paths separate for tokenized getDownloadURL)
+      const isDirectMediaUrl = (v) => typeof v === 'string' && (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:') || v.startsWith('blob:'));
+      const extractStoragePath = (v) => {
+        if (!v || typeof v !== 'string') return '';
+        if (v.startsWith('storage:')) return v.replace(/^storage:/, '').trim();
+        if (!isDirectMediaUrl(v) && !v.startsWith('file://') && !v.startsWith('subcollection:') && v !== 'photo_proof_captured' && (v.includes('/') || v.includes('.'))) {
+          return v.trim();
         }
-      }
-      const isSubcollectionBefore = (beforePhotoSrc && typeof beforePhotoSrc === 'string' && (beforePhotoSrc.startsWith('subcollection:') || beforePhotoSrc === 'photo_proof_captured')) || (!beforePhotoSrc && b.hasPhotoProof);
+        return '';
+      };
 
-      let afterPhotoSrc = b.afterPhoto || null;
-      if ((!afterPhotoSrc || afterPhotoSrc.startsWith('subcollection:')) && b.afterPhotoPath) {
-        afterPhotoSrc = b.afterPhotoPath;
+      const rawBefore = b.beforePhoto || null;
+      const beforeStoragePath = extractStoragePath(b.beforePhotoPath) || extractStoragePath(rawBefore);
+      let beforePhotoSrc = isDirectMediaUrl(rawBefore) ? rawBefore : (typeof rawBefore === 'string' && rawBefore.startsWith('file://') && !beforeStoragePath ? rawBefore : null);
+      if (!beforePhotoSrc && typeof rawBefore === 'string' && !isDirectMediaUrl(rawBefore) && !rawBefore.startsWith('file://') && !rawBefore.startsWith('subcollection:') && rawBefore !== 'photo_proof_captured' && !beforeStoragePath && rawBefore.length > 50) {
+        beforePhotoSrc = 'data:image/jpeg;base64,' + rawBefore;
       }
-      if (typeof afterPhotoSrc === 'string' && afterPhotoSrc.startsWith('storage:')) {
-        const sPath = afterPhotoSrc.replace(/^storage:/, '');
-        afterPhotoSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(sPath) + '?alt=media';
-      } else if (afterPhotoSrc && typeof afterPhotoSrc === 'string' && !afterPhotoSrc.startsWith('http') && !afterPhotoSrc.startsWith('data:') && !afterPhotoSrc.startsWith('file://') && !afterPhotoSrc.startsWith('subcollection:') && afterPhotoSrc !== 'photo_proof_captured') {
-        if (afterPhotoSrc.includes('/') || afterPhotoSrc.includes('.')) {
-          afterPhotoSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(afterPhotoSrc) + '?alt=media';
-        } else if (afterPhotoSrc.length > 50) {
-          afterPhotoSrc = 'data:image/jpeg;base64,' + afterPhotoSrc;
-        }
+      const isSubcollectionBefore = !beforePhotoSrc && Boolean(beforeStoragePath || (rawBefore && typeof rawBefore === 'string' && (rawBefore.startsWith('subcollection:') || rawBefore === 'photo_proof_captured')) || b.hasPhotoProof);
+
+      const rawAfter = b.afterPhoto || null;
+      const afterStoragePath = extractStoragePath(b.afterPhotoPath) || extractStoragePath(rawAfter);
+      let afterPhotoSrc = isDirectMediaUrl(rawAfter) ? rawAfter : (typeof rawAfter === 'string' && rawAfter.startsWith('file://') && !afterStoragePath ? rawAfter : null);
+      if (!afterPhotoSrc && typeof rawAfter === 'string' && !isDirectMediaUrl(rawAfter) && !rawAfter.startsWith('file://') && !rawAfter.startsWith('subcollection:') && rawAfter !== 'photo_proof_captured' && !afterStoragePath && rawAfter.length > 50) {
+        afterPhotoSrc = 'data:image/jpeg;base64,' + rawAfter;
       }
-      const isSubcollectionAfter = (afterPhotoSrc && typeof afterPhotoSrc === 'string' && (afterPhotoSrc.startsWith('subcollection:') || afterPhotoSrc === 'photo_proof_captured')) || (!afterPhotoSrc && b.hasPhotoProof);
+      const isSubcollectionAfter = !afterPhotoSrc && Boolean(afterStoragePath || (rawAfter && typeof rawAfter === 'string' && (rawAfter.startsWith('subcollection:') || rawAfter === 'photo_proof_captured')) || b.hasPhotoProof);
 
       const hasComplaint = Boolean(b.hasComplaint || b.complaintReason || b.status === 'complaint_reported');
       const complaintHtml = hasComplaint ? (
@@ -11103,13 +11097,13 @@ window.loadActivityFeed = async function() {
                         '<span style="font-size:10px; color:#78350f; margin-top:2px;">Captured before cloud upload</span>' +
                       '</div>'
                     ) : (
-                      '<img id="proofBeforeImg_' + b.id + '" src="' + (isSubcollectionBefore ? '' : beforePhotoSrc) + '" alt="Before Service"style="width:100%; height:160px; object-fit:cover;' + (isSubcollectionBefore ? 'display:none;' : 'display:block;') + 'cursor:pointer;"onclick="window.open(this.src, \'_blank\')"onerror="this.style.display=\'none\'; const f = document.getElementById(\'proofBeforeFallback_' + b.id + '\'); if(f) f.style.display=\'flex\';">' +
-                      '<div id="proofBeforeFallback_' + b.id + '" style="display:none; height:140px; flex-direction:column; align-items:center; justify-content:center; padding:10px; text-align:center; color:#0284c7; background:#f0f9ff; width:100%;">' +
-                        '<i class="fa-solid fa-image" style="font-size:24px; color:#0284c7; margin-bottom:4px;"></i>' +
-                        '<span style="font-size:11.5px; font-weight:700;">Service Photo Recorded</span>' +
-                        '<a href="' + (beforePhotoSrc || '#') + '" target="_blank" style="font-size:11px; color:#0284c7; font-weight:700; margin-top:4px; text-decoration:underline;">Click to open photo</a>' +
+                      '<img id="proofBeforeImg_' + b.id + '" src="' + (isSubcollectionBefore ? '' : escapeHtml(beforePhotoSrc)) + '" alt="Before Service" style="width:100%; height:160px; object-fit:cover;' + (isSubcollectionBefore ? 'display:none;' : 'display:block;') + 'cursor:pointer;" onclick="window.open(this.src, \'_blank\')">' +
+                      '<div id="proofBeforeFallback_' + b.id + '" style="display:none; height:140px; flex-direction:column; align-items:center; justify-content:center; padding:10px; text-align:center; color:#64748b; background:#f8fafc; width:100%;">' +
+                        '<i class="fa-regular fa-image" style="font-size:24px; color:#94a3b8; margin-bottom:4px;"></i>' +
+                        '<span style="font-size:11.5px; font-weight:700; color:#475569;">Before photo unavailable</span>' +
+                        '<span style="font-size:10.5px; color:#64748b; margin-top:2px;">File not found or still syncing</span>' +
                       '</div>' +
-                      '<a id="proofBeforeZoom_' + b.id + '" href="' + (isSubcollectionBefore ? '#' : beforePhotoSrc) + '" target="_blank"style="position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,0.65); color:#fff; font-size:10.5px; padding:3px 8px; border-radius:6px; text-decoration:none; font-weight:700;' + (isSubcollectionBefore ? 'display:none;' : '') + '">' +
+                      '<a id="proofBeforeZoom_' + b.id + '" href="' + (isSubcollectionBefore ? '#' : escapeHtml(beforePhotoSrc)) + '" target="_blank" style="position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,0.65); color:#fff; font-size:10.5px; padding:3px 8px; border-radius:6px; text-decoration:none; font-weight:700;' + (isSubcollectionBefore ? 'display:none;' : '') + '">' +
                         '<i class="fa-solid fa-expand"></i> Zoom' +
                       '</a>'
                     )) +
@@ -11143,13 +11137,13 @@ window.loadActivityFeed = async function() {
                         '<span style="font-size:10px; color:#78350f; margin-top:2px;">Captured before cloud upload</span>' +
                       '</div>'
                     ) : (
-                      '<img id="proofAfterImg_' + b.id + '" src="' + (isSubcollectionAfter ? '' : afterPhotoSrc) + '" alt="After Service"style="width:100%; height:160px; object-fit:cover;' + (isSubcollectionAfter ? 'display:none;' : 'display:block;') + 'cursor:pointer;"onclick="window.open(this.src, \'_blank\')"onerror="this.style.display=\'none\'; const f = document.getElementById(\'proofAfterFallback_' + b.id + '\'); if(f) f.style.display=\'flex\';">' +
-                      '<div id="proofAfterFallback_' + b.id + '" style="display:none; height:140px; flex-direction:column; align-items:center; justify-content:center; padding:10px; text-align:center; color:#0284c7; background:#f0f9ff; width:100%;">' +
-                        '<i class="fa-solid fa-image" style="font-size:24px; color:#0284c7; margin-bottom:4px;"></i>' +
-                        '<span style="font-size:11.5px; font-weight:700;">Service Photo Recorded</span>' +
-                        '<a href="' + (afterPhotoSrc || '#') + '" target="_blank" style="font-size:11px; color:#0284c7; font-weight:700; margin-top:4px; text-decoration:underline;">Click to open photo</a>' +
+                      '<img id="proofAfterImg_' + b.id + '" src="' + (isSubcollectionAfter ? '' : escapeHtml(afterPhotoSrc)) + '" alt="After Service" style="width:100%; height:160px; object-fit:cover;' + (isSubcollectionAfter ? 'display:none;' : 'display:block;') + 'cursor:pointer;" onclick="window.open(this.src, \'_blank\')">' +
+                      '<div id="proofAfterFallback_' + b.id + '" style="display:none; height:140px; flex-direction:column; align-items:center; justify-content:center; padding:10px; text-align:center; color:#64748b; background:#f8fafc; width:100%;">' +
+                        '<i class="fa-regular fa-image" style="font-size:24px; color:#94a3b8; margin-bottom:4px;"></i>' +
+                        '<span style="font-size:11.5px; font-weight:700; color:#475569;">After photo unavailable</span>' +
+                        '<span style="font-size:10.5px; color:#64748b; margin-top:2px;">File not found or still syncing</span>' +
                       '</div>' +
-                      '<a id="proofAfterZoom_' + b.id + '" href="' + (isSubcollectionAfter ? '#' : afterPhotoSrc) + '" target="_blank"style="position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,0.65); color:#fff; font-size:10.5px; padding:3px 8px; border-radius:6px; text-decoration:none; font-weight:700;' + (isSubcollectionAfter ? 'display:none;' : '') + '">' +
+                      '<a id="proofAfterZoom_' + b.id + '" href="' + (isSubcollectionAfter ? '#' : escapeHtml(afterPhotoSrc)) + '" target="_blank" style="position:absolute; bottom:6px; right:6px; background:rgba(0,0,0,0.65); color:#fff; font-size:10.5px; padding:3px 8px; border-radius:6px; text-decoration:none; font-weight:700;' + (isSubcollectionAfter ? 'display:none;' : '') + '">' +
                         '<i class="fa-solid fa-expand"></i> Zoom' +
                       '</a>'
                     )) +
@@ -11328,19 +11322,47 @@ window.loadActivityFeed = async function() {
         });
       }
 
-      const renderProofImage = (prefix, url) => {
+      const showProofUnavailable = (prefix, message) => {
+        const img = document.getElementById(prefix + 'Img_' + b.id);
+        const loading = document.getElementById(prefix + 'Loading_' + b.id);
+        const zoom = document.getElementById(prefix + 'Zoom_' + b.id);
+        const fallback = document.getElementById(prefix + 'Fallback_' + b.id);
+        if (loading) loading.style.display = 'none';
+        if (img) img.style.display = 'none';
+        if (zoom) zoom.style.display = 'none';
+        if (fallback) {
+          const titleEl = fallback.querySelector('span');
+          if (titleEl && message) titleEl.textContent = message;
+          fallback.style.display = 'flex';
+        }
+      };
+
+      const fetchStorageDownloadUrl = async (pathVal) => {
+        const cleanPath = extractStoragePath(pathVal);
+        if (!cleanPath || !window._firebaseStorage || !window._getDownloadURL || !window._storageRef) return '';
+        try {
+          return await window._getDownloadURL(window._storageRef(window._firebaseStorage, cleanPath));
+        } catch (err) {
+          const code = err?.code || '';
+          if (code === 'storage/object-not-found') {
+            console.warn('[proofModal] Storage object missing (404):', cleanPath);
+          } else if (code === 'storage/unauthorized') {
+            console.warn('[proofModal] Storage access denied for path:', cleanPath);
+          } else {
+            console.warn('[proofModal] Storage URL fetch error:', code || err?.message || err);
+          }
+          return '';
+        }
+      };
+
+      const renderProofImage = (prefix, url, allowFallbackRetry) => {
         if (!url) return false;
-        let finalSrc = url;
-        if (typeof finalSrc === 'string') {
-          if (finalSrc.startsWith('storage:')) {
-            const cleanPath = finalSrc.replace(/^storage:/, '');
-            finalSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(cleanPath) + '?alt=media';
-          } else if (!finalSrc.startsWith('http') && !finalSrc.startsWith('data:') && !finalSrc.startsWith('blob:') && !finalSrc.startsWith('file://')) {
-            if (finalSrc.includes('/') || finalSrc.includes('.')) {
-              finalSrc = 'https://firebasestorage.googleapis.com/v0/b/' + DEFAULT_FIREBASE_CONFIG.storageBucket + '/o/' + encodeURIComponent(finalSrc) + '?alt=media';
-            } else if (finalSrc.length > 50) {
-              finalSrc = 'data:image/jpeg;base64,' + finalSrc;
-            }
+        let finalSrc = String(url).trim();
+        if (!isDirectMediaUrl(finalSrc)) {
+          if (finalSrc.length > 50 && !finalSrc.includes('/') && !finalSrc.startsWith('subcollection:') && !finalSrc.startsWith('storage:')) {
+            finalSrc = 'data:image/jpeg;base64,' + finalSrc;
+          } else {
+            return false;
           }
         }
         const img = document.getElementById(prefix + 'Img_' + b.id);
@@ -11350,6 +11372,14 @@ window.loadActivityFeed = async function() {
         if (loading) loading.style.display = 'none';
         if (fallback) fallback.style.display = 'none';
         if (img) {
+          img.onerror = () => {
+            img.onerror = null;
+            if (typeof allowFallbackRetry === 'function') {
+              allowFallbackRetry();
+            } else {
+              showProofUnavailable(prefix, 'Proof photo unavailable');
+            }
+          };
           img.src = finalSrc;
           img.style.display = 'block';
         }
@@ -11360,67 +11390,76 @@ window.loadActivityFeed = async function() {
         return true;
       };
 
-      // Check subcollection evidence documents & storage path
-      let beforeLoaded = false;
-      let afterLoaded = false;
-
-      // 1. Check if direct download URL from Firebase Storage exists for storage path
-      if (b.beforePhotoPath && window._firebaseStorage && window._getDownloadURL && window._storageRef) {
-        const sPath = b.beforePhotoPath.replace(/^storage:/, '');
-        window._getDownloadURL(window._storageRef(window._firebaseStorage, sPath)).then(url => {
-          beforeLoaded = true;
-          renderProofImage('proofBefore', url);
-        }).catch(() => {});
-      }
-
-      if (b.afterPhotoPath && window._firebaseStorage && window._getDownloadURL && window._storageRef) {
-        const sPath = b.afterPhotoPath.replace(/^storage:/, '');
-        window._getDownloadURL(window._storageRef(window._firebaseStorage, sPath)).then(url => {
-          afterLoaded = true;
-          renderProofImage('proofAfter', url);
-        }).catch(() => {});
-      }
-
-      // 2. Check subcollection evidence documents
-      getDoc(doc(db, 'bookings', b.id, 'evidence', 'beforePhoto')).then(s => {
-        if (s.exists() && s.data().beforePhoto) {
-          beforeLoaded = true;
-          renderProofImage('proofBefore', s.data().beforePhoto);
+      // Centralized proof photo resolution: Direct URL -> Authenticated Storage getDownloadURL -> Evidence Subcollection
+      let _evidencePhotosCache = null;
+      const getEvidencePhotosDoc = async () => {
+        if (_evidencePhotosCache !== null) return _evidencePhotosCache;
+        try {
+          const snap = await getDoc(doc(db, 'bookings', b.id, 'evidence', 'photos'));
+          _evidencePhotosCache = snap.exists() ? (snap.data() || {}) : {};
+        } catch (err) {
+          console.warn('[proofModal] Subcollection photos read warning:', err?.code || err?.message || err);
+          _evidencePhotosCache = {};
         }
-      }).catch(() => {});
+        return _evidencePhotosCache;
+      };
 
-      getDoc(doc(db, 'bookings', b.id, 'evidence', 'afterPhoto')).then(s => {
-        if (s.exists() && s.data().afterPhoto) {
-          afterLoaded = true;
-          renderProofImage('proofAfter', s.data().afterPhoto);
-        }
-      }).catch(() => {});
-
-      getDoc(doc(db, 'bookings', b.id, 'evidence', 'photos')).then(s => {
-        if (s.exists()) {
-          const data = s.data();
-          if (data.beforePhoto) {
-            beforeLoaded = true;
-            renderProofImage('proofBefore', data.beforePhoto);
+      const resolveProofSide = async (sideField, prefix, directSrc, storagePath) => {
+        const resolveFromCloudAndSubcollection = async () => {
+          // 1. Try authenticated Storage download URL if a storage path is saved
+          if (storagePath) {
+            const storageUrl = await fetchStorageDownloadUrl(storagePath);
+            if (storageUrl && renderProofImage(prefix, storageUrl)) return;
           }
-          if (data.afterPhoto) {
-            afterLoaded = true;
-            renderProofImage('proofAfter', data.afterPhoto);
+
+          // 2. Try consolidated evidence/photos subcollection document
+          const photosDoc = await getEvidencePhotosDoc();
+          const candidateFromPhotos = photosDoc[sideField];
+          if (candidateFromPhotos) {
+            if (isDirectMediaUrl(candidateFromPhotos)) {
+              if (renderProofImage(prefix, candidateFromPhotos)) return;
+            } else {
+              const resolvedUrl = await fetchStorageDownloadUrl(candidateFromPhotos);
+              if (resolvedUrl && renderProofImage(prefix, resolvedUrl)) return;
+            }
+          }
+
+          // 3. Try side-specific evidence/{beforePhoto|afterPhoto} subcollection document
+          try {
+            const sideSnap = await getDoc(doc(db, 'bookings', b.id, 'evidence', sideField));
+            if (sideSnap.exists()) {
+              const sideData = sideSnap.data() || {};
+              const sideVal = sideData[sideField];
+              if (sideVal && isDirectMediaUrl(sideVal)) {
+                if (renderProofImage(prefix, sideVal)) return;
+              } else if (sideData.storagePath || sideVal) {
+                const resolvedUrl = await fetchStorageDownloadUrl(sideData.storagePath || sideVal);
+                if (resolvedUrl && renderProofImage(prefix, resolvedUrl)) return;
+              }
+            }
+          } catch (err) {
+            console.warn('[proofModal] Subcollection ' + sideField + ' read warning:', err?.code || err?.message || err);
+          }
+
+          // 4. All sources exhausted: stop spinner & show user-friendly unavailable message
+          showProofUnavailable(prefix, 'Proof photo unavailable in cloud storage');
+        };
+
+        if (directSrc && isDirectMediaUrl(directSrc)) {
+          renderProofImage(prefix, directSrc, () => {
+            const loading = document.getElementById(prefix + 'Loading_' + b.id);
+            if (loading) loading.style.display = 'flex';
+            resolveFromCloudAndSubcollection();
+          });
+        } else if (beforeStoragePath || afterStoragePath || (sideField === 'beforePhoto' ? isSubcollectionBefore : isSubcollectionAfter)) {
+          if (sideField === 'beforePhoto' ? isSubcollectionBefore : isSubcollectionAfter) {
+            await resolveFromCloudAndSubcollection();
           }
         }
-      }).catch(err => console.warn('[proofModal] Subcollection photo fetch warning:', err));
+      };
 
-      // 3. Fallback timer: if loading is still spinning after 3.5 seconds, display clear status
-      setTimeout(() => {
-        const bLoading = document.getElementById('proofBeforeLoading_' + b.id);
-        if (bLoading && bLoading.style.display !== 'none' && !beforeLoaded) {
-          bLoading.innerHTML = '<span style="color:#64748b; font-size:11.5px;"><i class="fa-solid fa-circle-check" style="color:#10b981;"></i> Photo recorded by technician</span>';
-        }
-        const aLoading = document.getElementById('proofAfterLoading_' + b.id);
-        if (aLoading && aLoading.style.display !== 'none' && !afterLoaded) {
-          aLoading.innerHTML = '<span style="color:#64748b; font-size:11.5px;"><i class="fa-solid fa-circle-check" style="color:#10b981;"></i> Photo recorded by technician</span>';
-        }
-      }, 3500);
+      resolveProofSide('beforePhoto', 'proofBefore', beforePhotoSrc, beforeStoragePath);
+      resolveProofSide('afterPhoto', 'proofAfter', afterPhotoSrc, afterStoragePath);
     };
 
     window.addBookingCustomChecklistTask = async function(bookingId) {

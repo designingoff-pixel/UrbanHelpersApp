@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { store } from '../store/AppStore';
 import { Colors, Typography, Spacing, Radius } from '../theme';
 import { updateBookingStatus, updateBookingAudio, updateBookingPhotos, updateBookingChecklist } from '../services/firestoreService';
-import { db, storage, auth } from '../services/firebase';
+import { db, storage, auth, ensureAuthenticated } from '../services/firebase';
 import { doc, updateDoc, setDoc, getDoc, collection, onSnapshot, getDocs, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, uploadString, getDownloadURL } from 'firebase/storage';
 import { signInAnonymously } from 'firebase/auth';
@@ -369,6 +369,7 @@ export default function ServiceScreen({ route, navigation }: any) {
       }
 
       let finalPhotoUrl = '';
+      let uploadedStoragePath: string | undefined = undefined;
       const storagePath = `booking_proofs/${job.jobId}_${type}_${Date.now()}.jpg`;
 
       // 2. Prepare Base64 representation safely (read on-demand from local file)
@@ -384,33 +385,47 @@ export default function ServiceScreen({ route, navigation }: any) {
         }
       }
 
-      // 3. Upload to Firebase Storage with dual strategy: uploadBytes (blob) then uploadString (base64)
+      // 3. Upload to Firebase Storage (only record storagePath when upload + getDownloadURL succeed)
       if (storage) {
         try {
-          if (auth && !auth.currentUser) {
-            await signInAnonymously(auth).catch(() => {});
-          }
+          await ensureAuthenticated();
           const photoRef = ref(storage, storagePath);
 
-          // Priority 1: Native binary blob upload
           if (localUri) {
             try {
               const response = await fetch(localUri);
               const blob = await response.blob();
               await uploadBytes(photoRef, blob, { contentType: 'image/jpeg' });
-              finalPhotoUrl = await getDownloadURL(photoRef);
+              const url = await getDownloadURL(photoRef);
+              if (url) {
+                finalPhotoUrl = url;
+                uploadedStoragePath = storagePath;
+              }
             } catch (blobErr) {
               console.warn('[savePhotoData] uploadBytes error, trying uploadString:', blobErr);
             }
           }
 
-          // Priority 2: Base64 string upload fallback
           if (!finalPhotoUrl && cleanB64) {
             try {
               await uploadString(photoRef, cleanB64, 'base64', { contentType: 'image/jpeg' });
-              finalPhotoUrl = await getDownloadURL(photoRef);
+              const url = await getDownloadURL(photoRef);
+              if (url) {
+                finalPhotoUrl = url;
+                uploadedStoragePath = storagePath;
+              }
             } catch (strErr) {
-              console.warn('[savePhotoData] uploadString error:', strErr);
+              console.warn('[savePhotoData] uploadString(base64) error, trying data_url:', strErr);
+              try {
+                await uploadString(photoRef, `data:image/jpeg;base64,${cleanB64}`, 'data_url', { contentType: 'image/jpeg' });
+                const url = await getDownloadURL(photoRef);
+                if (url) {
+                  finalPhotoUrl = url;
+                  uploadedStoragePath = storagePath;
+                }
+              } catch (dataUrlErr) {
+                console.warn('[savePhotoData] uploadString(data_url) error:', dataUrlErr);
+              }
             }
           }
         } catch (uploadErr) {
@@ -418,29 +433,31 @@ export default function ServiceScreen({ route, navigation }: any) {
         }
       }
 
-      // 4. Fallback: if storage upload is unavailable, use base64 data URI if lightweight, else localUri
+      // 4. Fallback: if storage upload is unavailable, use lightweight base64 data URI (never save invalid storagePath)
       if (!finalPhotoUrl) {
         if (cleanB64 && cleanB64.length < 900000) {
           finalPhotoUrl = `data:image/jpeg;base64,${cleanB64}`;
-        } else if (localUri) {
-          finalPhotoUrl = localUri;
+        } else {
+          throw new Error('Cloud photo upload failed. Please check your internet connection and try again.');
         }
       }
 
-      if (!finalPhotoUrl) {
-        throw new Error('Photo could not be captured. Please try taking the photo again.');
-      }
-
-      // 5. Update local store and state with the finalized photo URL
+      // 5. Update local store and Firestore only after valid URL/data is ready
       const effectivePhoto = finalPhotoUrl.startsWith('http') ? finalPhotoUrl : localUri;
       if (type === 'before') {
         setBeforePhoto(effectivePhoto);
         store.updateJobPhotos(job.jobId, effectivePhoto, undefined);
-        await updateBookingPhotos(job.jobId, { beforePhoto: finalPhotoUrl, beforePhotoPath: storagePath });
+        await updateBookingPhotos(job.jobId, {
+          beforePhoto: finalPhotoUrl,
+          ...(uploadedStoragePath ? { beforePhotoPath: uploadedStoragePath } : {}),
+        });
       } else {
         setAfterPhoto(effectivePhoto);
         store.updateJobPhotos(job.jobId, undefined, effectivePhoto);
-        await updateBookingPhotos(job.jobId, { afterPhoto: finalPhotoUrl, afterPhotoPath: storagePath });
+        await updateBookingPhotos(job.jobId, {
+          afterPhoto: finalPhotoUrl,
+          ...(uploadedStoragePath ? { afterPhotoPath: uploadedStoragePath } : {}),
+        });
       }
 
       Alert.alert('Photo Saved', `${type === 'before' ? 'Before' : 'After'} service proof attached successfully.`);
@@ -643,15 +660,11 @@ export default function ServiceScreen({ route, navigation }: any) {
       if (type === 'before' || type === 'after') {
         const storagePath = `booking_proofs/${jobId}_${type}_${Date.now()}.jpg`;
 
-        // Direct upload to Firebase Storage if available (dual strategy: Blob then Base64)
         if (storage) {
           try {
-            if (auth && !auth.currentUser) {
-              await signInAnonymously(auth).catch(() => {});
-            }
+            await ensureAuthenticated();
             const photoRef = ref(storage, storagePath);
 
-            // Strategy 1: Native binary blob
             if (resolvedFileUri.startsWith('file://')) {
               try {
                 const response = await fetch(resolvedFileUri);
@@ -662,7 +675,6 @@ export default function ServiceScreen({ route, navigation }: any) {
               } catch (_) {}
             }
 
-            // Strategy 2: Clean base64 string
             let base64Payload = '';
             if (resolvedFileUri.startsWith('data:')) {
               base64Payload = resolvedFileUri.replace(/^data:image\/[a-zA-Z0-9.+_-]+;base64,/, '').trim();
@@ -703,7 +715,7 @@ export default function ServiceScreen({ route, navigation }: any) {
         if (base64Payload && base64Payload.length < 900000) {
           return {
             url: `data:image/jpeg;base64,${base64Payload}`,
-            storagePath,
+            storagePath: undefined,
           };
         }
       }
