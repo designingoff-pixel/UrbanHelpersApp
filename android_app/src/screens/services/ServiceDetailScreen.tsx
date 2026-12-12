@@ -12,8 +12,10 @@ import {
   Modal,
   Platform,
   Image,
+  KeyboardAvoidingView,
+  StatusBar,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line, Circle } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -289,13 +291,46 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
   const { categoryId, subServiceId } = route.params;
   const { user } = useAuth();
   const { isDark, colors: themeColors } = useTheme();
+  const insets = useSafeAreaInsets();
   const activeUser = auth.currentUser || user;
 
-  const defaultTextColor = isDark ? themeColors.text : "#0F172A";
-  const defaultSubTextColor = isDark ? themeColors.textSecondary : "#64748B";
-  const phoneErrorColor = isDark ? "#f87171" : "#ef4444";
-  const timeChipSelectedBg = isDark ? "rgba(0,198,170,0.22)" : "#CCFBF1";
-  const timeChipUnselectedBg = isDark ? themeColors.surface : "#F8FAFC";
+  const ui = isDark
+    ? {
+        bg: themeColors.background,
+        surface: themeColors.surface,
+        card: themeColors.card,
+        cardAlt: themeColors.surface,
+        border: themeColors.cardBorder,
+        text: themeColors.text,
+        textSec: themeColors.textSecondary,
+        textMuted: themeColors.textMuted,
+        brand: themeColors.primary,
+        brandTint: themeColors.primaryTint,
+        brandBorder: themeColors.primaryBorder,
+        mapBg: "#111A26",
+        mapRoad: "rgba(255, 255, 255, 0.08)",
+      }
+    : {
+        bg: "#F7F8FA",
+        surface: "#FFFFFF",
+        card: "#FFFFFF",
+        cardAlt: "#F9FAFB",
+        border: "#E4E7EC",
+        text: "#101828",
+        textSec: "#667085",
+        textMuted: "#98A2B3",
+        brand: "#059669",
+        brandTint: "#ECFDF5",
+        brandBorder: "#A7F3D0",
+        mapBg: "#F2F4F7",
+        mapRoad: "#E4E7EC",
+      };
+
+  const defaultTextColor = ui.text;
+  const defaultSubTextColor = ui.textSec;
+  const phoneErrorColor = isDark ? "#f87171" : "#DC2626";
+  const timeChipSelectedBg = ui.brandTint;
+  const timeChipUnselectedBg = ui.cardAlt;
 
   const { categories } = useServiceCategories();
   const firestoreCategory = categories.find((c) => c.id === categoryId);
@@ -1152,208 +1187,195 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? themeColors.background : "#F8FAFC" }]}>
+    <View style={[styles.root, { backgroundColor: ui.bg }]}>
+      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={ui.surface} />
       {/* ── Top Header ────────────────────────────────────────────────── */}
       <SafeAreaView
         edges={["top"]}
-        style={[styles.headerSafeArea, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF" }]}
+        style={[styles.headerSafeArea, { backgroundColor: ui.surface }]}
       >
-        <View style={[styles.headerBar, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", borderBottomColor: themeColors.cardBorder }]}>
+        <View style={[styles.headerBar, { backgroundColor: ui.surface, borderBottomColor: ui.border }]}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={[styles.headerBackBtn, { backgroundColor: isDark ? themeColors.cardAlt : "#F1F5F9" }]}
+            style={[styles.headerBackBtn, { backgroundColor: ui.cardAlt, borderColor: ui.border }]}
+            accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={22} color={isDark ? themeColors.text : "#0F172A"} />
+            <Ionicons name="arrow-back" size={20} color={ui.text} />
           </TouchableOpacity>
 
           <View style={styles.headerTitleWrap}>
-            <Text style={[styles.headerTitleText, { color: isDark ? themeColors.text : "#0F172A" }]}>
+            <Text style={[styles.headerTitleText, { color: ui.text }]} numberOfLines={1}>
               {selectedSub.name}
             </Text>
-            <Text style={[styles.headerSubtitleText, { color: themeColors.primary }]}>
+            <Text style={[styles.headerSubtitleText, { color: ui.brand }]} numberOfLines={1}>
               Clean  •  Fresh  •  Hygienic
             </Text>
           </View>
 
           <View style={styles.headerLeafTag}>
-            <Ionicons name="leaf-outline" size={16} color={themeColors.primary} style={{ marginRight: 4 }} />
-            <Text style={[styles.leafTagText, { color: isDark ? themeColors.textSecondary : "#475569" }]}>
+            <Ionicons name="leaf-outline" size={14} color={ui.brand} style={{ marginRight: 4 }} />
+            <Text style={[styles.leafTagText, { color: ui.textSec }]}>
               A healthier space{"\n"}for you
             </Text>
           </View>
         </View>
       </SafeAreaView>
 
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+      >
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 96 }]}
       >
         {/* ── 1. Hero Promo Card ────────────────────────────────────── */}
-        <View style={[styles.heroBannerCard, { borderColor: themeColors.cardBorder }]}>
-          <LinearGradient
-            colors={isDark ? ["#0a2233", "#102331", "#091a24"] : ["#E0F2FE", "#F0FDFA", "#E6FFFA"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroBannerGradient}
-          >
+        <View style={[styles.heroBannerCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
+          <View style={styles.heroBannerInner}>
             <View style={styles.heroBannerTextCol}>
-              <Text style={[styles.heroSmallTag, { color: themeColors.primary }]}>
+              <Text style={[styles.heroSmallTag, { color: ui.brand }]}>
                 PROFESSIONAL {category.name.toUpperCase()} SERVICE
               </Text>
-              <Text style={[styles.heroMainHeading, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>
+              <Text style={[styles.heroMainHeading, { color: ui.text }]}>
                 Sparkling {selectedSub.name.split(" ")[0]},{"\n"}Happier Spaces
               </Text>
-              <Text style={[styles.heroSubText, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>
+              <Text style={[styles.heroSubText, { color: ui.textSec }]}>
                 We take care of your space so you can focus on what matters.
               </Text>
 
-              {/* 3 Value Inset Badges */}
+              {/* 3 Value Trust Badges */}
               <View style={styles.heroBadgesRow}>
-                <View style={[styles.heroBadgeItem, { backgroundColor: isDark ? "rgba(255,255,255,0.07)" : "#FFFFFF", borderColor: themeColors.cardBorder }]}>
-                  <Ionicons name="shield-checkmark" size={12} color={themeColors.primary} />
-                  <Text style={[styles.heroBadgeText, { color: themeColors.primary }]}>Hygienic</Text>
+                <View style={[styles.heroBadgeItem, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}>
+                  <Ionicons name="shield-checkmark-outline" size={12} color={ui.brand} />
+                  <Text style={[styles.heroBadgeText, { color: ui.brand }]}>Hygienic</Text>
                 </View>
-                <View style={[styles.heroBadgeItem, { backgroundColor: isDark ? "rgba(255,255,255,0.07)" : "#FFFFFF", borderColor: themeColors.cardBorder }]}>
-                  <Ionicons name="leaf" size={12} color={themeColors.primary} />
-                  <Text style={[styles.heroBadgeText, { color: themeColors.primary }]}>Eco-Friendly</Text>
+                <View style={[styles.heroBadgeItem, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}>
+                  <Ionicons name="leaf-outline" size={12} color={ui.brand} />
+                  <Text style={[styles.heroBadgeText, { color: ui.brand }]}>Eco-Friendly</Text>
                 </View>
-                <View style={[styles.heroBadgeItem, { backgroundColor: isDark ? "rgba(255,255,255,0.07)" : "#FFFFFF", borderColor: themeColors.cardBorder }]}>
-                  <Ionicons name="star" size={12} color={themeColors.primary} />
-                  <Text style={[styles.heroBadgeText, { color: themeColors.primary }]}>Trusted Staff</Text>
+                <View style={[styles.heroBadgeItem, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}>
+                  <Ionicons name="star-outline" size={12} color={ui.brand} />
+                  <Text style={[styles.heroBadgeText, { color: ui.brand }]}>Trusted Staff</Text>
                 </View>
               </View>
             </View>
 
-            <View style={styles.heroBannerIconCol}>
-              <View style={[styles.heroIconBubble, { backgroundColor: isDark ? "rgba(0,198,170,0.15)" : "#CCFBF1" }]}>
-                <Ionicons name={category.icon as any || "sparkles"} size={36} color={themeColors.primary} />
-              </View>
+            <View style={[styles.heroIconBubble, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}>
+              <Ionicons name={category.icon as any || "sparkles-outline"} size={24} color={ui.brand} />
             </View>
-          </LinearGradient>
+          </View>
         </View>
 
         {/* ── 2. Service Summary Card ───────────────────────────────── */}
-        <View style={[styles.serviceSummaryCard, { backgroundColor: isDark ? themeColors.card : "#F0FDFA", borderColor: isDark ? themeColors.cardBorder : "#CCFBF1" }]}>
-          <View style={styles.serviceSummaryLeft}>
-            <Image
-              source={getSubServiceImageSource(selectedSub.id, category.id, selectedSub.imageUrl)}
-              style={{ width: 48, height: 48, borderRadius: 12, marginRight: 12 }}
-              resizeMode="cover"
-            />
-            <View style={styles.serviceSummaryTextCol}>
-              <Text style={[styles.serviceSummaryTitle, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>{selectedSub.name}</Text>
-              <Text style={[styles.serviceSummaryDesc, { color: isDark ? themeColors.textSecondary : "#64748B" }]} numberOfLines={2}>
-                {selectedSub.description}
-              </Text>
+        <View style={[styles.serviceSummaryCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
+          <Image
+            source={getSubServiceImageSource(selectedSub.id, category.id, selectedSub.imageUrl)}
+            style={styles.serviceThumbImg}
+            resizeMode="cover"
+          />
+          <View style={styles.serviceSummaryTextCol}>
+            <Text style={[styles.serviceSummaryTitle, { color: ui.text }]} numberOfLines={2}>
+              {selectedSub.name}
+            </Text>
+            <Text style={[styles.serviceSummaryDesc, { color: ui.textSec }]} numberOfLines={2}>
+              {selectedSub.description}
+            </Text>
+            <View style={[styles.durationPill, { backgroundColor: ui.cardAlt, borderColor: ui.border }]}>
+              <Ionicons name="time-outline" size={12} color={ui.textSec} />
+              <Text style={[styles.durationPillText, { color: ui.textSec }]}>{selectedSub.duration}</Text>
             </View>
-          </View>
-
-          <View style={styles.leafDividerImgWrap}>
-            <Ionicons name="leaf-outline" size={22} color={themeColors.primary} />
           </View>
 
           <View style={styles.serviceSummaryPriceCol}>
-            <Text style={[styles.startsFromSmall, { color: isDark ? themeColors.textMuted : "#94A3B8" }]}>Starts from</Text>
-            <View style={styles.priceWithSlashedRow}>
-              <Text style={[styles.priceGreenMain, { color: themeColors.primary }]}>₹{basePriceNum}</Text>
-              <Text style={[styles.priceSlashedSmall, { color: isDark ? themeColors.textMuted : "#94A3B8" }]}>₹{originalPrice}</Text>
-            </View>
-            <View style={[styles.durationPill, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", borderColor: themeColors.cardBorder }]}>
-              <Ionicons name="time-outline" size={13} color={isDark ? themeColors.textSecondary : "#475569"} />
-              <Text style={[styles.durationPillText, { color: isDark ? themeColors.text : "#0F172A" }]}>{selectedSub.duration}</Text>
-            </View>
+            <Text style={[styles.startsFromSmall, { color: ui.textMuted }]}>Starts from</Text>
+            <Text style={[styles.priceGreenMain, { color: ui.brand }]}>₹{basePriceNum}</Text>
+            <Text style={[styles.priceSlashedSmall, { color: ui.textMuted }]}>₹{originalPrice}</Text>
           </View>
         </View>
 
         {/* ── 3. Service Address & Map Selector Card ─────────────────── */}
-        <View style={[styles.serviceAddressCard, { backgroundColor: isDark ? themeColors.card : "#FFFFFF", borderColor: themeColors.cardBorder }]}>
+        <View style={[styles.serviceAddressCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
           <View style={styles.addressCardHeader}>
-            <View style={[styles.greenPinCircle, { backgroundColor: isDark ? "rgba(0,198,170,0.15)" : "#CCFBF1" }]}>
-              <Ionicons name="location" size={18} color={themeColors.primary} />
+            <View style={[styles.greenPinCircle, { backgroundColor: ui.brandTint }]}>
+              <Ionicons name="location-outline" size={18} color={ui.brand} />
             </View>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <Text style={[styles.addressCardTitle, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>Service Address</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <Text style={[styles.addressCardTitle, { color: ui.text }]}>Service Address</Text>
                 <TouchableOpacity
                   onPress={() => fetchCurrentLocation(true)}
-                  style={[styles.gpsDetectBtn, { backgroundColor: isDark ? "rgba(0,198,170,0.12)" : "#F0FDFA", borderColor: isDark ? "rgba(0,198,170,0.3)" : "#CCFBF1" }]}
+                  style={[styles.gpsDetectBtn, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}
                   disabled={isFetchingLocation}
                   activeOpacity={0.7}
                 >
                   {isFetchingLocation ? (
-                    <ActivityIndicator size={12} color={themeColors.primary} />
+                    <ActivityIndicator size={12} color={ui.brand} />
                   ) : (
-                    <Ionicons name="locate" size={13} color={themeColors.primary} />
+                    <Ionicons name="locate-outline" size={13} color={ui.brand} />
                   )}
-                  <Text style={[styles.gpsDetectBtnText, { color: themeColors.primary }]}>
+                  <Text style={[styles.gpsDetectBtnText, { color: ui.brand }]}>
                     {isFetchingLocation ? "Detecting..." : "Current GPS"}
                   </Text>
                 </TouchableOpacity>
               </View>
-              <Text style={[styles.addressCardSub, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>
+              <Text style={[styles.addressCardSub, { color: ui.textSec }]}>
                 Fetched automatically from your current location
               </Text>
             </View>
           </View>
 
-          {/* Interactive Map Graphic Card */}
-          <View style={[styles.mapGraphicCard, { borderColor: themeColors.cardBorder }]}>
-            <LinearGradient
-              colors={isDark ? ["#0b1e2c", "#0f2330", "#081b22"] : ["#EFF6FF", "#ECFDF5", "#F0FDFA"]}
-              style={StyleSheet.absoluteFill}
-            />
-
-            {/* Subtle Grid / Street Vector Lines */}
+          {/* Interactive Map Preview Card */}
+          <View style={[styles.mapGraphicCard, { backgroundColor: ui.mapBg, borderColor: ui.border }]}>
             <View style={styles.vectorMapLines}>
-              <View style={[styles.mapRoad1, isDark && { backgroundColor: "rgba(255,255,255,0.1)" }]} />
-              <View style={[styles.mapRoad2, isDark && { backgroundColor: "rgba(255,255,255,0.1)" }]} />
-              <View style={[styles.mapRoad3, isDark && { backgroundColor: "rgba(255,255,255,0.1)" }]} />
+              <View style={[styles.mapRoad1, { backgroundColor: ui.mapRoad }]} />
+              <View style={[styles.mapRoad2, { backgroundColor: ui.mapRoad }]} />
+              <View style={[styles.mapRoad3, { backgroundColor: ui.mapRoad }]} />
             </View>
 
-            {/* Centered Map Pin */}
             <View style={styles.mapCenterPin}>
-              <Ionicons name="location" size={32} color={themeColors.primary} />
+              <Ionicons name="location" size={30} color={ui.brand} />
             </View>
 
-            {/* Clickable Select on Map Button */}
             <TouchableOpacity
-              style={[styles.selectOnMapFloatingBtn, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", borderColor: themeColors.cardBorder }]}
+              style={[styles.selectOnMapFloatingBtn, { backgroundColor: ui.card, borderColor: ui.border }]}
               onPress={handleOpenMapPicker}
-              activeOpacity={0.88}
+              activeOpacity={0.85}
             >
-              <Ionicons name="map-outline" size={16} color={isDark ? themeColors.text : "#0F172A"} style={{ marginRight: 6 }} />
-              <Text style={[styles.selectOnMapText, { color: isDark ? themeColors.text : "#0F172A" }]}>Select on Map</Text>
-              <Ionicons name="chevron-forward" size={14} color={isDark ? themeColors.text : "#0F172A"} style={{ marginLeft: 4 }} />
+              <Ionicons name="map-outline" size={15} color={ui.text} style={{ marginRight: 6 }} />
+              <Text style={[styles.selectOnMapText, { color: ui.text }]}>Select on Map</Text>
+              <Ionicons name="chevron-forward" size={14} color={ui.textSec} style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           </View>
 
-          {/* Selected Address Displayed Directly Below the Map */}
-          <View style={[styles.selectedAddressBelowMap, { backgroundColor: isDark ? themeColors.cardAlt : "#F8FAFC", borderColor: themeColors.cardBorder }]}>
+          {/* Selected Address Displayed Below Map */}
+          <View style={[styles.selectedAddressBelowMap, { backgroundColor: ui.cardAlt, borderColor: ui.border }]}>
             {isFetchingLocation ? (
-              <ActivityIndicator size={16} color={themeColors.primary} style={{ marginTop: 2, marginRight: 2 }} />
+              <ActivityIndicator size={16} color={ui.brand} style={{ marginTop: 2, marginRight: 2 }} />
             ) : (
-              <Ionicons name="navigate-circle-outline" size={18} color={themeColors.primary} style={{ marginTop: 2 }} />
+              <Ionicons name="navigate-circle-outline" size={18} color={ui.brand} style={{ marginTop: 1 }} />
             )}
-            <Text style={[styles.selectedAddressBelowText, { color: isDark ? themeColors.text : "#1E293B" }]} numberOfLines={2}>
+            <Text style={[styles.selectedAddressBelowText, { color: ui.text }]} numberOfLines={2}>
               {isFetchingLocation ? "Fetching your current location..." : serviceAddress}
             </Text>
-            <TouchableOpacity onPress={handleOpenMapPicker}>
-              <Text style={[styles.changeAddressLink, { color: themeColors.primary }]}>Change</Text>
+            <TouchableOpacity onPress={handleOpenMapPicker} hitSlop={8}>
+              <Text style={[styles.changeAddressLink, { color: ui.brand }]}>Change</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* ── 4. Two Side-by-Side Cards: Contact Number & Schedule Slot ── */}
+        {/* ── 4. Contact Number & Preferred Arrival Schedule ──────────── */}
         <View style={styles.twoColsRow}>
-          {/* Card 1: Contact Number */}
-          <View style={[styles.contactCard, { backgroundColor: isDark ? themeColors.card : "#F0F9FF", borderColor: isDark ? themeColors.cardBorder : "#E0F2FE" }]}>
+          {/* Contact Number */}
+          <View style={[styles.contactCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
             <View style={styles.cardHeaderSmall}>
-              <View style={[styles.bluePhoneCircle, isDark && { backgroundColor: "rgba(2,132,199,0.18)" }]}>
-                <Ionicons name="call" size={16} color="#0284C7" />
+              <View style={[styles.sectionIconCircle, { backgroundColor: ui.brandTint }]}>
+                <Ionicons name="call-outline" size={17} color={ui.brand} />
               </View>
-              <View style={{ flex: 1, marginLeft: 8 }}>
-                <Text style={[styles.smallCardTitle, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>Contact Number</Text>
-                <Text style={[styles.smallCardSub, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>We will contact you</Text>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.smallCardTitle, { color: ui.text }]}>Contact Number</Text>
+                <Text style={[styles.smallCardSub, { color: ui.textSec }]}>We will contact you</Text>
               </View>
             </View>
 
@@ -1370,16 +1392,17 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
                 onSubmitEditing={() => handleSaveContactNumber(contactNumber)}
                 keyboardType="phone-pad"
                 placeholder="Enter 10-digit mobile"
-                placeholderTextColor={isDark ? themeColors.textMuted : "#94A3B8"}
-                style={[styles.phoneInputActive, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", color: isDark ? themeColors.text : "#0F172A", borderColor: themeColors.primary }]}
+                placeholderTextColor={ui.textMuted}
+                style={[styles.phoneInputActive, { backgroundColor: ui.cardAlt, color: ui.text, borderColor: ui.brand }]}
                 autoFocus
               />
             ) : (
               <TouchableOpacity
-                style={[styles.whiteInputPill, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", borderColor: themeColors.cardBorder }]}
+                style={[styles.whiteInputPill, { backgroundColor: ui.cardAlt, borderColor: ui.border }]}
                 onPress={() => setIsEditingPhone(true)}
+                activeOpacity={0.8}
               >
-                <Ionicons name="call-outline" size={15} color={isDark ? themeColors.textSecondary : "#0F172A"} style={{ marginRight: 8 }} />
+                <Ionicons name="call-outline" size={16} color={ui.textSec} style={{ marginRight: 8 }} />
                 <Text
                   style={[
                     styles.phoneTextMain,
@@ -1390,98 +1413,70 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
                   {contactNumber || "Tap to enter phone"}
                 </Text>
                 {verifiedPhone && contactNumber && normalizeAndValidatePhone(contactNumber).clean10 === verifiedPhone ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", marginLeft: "auto", marginRight: 6 }}>
-                    <Ionicons name="checkmark-circle" size={15} color="#10B981" />
-                    <Text style={{ fontSize: 11, color: "#10B981", fontWeight: "600", marginLeft: 3 }}>Verified</Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 8, marginRight: 8 }}>
+                    <Ionicons name="checkmark-circle" size={15} color={ui.brand} />
+                    <Text style={{ fontSize: 11.5, color: ui.brand, fontWeight: "700", marginLeft: 3 }}>Verified</Text>
                   </View>
                 ) : null}
-                <Ionicons name="pencil" size={14} color={isDark ? themeColors.textMuted : "#64748B"} style={{ marginLeft: verifiedPhone ? 0 : "auto" }} />
+                <Ionicons name="pencil-outline" size={16} color={ui.textSec} />
               </TouchableOpacity>
             )}
           </View>
 
-          {/* Card 2: Preferred Arrival Schedule */}
-          <View style={[styles.scheduleCard, { backgroundColor: isDark ? themeColors.card : "#FAF5FF", borderColor: isDark ? themeColors.cardBorder : "#F3E8FF" }]}>
+          {/* Preferred Arrival Schedule */}
+          <View style={[styles.scheduleCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
             <View style={styles.cardHeaderSmall}>
-              <View style={[styles.purpleCalCircle, isDark && { backgroundColor: "rgba(124,58,237,0.18)" }]}>
-                <Ionicons name="calendar" size={16} color="#7C3AED" />
+              <View style={[styles.sectionIconCircle, { backgroundColor: ui.brandTint }]}>
+                <Ionicons name="calendar-outline" size={17} color={ui.brand} />
               </View>
-              <View style={{ flex: 1, marginLeft: 8 }}>
-                <Text style={[styles.smallCardTitle, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>Preferred Arrival Schedule</Text>
-                <Text style={[styles.smallCardSub, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={[styles.smallCardTitle, { color: ui.text }]}>Preferred Arrival Schedule</Text>
+                <Text style={[styles.smallCardSub, { color: ui.textSec }]}>
                   Your preferred doorstep visit schedule
                 </Text>
               </View>
-              <View style={{ backgroundColor: "rgba(16,185,129,0.12)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 }}>
-                <Text style={{ color: "#10B981", fontSize: 11, fontWeight: "700" }}>Selected</Text>
+              <View style={[styles.selectedPillBadge, { backgroundColor: ui.brandTint, borderColor: ui.brandBorder }]}>
+                <Text style={{ color: ui.brand, fontSize: 11, fontWeight: "700" }}>Selected</Text>
               </View>
             </View>
 
-            {/* Prominent Preferred Date & Time Display Banner */}
             <View
-              style={{
-                backgroundColor: isDark ? themeColors.surface : "#FFFFFF",
-                borderRadius: 14,
-                padding: 14,
-                marginTop: 10,
-                borderWidth: 1,
-                borderColor: themeColors.cardBorder,
-              }}
+              style={[
+                styles.scheduleSummaryBox,
+                { backgroundColor: ui.cardAlt, borderColor: ui.border },
+              ]}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(124,58,237,0.12)", justifyContent: "center", alignItems: "center" }}>
-                  <Ionicons name="time" size={20} color="#7C3AED" />
+                <View style={[styles.scheduleTimeCircle, { backgroundColor: ui.brandTint }]}>
+                  <Ionicons name="time-outline" size={18} color={ui.brand} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: isDark ? themeColors.textSecondary : "#64748B", textTransform: "uppercase", letterSpacing: 0.5 }}>
-                    Prefer Date & Time
+                  <Text style={[styles.scheduleEyebrow, { color: ui.textSec }]}>
+                    Prefer Date &amp; Time
                   </Text>
-                  <Text style={{ fontSize: 15, fontWeight: "800", color: isDark ? themeColors.text : "#0F172A", marginTop: 2 }}>
+                  <Text style={[styles.scheduleValueText, { color: ui.text }]} numberOfLines={1}>
                     {bookingDate} • {bookingTime}
                   </Text>
                 </View>
               </View>
 
-              {/* Action Buttons to Change Date or Time */}
-              <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+              <View style={styles.scheduleBtnRow}>
                 <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    backgroundColor: isDark ? themeColors.cardAlt : "#F1F5F9",
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: themeColors.cardBorder,
-                  }}
+                  style={[styles.scheduleActionBtn, { backgroundColor: ui.card, borderColor: ui.border }]}
                   onPress={() => setDateModalVisible(true)}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="calendar-outline" size={15} color="#7C3AED" />
-                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: isDark ? themeColors.text : "#0F172A" }}>Change Date</Text>
+                  <Ionicons name="calendar-outline" size={15} color={ui.brand} />
+                  <Text style={[styles.scheduleActionBtnText, { color: ui.text }]}>Change Date</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                    backgroundColor: isDark ? themeColors.cardAlt : "#F1F5F9",
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: themeColors.cardBorder,
-                  }}
+                  style={[styles.scheduleActionBtn, { backgroundColor: ui.card, borderColor: ui.border }]}
                   onPress={openTimePicker}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="time-outline" size={15} color="#0284C7" />
-                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: isDark ? themeColors.text : "#0F172A" }}>Change Time</Text>
+                  <Ionicons name="time-outline" size={15} color={ui.brand} />
+                  <Text style={[styles.scheduleActionBtnText, { color: ui.text }]}>Change Time</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1489,14 +1484,14 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
         </View>
 
         {/* ── 5. Have a Coupon Code? Card ─────────────────────────────── */}
-        <View style={[styles.couponCard, { backgroundColor: isDark ? themeColors.card : "#FFF7ED", borderColor: isDark ? themeColors.cardBorder : "#FFEDD5" }]}>
+        <View style={[styles.couponCard, { backgroundColor: ui.card, borderColor: ui.border }]}>
           <View style={styles.couponHeaderRow}>
-            <View style={[styles.peachGiftCircle, isDark && { backgroundColor: "rgba(234,88,12,0.18)" }]}>
-              <Ionicons name="gift" size={16} color="#EA580C" />
+            <View style={[styles.sectionIconCircle, { backgroundColor: ui.brandTint }]}>
+              <Ionicons name="pricetag-outline" size={16} color={ui.brand} />
             </View>
-            <View style={{ marginLeft: 8 }}>
-              <Text style={[styles.couponCardTitle, { color: isDark ? "#FFFFFF" : "#0F172A" }]}>Have a Coupon Code?</Text>
-              <Text style={[styles.couponCardSub, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>Apply URBAN50 for ₹50 off</Text>
+            <View style={{ marginLeft: 10 }}>
+              <Text style={[styles.couponCardTitle, { color: ui.text }]}>Have a Coupon Code?</Text>
+              <Text style={[styles.couponCardSub, { color: ui.textSec }]}>Apply URBAN50 for ₹50 off</Text>
             </View>
           </View>
 
@@ -1505,12 +1500,12 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
               value={couponCode}
               onChangeText={setCouponCode}
               placeholder="e.g. URBAN50"
-              placeholderTextColor={isDark ? themeColors.textMuted : "#94A3B8"}
+              placeholderTextColor={ui.textMuted}
               autoCapitalize="characters"
-              style={[styles.couponTextInput, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", color: isDark ? themeColors.text : "#0F172A", borderColor: isDark ? themeColors.cardBorder : "#FED7AA" }]}
+              style={[styles.couponTextInput, { backgroundColor: ui.cardAlt, color: ui.text, borderColor: ui.border }]}
             />
             <TouchableOpacity
-              style={[styles.couponApplyBtn, couponApplied && { backgroundColor: "#059669" }]}
+              style={[styles.couponApplyBtn, { backgroundColor: ui.brand }]}
               onPress={handleApplyCoupon}
               activeOpacity={0.85}
             >
@@ -1518,22 +1513,30 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
             </TouchableOpacity>
           </View>
         </View>
-
-        <View style={{ height: 100 }} />
       </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* ── 6. Bottom Sticky Checkout Bar ────────────────────────────── */}
-      <View style={[styles.bottomStickyBar, { backgroundColor: isDark ? themeColors.surface : "#FFFFFF", borderTopColor: themeColors.cardBorder }]}>
+      <View
+        style={[
+          styles.bottomStickyBar,
+          {
+            backgroundColor: ui.surface,
+            borderTopColor: ui.border,
+            paddingBottom: Math.max(insets.bottom, 16),
+          },
+        ]}
+      >
         <View style={styles.bottomPriceWrap}>
-          <Text style={[styles.totalAmountLabel, { color: isDark ? themeColors.textSecondary : "#64748B" }]}>Total Amount</Text>
+          <Text style={[styles.totalAmountLabel, { color: ui.textSec }]}>Total Amount</Text>
           <View style={styles.totalPriceRow}>
-            <Text style={[styles.totalPriceGreen, { color: themeColors.primary }]}>₹{finalPrice}</Text>
-            <Text style={[styles.totalPriceSlashed, { color: isDark ? themeColors.textMuted : "#94A3B8" }]}>₹{originalPrice}</Text>
+            <Text style={[styles.totalPriceGreen, { color: ui.brand }]}>₹{finalPrice}</Text>
+            <Text style={[styles.totalPriceSlashed, { color: ui.textMuted }]}>₹{originalPrice}</Text>
           </View>
         </View>
 
         <TouchableOpacity
-          style={styles.confirmBookingMainBtn}
+          style={[styles.confirmBookingMainBtn, { backgroundColor: ui.brand }]}
           onPress={handleConfirmBooking}
           disabled={loading || otpLoading}
           activeOpacity={0.88}
@@ -1542,9 +1545,9 @@ export default function ServiceDetailScreen({ navigation, route }: Readonly<Prop
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
             <>
-              <Ionicons name="lock-closed" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Ionicons name="lock-closed-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text style={styles.confirmBookingMainBtnText}>Proceed to Pay ₹{finalPrice}</Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" style={{ marginLeft: 8 }} />
+              <Ionicons name="arrow-forward" size={17} color="#FFFFFF" style={{ marginLeft: 8 }} />
             </>
           )}
         </TouchableOpacity>
@@ -2215,93 +2218,82 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingTop: Platform.OS === "ios" ? 4 : 8,
-    paddingBottom: 10,
-    backgroundColor: "#FFFFFF",
+    paddingBottom: 12,
+    borderBottomWidth: 1,
   },
   headerBackBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F1F5F9",
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
   },
   headerTitleWrap: {
     flex: 1,
     marginLeft: 12,
+    marginRight: 8,
+    minWidth: 0,
   },
   headerTitleText: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#0F172A",
+    fontSize: 17,
+    fontWeight: "800",
+    letterSpacing: -0.2,
   },
   headerSubtitleText: {
-    fontSize: 12,
-    color: "#0D9488",
+    fontSize: 11.5,
     fontWeight: "600",
-    marginTop: 1,
+    marginTop: 2,
   },
   headerLeafTag: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-  },
-  leafTagIcon: {
-    fontSize: 14,
+    flexShrink: 0,
   },
   leafTagText: {
     fontSize: 10,
-    color: "#475569",
     fontWeight: "600",
-    lineHeight: 12,
+    lineHeight: 13,
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
   },
 
   // 1. Hero Promo Banner
   heroBannerCard: {
     width: "100%",
-    borderRadius: 20,
+    borderRadius: 16,
     overflow: "hidden",
     marginBottom: 12,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
-  heroBannerGradient: {
+  heroBannerInner: {
     flexDirection: "row",
     alignItems: "center",
     padding: 16,
+    gap: 12,
   },
   heroBannerTextCol: {
     flex: 1,
-    paddingRight: 8,
+    minWidth: 0,
   },
   heroSmallTag: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: "800",
-    color: "#0D9488",
-    letterSpacing: 0.8,
-    marginBottom: 3,
+    letterSpacing: 0.7,
+    marginBottom: 4,
   },
   heroMainHeading: {
     fontSize: 17,
-    fontWeight: "900",
-    color: "#0F172A",
+    fontWeight: "800",
     lineHeight: 22,
     marginBottom: 4,
   },
   heroSubText: {
-    fontSize: 11,
-    color: "#64748B",
-    lineHeight: 15,
-    marginBottom: 10,
+    fontSize: 12,
+    lineHeight: 16,
+    marginBottom: 12,
   },
   heroBadgesRow: {
     flexDirection: "row",
@@ -2312,256 +2304,204 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FFFFFF",
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#CCFBF1",
   },
   heroBadgeText: {
-    fontSize: 9.5,
+    fontSize: 10.5,
     fontWeight: "700",
-    color: "#0F766E",
-  },
-  heroBannerIconCol: {
-    justifyContent: "center",
-    alignItems: "center",
   },
   heroIconBubble: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#CCFBF1",
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
+    flexShrink: 0,
   },
 
   // 2. Service Summary Card
   serviceSummaryCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F0FDFA",
-    borderRadius: 20,
+    borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: "#CCFBF1",
     marginBottom: 12,
+    gap: 12,
   },
-  serviceSummaryLeft: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  mintIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: "#CCFBF1",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 10,
+  serviceThumbImg: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    flexShrink: 0,
   },
   serviceSummaryTextCol: {
     flex: 1,
-    paddingRight: 4,
+    minWidth: 0,
   },
   serviceSummaryTitle: {
     fontSize: 15,
     fontWeight: "800",
-    color: "#0F172A",
     marginBottom: 2,
   },
   serviceSummaryDesc: {
-    fontSize: 11,
-    color: "#64748B",
-    lineHeight: 15,
-  },
-  leafDividerImgWrap: {
-    marginHorizontal: 4,
+    fontSize: 12,
+    lineHeight: 16,
+    marginBottom: 6,
   },
   serviceSummaryPriceCol: {
     alignItems: "flex-end",
+    flexShrink: 0,
   },
   startsFromSmall: {
-    fontSize: 10,
-    color: "#94A3B8",
+    fontSize: 10.5,
     fontWeight: "600",
-  },
-  priceWithSlashedRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 4,
-    marginVertical: 1,
   },
   priceGreenMain: {
     fontSize: 18,
     fontWeight: "900",
-    color: "#0F766E",
+    marginTop: 1,
   },
   priceSlashedSmall: {
     fontSize: 12,
-    color: "#94A3B8",
     textDecorationLine: "line-through",
+    marginTop: 1,
   },
   durationPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 3,
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    alignSelf: "flex-start",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   durationPillText: {
-    fontSize: 10.5,
-    fontWeight: "700",
-    color: "#0F172A",
+    fontSize: 11,
+    fontWeight: "600",
   },
 
   // 3. Service Address Card
   serviceAddressCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#F1F5F9",
     marginBottom: 12,
-    elevation: 1,
   },
   addressCardHeader: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   greenPinCircle: {
     width: 36,
     height: 36,
-    borderRadius: 18,
-    backgroundColor: "#CCFBF1",
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },
   addressCardTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "800",
-    color: "#0F172A",
   },
   addressCardSub: {
     fontSize: 11.5,
-    color: "#64748B",
-    marginTop: 1,
+    marginTop: 2,
   },
   gpsDetectBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#F0FDFA",
     borderWidth: 1,
-    borderColor: "#CCFBF1",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
   },
   gpsDetectBtnText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "700",
-    color: "#0D9488",
   },
   mapGraphicCard: {
     width: "100%",
-    height: 125,
-    borderRadius: 16,
+    height: 116,
+    borderRadius: 12,
     overflow: "hidden",
     position: "relative",
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   vectorMapLines: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.35,
+    opacity: 0.7,
   },
   mapRoad1: {
     position: "absolute",
     top: 30,
     left: -20,
     right: -20,
-    height: 12,
-    backgroundColor: "#CBD5E1",
-    transform: [{ rotate: "-15deg" }],
+    height: 10,
+    transform: [{ rotate: "-14deg" }],
   },
   mapRoad2: {
     position: "absolute",
-    bottom: 25,
+    bottom: 24,
     left: -20,
     right: -20,
-    height: 10,
-    backgroundColor: "#CBD5E1",
+    height: 8,
     transform: [{ rotate: "10deg" }],
   },
   mapRoad3: {
     position: "absolute",
-    left: "40%",
+    left: "42%",
     top: -20,
     bottom: -20,
-    width: 10,
-    backgroundColor: "#CBD5E1",
+    width: 8,
   },
   mapCenterPin: {
     position: "absolute",
-    top: 20,
+    top: 16,
     alignSelf: "center",
   },
   selectOnMapFloatingBtn: {
     position: "absolute",
-    bottom: 12,
+    bottom: 10,
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
   },
   selectOnMapText: {
     fontSize: 12.5,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontWeight: "700",
   },
   selectedAddressBelowMap: {
     flexDirection: "row",
     alignItems: "flex-start",
-    backgroundColor: "#F8FAFC",
     borderRadius: 12,
-    padding: 10,
-    marginTop: 10,
+    padding: 12,
+    marginTop: 12,
     gap: 8,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   selectedAddressBelowText: {
     flex: 1,
-    fontSize: 12,
-    color: "#1E293B",
+    fontSize: 12.5,
     fontWeight: "600",
-    lineHeight: 17,
+    lineHeight: 18,
   },
   changeAddressLink: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: "#0D9488",
+    fontSize: 12.5,
+    fontWeight: "700",
     marginLeft: 4,
   },
 
@@ -2573,114 +2513,125 @@ const styles = StyleSheet.create({
   },
   contactCard: {
     width: "100%",
-    backgroundColor: "#F0F9FF",
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#E0F2FE",
   },
   scheduleCard: {
     width: "100%",
-    backgroundColor: "#FAF5FF",
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#F3E8FF",
   },
   cardHeaderSmall: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
+    marginBottom: 12,
   },
-  bluePhoneCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#E0F2FE",
+  sectionIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },
-  purpleCalCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#F3E8FF",
+  selectedPillBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  scheduleSummaryBox: {
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+  },
+  scheduleTimeCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
+  },
+  scheduleEyebrow: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  scheduleValueText: {
+    fontSize: 14.5,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  scheduleBtnRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 12,
+  },
+  scheduleActionBtn: {
+    flex: 1,
+    height: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  scheduleActionBtnText: {
+    fontSize: 12.5,
+    fontWeight: "700",
   },
   smallCardTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: "800",
-    color: "#0F172A",
   },
   smallCardSub: {
     fontSize: 11.5,
-    color: "#64748B",
+    marginTop: 1,
   },
   whiteInputPill: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    height: 38,
+    height: 44,
     borderRadius: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
   },
   phoneTextMain: {
-    fontSize: 12.5,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontSize: 13.5,
+    fontWeight: "700",
     flex: 1,
   },
   phoneInputActive: {
-    backgroundColor: "#FFFFFF",
-    height: 38,
+    height: 44,
     borderRadius: 12,
-    paddingHorizontal: 10,
-    fontSize: 12.5,
-    fontWeight: "800",
-    color: "#0F172A",
-    borderWidth: 1.5,
-    borderColor: "#0284C7",
-  },
-  schedulePillText: {
-    fontSize: 11.5,
+    paddingHorizontal: 12,
+    fontSize: 13.5,
     fontWeight: "700",
-    color: "#0F172A",
-    flex: 1,
+    borderWidth: 1.5,
   },
 
   // 5. Coupon Card
   couponCard: {
-    backgroundColor: "#FFF7ED",
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#FFEDD5",
     marginBottom: 12,
   },
   couponHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 10,
-  },
-  peachGiftCircle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#FFEDD5",
-    justifyContent: "center",
-    alignItems: "center",
+    marginBottom: 12,
   },
   couponCardTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: "800",
-    color: "#0F172A",
   },
   couponCardSub: {
-    fontSize: 10.5,
-    color: "#64748B",
+    fontSize: 11.5,
+    marginTop: 1,
   },
   couponInputRow: {
     flexDirection: "row",
@@ -2688,27 +2639,25 @@ const styles = StyleSheet.create({
   },
   couponTextInput: {
     flex: 1,
-    height: 42,
-    backgroundColor: "#FFFFFF",
+    height: 44,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#FED7AA",
     paddingHorizontal: 12,
-    fontSize: 13,
-    fontWeight: "800",
-    color: "#0F172A",
+    fontSize: 13.5,
+    fontWeight: "700",
   },
   couponApplyBtn: {
-    backgroundColor: "#FDBA74",
+    height: 44,
     paddingHorizontal: 18,
     borderRadius: 12,
     justifyContent: "center",
     alignItems: "center",
   },
   couponApplyBtnText: {
-    fontSize: 12,
-    fontWeight: "900",
+    fontSize: 12.5,
+    fontWeight: "800",
     color: "#FFFFFF",
+    letterSpacing: 0.4,
   },
 
   // 6. Bottom Checkout Bar
@@ -2717,27 +2666,19 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 34 : 16,
     borderTopWidth: 1,
-    borderTopColor: "#F1F5F9",
-    elevation: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
+    gap: 12,
   },
   bottomPriceWrap: {
-    flex: 1,
+    flexShrink: 0,
   },
   totalAmountLabel: {
     fontSize: 11,
-    color: "#64748B",
     fontWeight: "600",
   },
   totalPriceRow: {
@@ -2746,32 +2687,26 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   totalPriceGreen: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "900",
-    color: "#0F766E",
   },
   totalPriceSlashed: {
-    fontSize: 13,
-    color: "#94A3B8",
+    fontSize: 12.5,
     textDecorationLine: "line-through",
   },
   confirmBookingMainBtn: {
-    backgroundColor: "#0F766E",
-    paddingVertical: 14,
-    paddingHorizontal: 22,
-    borderRadius: 24,
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
-    shadowColor: "#0F766E",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    justifyContent: "center",
   },
   confirmBookingMainBtnText: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 14.5,
+    fontWeight: "800",
   },
 
   // 7. Full Map Modal
